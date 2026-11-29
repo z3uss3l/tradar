@@ -10,6 +10,10 @@ const match = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/sc
 assert.ok(match, 'embedded QuantTrend engine must exist');
 const engine = match[1];
 const E = new Function(engine + ';return {RESULT_VERSION,run,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
+const portfolioMatch = html.match(/function renderPortfolio\\(\\)\\{([\\s\\S]*?)\\n\\}\\nfunction renderContinuousSignal/);
+assert.ok(portfolioMatch, 'portfolio renderer must exist');
+const portfolioRenderer = portfolioMatch[0].replace(/\\nfunction renderContinuousSignal[\\s\\S]*$/, '');
+
 
 function fixture() {
   const count = 320;
@@ -124,6 +128,90 @@ test('equal-risk-contribution converges for 2, 8 and 12 assets', () => {
       assert.ok(Math.abs(contribution - 1 / n) < 1e-6);
     }
   }
+});
+
+test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM arm', () => {
+  const assets = ['A', 'B', 'C'];
+  const sets = {};
+  const results = {};
+  for (let a = 0; a < assets.length; a++) {
+    let price = 100;
+    const bars = Array.from({ length: 220 }, (_, i) => {
+      const ret = 0.0002 + (0.006 + a * 0.002) * Math.sin(i / 11 + a * 0.21) +
+        0.002 * Math.cos(i / 7 + a * 0.3);
+      const close = price * Math.exp(ret);
+      price = close;
+      return { date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10), close };
+    });
+    sets[assets[a]] = { bars, fingerprint: 'fp' + a, source: 'test', basis: 'adjusted' };
+    results[assets[a]] = {
+      version: E.RESULT_VERSION, fingerprint: 'fp' + a, source: 'test', basis: 'adjusted',
+      ensemble: [{}], ind: [{}], cfg: {}
+    };
+  }
+  const state = { results, sets, asset: 'A' };
+  const elements = {
+    portfolioSummary: { textContent: '' },
+    portfolioRows: { innerHTML: '', replaceChildren() {} },
+    portfolioExport: { disabled: true },
+    researchVolTarget: { value: '10' }
+  };
+  const $ = id => elements[id];
+  const ASSETS = { A: ['A', 'equity'], B: ['B', 'equity'], C: ['C', 'equity'] };
+  const backtestSettings = () => ({});
+  const result = () => results.A;
+  const portfolioEngine = {
+    ...E,
+    backtest: bars => {
+      const returns = [], curve = [];
+      for (let i = 120; i < bars.length; i++) {
+        returns.push(bars[i].close / bars[i - 1].close - 1);
+        curve.push({ date: bars[i].date });
+      }
+      return { returns, curve };
+    }
+  };
+  const esc = value => String(value);
+  const pct = value => Number.isFinite(value) ? (value * 100).toFixed(2) + ' %' : '—';
+  const fmt = value => Number.isFinite(value) ? value.toFixed(5) : '—';
+  const code = 'let portfolioReport=null;\\n' + portfolioRenderer +
+    '\\nrenderPortfolio();return {portfolioReport,summary:elements.portfolioSummary.textContent,rows:elements.portfolioRows.innerHTML};';
+  const output = new Function('state', '
+  let price = 100;
+  const bars = Array.from({ length: 820 }, (_, i) => {
+    const ret = 0.00005 + 0.001 * Math.sin(i / 17) + 0.00045 * Math.cos(i / 7);
+    const open = price * (1 + 0.0003 * Math.sin(i / 5));
+    const close = price * Math.exp(ret);
+    const high = Math.max(open, close) * (1 + 0.0015 + 0.0004 * Math.abs(Math.sin(i / 11)));
+    const low = Math.min(open, close) * (1 - 0.0015 - 0.0004 * Math.abs(Math.cos(i / 13)));
+    price = close;
+    return {
+      date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10),
+      open, high, low, close, volume: 1000000
+    };
+  });
+  const cfg = {
+    h: 5, k: 2, window: 300, folds: 2, candidates: 2, confidence: 0.65,
+    factorAge: 120, searchStrategy: 'greedy', embargo: 2, fracD: 0.4,
+    regimeAdaptive: false
+  };
+  const result = E.run(bars, cfg, [], null, () => {});
+  assert.equal(result.adaptiveEnsemble.length, result.ensemble.length);
+  assert.ok(E.isProbabilityVector(result.adaptiveCurrentP, 1e-8));
+  assert.ok(result.adaptiveWeights.every(Number.isFinite));
+  assert.ok(Math.abs(result.adaptiveWeights.reduce((a, b) => a + b, 0) - 1) < 1e-8);
+  assert.ok(result.adaptiveConformal);
+  assert.ok(result.adaptiveConformal.evaluated >= 0);
+  assert.ok(E.metrics(result.adaptiveEnsemble).n > 0);
+});
+, 'ASSETS', 'backtestSettings', 'result', 'E', 'esc', 'pct', 'fmt', 'elements', code)(
+    state, $, ASSETS, backtestSettings, result, portfolioEngine, esc, pct, fmt, elements
+  );
+  assert.equal(output.portfolioReport.assets.length, 3);
+  assert.ok(Math.abs(output.portfolioReport.erc.riskWeights.reduce((a, b) => a + b, 0) - 1) < 1e-10);
+  assert.ok(output.portfolioReport.erc.residual < 1e-6);
+  assert.ok(output.summary.includes('ERC mit Shrinkage'));
+  assert.equal((output.rows.match(/<tr>/g) || []).length, 3);
 });
 
 test('full training run returns valid adaptive probabilities and conformal diagnostics', () => {
