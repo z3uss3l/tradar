@@ -382,6 +382,7 @@ function equalRiskContribution(covariance,budgets=null){
  if(!Array.isArray(covariance)||covariance.length<2||covariance.some(row=>!Array.isArray(row)||row.length!==covariance.length))throw Error('Risk-Budgeting benötigt eine quadratische Kovarianzmatrix.');
  const n=covariance.length;
  if(covariance.some((row,i)=>row.some((v,j)=>!Number.isFinite(v)||Math.abs(v-covariance[j][i])>1e-9)||row[i]<=1e-15))throw Error('Risk-Budgeting benötigt eine symmetrische Matrix mit positiver Diagonale.');
+ if(budgets!==null&&!Array.isArray(budgets))throw Error('Risikobudget muss ein Array sein.');
  let budget=budgets===null?Array(n).fill(1/n):budgets.slice();
  if(!Array.isArray(budget)||budget.length!==n||budget.some(v=>!Number.isFinite(v)||v<=0))throw Error('Ungültiges Risikobudget.');
  const budgetSum=budget.reduce((a,b)=>a+b,0);budget=budget.map(v=>v/budgetSum);
@@ -1352,7 +1353,7 @@ function initQuantAddons(){
   finally{$('bridgeFetch').disabled=false;}
  });
  $('portfolioRefresh').onclick=renderPortfolio;
- $('portfolioExport').onclick=()=>{if(portfolioReport)download('QuantTrend-MultiAsset-IDM.json',JSON.stringify(portfolioReport,null,2));};
+ $('portfolioExport').onclick=()=>{if(portfolioReport)download('QuantTrend-MultiAsset-Portfolio-12.4.0.json',JSON.stringify(portfolioReport,null,2));};
  for(const id of ['caseHit','caseTarget','caseLoss','caseCost'])$(id).addEventListener('input',caseStudy);
  $('caseCostFromMarket').onclick=()=>{
   const set=active(),r=result();if(!set||!r)return toast('Zuerst echte Bars laden und Modell trainieren.');
