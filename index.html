@@ -66,7 +66,7 @@
 <div class="scroll"><table><thead><tr><th>Modell</th><th>Aktuelles Gewicht</th><th>OOS-LogLoss im Auswahlfenster</th></tr></thead><tbody id="adaptiveRows"><tr><td colspan="3">Noch keine adaptiven Modellgewichte.</td></tr></tbody></table></div>
 <h3>Conformal Prediction · Unsicherheitsmenge</h3>
 <p class="sub">90-%-Zielabdeckung, rollierendes Fenster bis 252 gereifte OOS-Fälle, mindestens 60 Kalibrierungsfälle. Die Menge enthält alle Klassen, deren Nonconformity-Score 1−P(Klasse) den kausal geschätzten Schwellenwert nicht überschreitet. Coverage und Mengengröße werden präquential ausgewertet. Zeitreihenabhängigkeit verletzt die klassische Exchangeability-Annahme; die angezeigte Abdeckung ist daher empirisch und keine formale Garantie.</p>
-<div id="conformalSummary" class="notice" aria-live="polite">Nach erneutem Training verfügbar.</div><h3>Multi-Asset-Portfoliostudie · IDM nach Carver</h3><p class="sub">Verarbeitet nur tatsächlich für mindestens zwei Assets vorhandene, zur aktuellen Engine passende OOS-Ergebnisse. Für alle Assets werden identische Handelsdaten gemeinsam ausgewertet; fehlende Tage werden nicht als Nullrenditen erfunden. Gewichte werden <em>vor Beginn</em> der gemeinsamen OOS-Periode aus höchstens 80 gemeinsamen historischen Tagesrenditen invers zur Volatilität bestimmt. Der Instrument Diversification Multiplier (IDM) wird aus ihrer historischen Korrelationsmatrix berechnet und auf 2,5 begrenzt. Gesamtexposure maximal 100 %; die Portfolio-Rechnung ist ein theoretischer, täglich gewichteter Vergleich voneinander unabhängiger Asset-Backtests, kein Broker-/Rebalancing-Backtest.</p><div class="row"><button type="button" id="portfolioRefresh">Portfolio neu prüfen</button><button type="button" id="portfolioExport" disabled>↓ Portfolio-Rechnung</button></div><div id="portfolioSummary" class="notice">Noch nicht berechnet.</div><div class="scroll"><table><thead><tr><th>Instrument</th><th>Vol. p.a. (ex ante)</th><th>Risikogewicht</th><th>Nominalgewicht</th><th>OOS-Bars</th></tr></thead><tbody id="portfolioRows"></tbody></table></div><h3>Ist die Prognose besser als die Basisrate?</h3>
+<div id="conformalSummary" class="notice" aria-live="polite">Nach erneutem Training verfügbar.</div><h3>Multi-Asset-Portfoliostudie · IDM nach Carver</h3><p class="sub">Verarbeitet nur tatsächlich für mindestens zwei Assets vorhandene, zur aktuellen Engine passende OOS-Ergebnisse. Für alle Assets werden identische Handelsdaten gemeinsam ausgewertet; fehlende Tage werden nicht als Nullrenditen erfunden. Gewichte werden <em>vor Beginn</em> der gemeinsamen OOS-Periode aus höchstens 80 gemeinsamen historischen Tagesrenditen invers zur Volatilität bestimmt. Der Instrument Diversification Multiplier (IDM) wird aus ihrer historischen Korrelationsmatrix berechnet und auf 2,5 begrenzt. Gesamtexposure maximal 100 %; Zusätzlich berechnet QuantTrend einen Equal-Risk-Contribution-Kandidaten auf einer Ledoit-Wolf-artig geschrumpften Kovarianzmatrix aus exakt demselben Vorfenster. Seine Risikobeiträge und OOS-Performance werden getrennt ausgewiesen; er ersetzt den bisherigen Pfad nicht automatisch. die Portfolio-Rechnung ist ein theoretischer, täglich gewichteter Vergleich voneinander unabhängiger Asset-Backtests, kein Broker-/Rebalancing-Backtest.</p><div class="row"><button type="button" id="portfolioRefresh">Portfolio neu prüfen</button><button type="button" id="portfolioExport" disabled>↓ Portfolio-Rechnung</button></div><div id="portfolioSummary" class="notice">Noch nicht berechnet.</div><div class="scroll"><table><thead><tr><th>Instrument</th><th>Vol. p.a. (ex ante)</th><th>Inv.-Vol.-Risikogewicht</th><th>Inv.-Vol.-Nominal</th><th>ERC-Risikogewicht</th><th>ERC-Nominal</th><th>ERC-Risikobeitrag</th><th>OOS-Bars</th></tr></thead><tbody id="portfolioRows"></tbody></table></div><h3>Ist die Prognose besser als die Basisrate?</h3>
  <div class="scroll"><table><thead><tr><th>Blocklänge</th><th>Blöcke ≈</th><th>LogLoss-Vorteil</th><th>95%-Intervall</th><th>Einordnung</th></tr></thead><tbody id="researchSkillRows"></tbody></table></div>
  <p id="researchSkillNote" class="sub"></p>
  <h3>Kostenbelastung</h3><p class="sub">Gleiche Signale, gleiche Ausführungsregeln, erneut berechneter Kapitalpfad. Basiskosten sowie doppelte und dreifache Kosten je Seite; bei Nullkosten nur eine Zeile. Kein Orderbuch- oder Liquiditätssimulator.</p>
@@ -1254,7 +1254,7 @@ function renderPortfolio(){
   const inv=vol.map(v=>1/v),invSum=inv.reduce((a,b)=>a+b,0),weights=inv.map(v=>v/invSum);
   const cor=hist.map((v,i)=>hist.map((w,j)=>{
    const mv=v.reduce((a,b)=>a+b,0)/v.length,mw=w.reduce((a,b)=>a+b,0)/w.length;
-   return v.reduce((s,x,k)=>s+(x-mv)*(w[k]-mw),0)/(v.length-1)/vol[i]/vol[j];
+   return v.reduce((sum,x,k)=>sum+(x-mv)*(w[k]-mw),0)/(v.length-1)/vol[i]/vol[j];
   }));
   let wCorr=0;for(let i=0;i<series.length;i++)for(let j=0;j<series.length;j++)wCorr+=weights[i]*weights[j]*cor[i][j];
   if(wCorr<=0||!Number.isFinite(wCorr))throw Error('Korrelationsmatrix für IDM ungeeignet.');
@@ -1262,19 +1262,44 @@ function renderPortfolio(){
   const avgVol=weights.reduce((sum,w,i)=>sum+w*vol[i]*Math.sqrt(series[i].annual),0);
   if(!(target>0&&Number.isFinite(target)))throw Error('Ungültiges Portfolio-Volatilitätsbudget.');
   const exposure=Math.min(1,Math.max(0,target/avgVol*idm));
-  let capital=10000,peak=capital,dd=0,baseCapital=10000;const daily=[];
+  // ERC alternative: covariance is estimated strictly before the common OOS window.
+  const covarianceFit=E.shrinkageCovariance(before.map(date=>series.map(asset=>asset.prices.get(date))));
+  const annualCovariance=covarianceFit.matrix.map((row,i)=>row.map((value,j)=>value*Math.sqrt(series[i].annual*series[j].annual)));
+  const erc=E.equalRiskContribution(annualCovariance);
+  const ercExposure=Math.min(1,target/erc.portfolioVolatility);
+  let capital=10000,peak=capital,dd=0,baseCapital=10000,ercCapital=10000,ercPeak=10000,ercDD=0;
+  const daily=[],ercDaily=[];
   for(const date of common){
-   const ret=series.reduce((sum,s,i)=>sum+exposure*weights[i]*s.testByDate.get(date),0);
-   const base=series.reduce((sum,s)=>sum+s.testByDate.get(date)/series.length,0);
-   capital*=1+ret;baseCapital*=1+base;peak=Math.max(peak,capital);dd=Math.min(dd,capital/peak-1);
+   const ret=series.reduce((sum,asset,i)=>sum+exposure*weights[i]*asset.testByDate.get(date),0);
+   const base=series.reduce((sum,asset)=>sum+asset.testByDate.get(date)/series.length,0);
+   const ercReturn=series.reduce((sum,asset,i)=>sum+ercExposure*erc.weights[i]*asset.testByDate.get(date),0);
+   capital*=1+ret;baseCapital*=1+base;ercCapital*=1+ercReturn;
+   peak=Math.max(peak,capital);dd=Math.min(dd,capital/peak-1);
+   ercPeak=Math.max(ercPeak,ercCapital);ercDD=Math.min(ercDD,ercCapital/ercPeak-1);
    daily.push({date,return:ret,equity:capital});
+   ercDaily.push({date,return:ercReturn,equity:ercCapital});
   }
   const avg=daily.reduce((sum,x)=>sum+x.return,0)/daily.length;
   const sd=Math.sqrt(daily.reduce((sum,x)=>sum+(x.return-avg)**2,0)/daily.length);
-  const report={assets:series.map((x,i)=>({asset:x.asset,source:x.source,basis:x.basis,exAnteVol:vol[i]*Math.sqrt(x.annual),riskWeight:weights[i],notionalWeight:exposure*weights[i],commonBars:common.length})),window:{start:common[0],end:common.at(-1),preStart:before[0],preEnd:before.at(-1),preBars:before.length},idm,exposure,targetVol:target,net:capital/10000-1,equalWeightNet:baseCapital/10000-1,drawdown:dd,sharpe:sd>0?avg/sd*Math.sqrt(annual):null,daily,assumptions:'Theoretischer, täglich mit konstanten ex-ante Gewichten kombinierter Eigenkapitalrenditenpfad. Keine synchronisierte Orderausführung, keine zusätzlichen Portfolio-Rebalancinggebühren, keine FX-Konvertierung, kein intraday Portfolio-Margin.'};
+  const ercAvg=ercDaily.reduce((sum,x)=>sum+x.return,0)/ercDaily.length;
+  const ercSd=Math.sqrt(ercDaily.reduce((sum,x)=>sum+(x.return-ercAvg)**2,0)/ercDaily.length);
+  const report={format:'quanttrend-multiasset-erc/1',
+   assets:series.map((x,i)=>({asset:x.asset,source:x.source,basis:x.basis,exAnteVol:vol[i]*Math.sqrt(x.annual),
+    riskWeight:weights[i],notionalWeight:exposure*weights[i],ercRiskWeight:erc.weights[i],
+    ercNotionalWeight:ercExposure*erc.weights[i],ercRiskContribution:erc.riskContributions[i],commonBars:common.length})),
+   window:{start:common[0],end:common.at(-1),preStart:before[0],preEnd:before.at(-1),preBars:before.length},
+   idm,exposure,targetVol:target,net:capital/10000-1,equalWeightNet:baseCapital/10000-1,drawdown:dd,
+   sharpe:sd>0?avg/sd*Math.sqrt(annual):null,daily,
+   erc:{covarianceEstimator:'Ledoit-Wolf-style shrinkage toward scaled identity',shrinkage:covarianceFit.shrinkage,
+    observations:covarianceFit.observations,assets:covarianceFit.assets,preWindow:{start:before[0],end:before.at(-1)},
+    riskWeights:erc.weights,notionalWeights:erc.weights.map(w=>w*ercExposure),riskContributions:erc.riskContributions,
+    exAnteAnnualVolatility:erc.portfolioVolatility,exposure:ercExposure,net:ercCapital/10000-1,drawdown:ercDD,
+    sharpe:ercSd>0?ercAvg/ercSd*Math.sqrt(annual):null,iterations:erc.iterations,residual:erc.residual,daily:ercDaily,
+    assumptions:'Equal Risk Contribution aus ausschließlich vor dem OOS-Fenster geschätzter shrinkage-Kovarianz. Konstante ex-ante Gewichte, kein tägliches Rebalancing, keine zusätzlichen Rebalancingkosten.'},
+   assumptions:'Bestehender invers-volatiler IDM-Pfad plus separater ERC-Forschungskandidat. Beide verwenden identische gemeinsame OOS-Tage. Theoretische, täglich gewichtete Renditepfade; keine synchronisierte Orderausführung, keine zusätzlichen Portfolio-Rebalancinggebühren, keine FX-Konvertierung, kein intraday Portfolio-Margin. ERC wird nicht automatisch zur Handelsfreigabe oder Hauptallokation promoted.'};
   portfolioReport=report;
-  tbody.innerHTML=report.assets.map(x=>`<tr><td>${esc(x.asset)} · ${esc(x.basis)}</td><td>${pct(x.exAnteVol)}</td><td>${pct(x.riskWeight)}</td><td>${pct(x.notionalWeight)}</td><td>${x.commonBars}</td></tr>`).join('');
-  targetEl.textContent=`${series.length} Assets, ${common.length} gemeinsame OOS-Bars (${common[0]} bis ${common.at(-1)}). IDM ${fmt(idm,3)} · vor OOS festes Exposure ${pct(exposure)} (max. 100 %), historisches Vorfenster ${before[0]}–${before.at(-1)}. Portfolio netto ${pct(report.net)}, Gleichgewichtungs-Vergleich ${pct(report.equalWeightNet)}, MaxDD ${pct(dd)}, Sharpe ${fmt(report.sharpe,3)}. Ex-ante-Korrelation, keine Prognose künftiger Diversifikation. Währungen werden nicht umgerechnet.`;
+  tbody.innerHTML=report.assets.map(x=>`<tr><td>${esc(x.asset)} · ${esc(x.basis)}</td><td>${pct(x.exAnteVol)}</td><td>${pct(x.riskWeight)}</td><td>${pct(x.notionalWeight)}</td><td>${pct(x.ercRiskWeight)}</td><td>${pct(x.ercNotionalWeight)}</td><td>${pct(x.ercRiskContribution)}</td><td>${x.commonBars}</td></tr>`).join('');
+  targetEl.textContent=`${series.length} Assets, ${common.length} gemeinsame OOS-Bars (${common[0]} bis ${common.at(-1)}). Bestehender invers-volatiler IDM-Pfad: Exposure ${pct(exposure)}, netto ${pct(report.net)}, MaxDD ${pct(dd)}, Sharpe ${fmt(report.sharpe,3)}. ERC mit Shrinkage λ=${fmt(covarianceFit.shrinkage,3)}: Exposure ${pct(ercExposure)}, netto ${pct(report.erc.net)}, MaxDD ${pct(ercDD)}, Sharpe ${fmt(report.erc.sharpe,3)}, Risikobeitrags-Restfehler ${fmt(erc.residual,7)}. Beide Gewichtsvektoren vor OOS aus ${before.length} gemeinsamen Vorlauftagen. ERC ist ein Forschungskandidat, kein automatisch freigegebener Portfolioeinsatz. Währungen werden nicht umgerechnet.`;
   $('portfolioExport').disabled=false;
  }catch(e){targetEl.textContent='Portfolio nicht berechenbar: '+e.message;tbody.replaceChildren();}
 }
