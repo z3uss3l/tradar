@@ -6,14 +6,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const match = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/script>/);
-assert.ok(match, 'embedded QuantTrend engine must exist');
-const engine = match[1];
+const engineMatch = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/script>/);
+assert.ok(engineMatch, 'embedded QuantTrend engine must exist');
+const engine = engineMatch[1];
 const E = new Function(engine + ';return {RESULT_VERSION,run,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
 const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
 const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
-
 
 function fixture() {
   const count = 320;
@@ -176,35 +175,7 @@ test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM
   const fmt = value => Number.isFinite(value) ? value.toFixed(5) : '—';
   const code = 'let portfolioReport=null;\n' + portfolioRenderer +
     '\nrenderPortfolio();return {portfolioReport,summary:elements.portfolioSummary.textContent,rows:elements.portfolioRows.innerHTML};';
-  const output = new Function('state', '
-  let price = 100;
-  const bars = Array.from({ length: 820 }, (_, i) => {
-    const ret = 0.00005 + 0.001 * Math.sin(i / 17) + 0.00045 * Math.cos(i / 7);
-    const open = price * (1 + 0.0003 * Math.sin(i / 5));
-    const close = price * Math.exp(ret);
-    const high = Math.max(open, close) * (1 + 0.0015 + 0.0004 * Math.abs(Math.sin(i / 11)));
-    const low = Math.min(open, close) * (1 - 0.0015 - 0.0004 * Math.abs(Math.cos(i / 13)));
-    price = close;
-    return {
-      date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10),
-      open, high, low, close, volume: 1000000
-    };
-  });
-  const cfg = {
-    h: 5, k: 2, window: 300, folds: 2, candidates: 2, confidence: 0.65,
-    factorAge: 120, searchStrategy: 'greedy', embargo: 2, fracD: 0.4,
-    regimeAdaptive: false
-  };
-  const result = E.run(bars, cfg, [], null, () => {});
-  assert.equal(result.adaptiveEnsemble.length, result.ensemble.length);
-  assert.ok(E.isProbabilityVector(result.adaptiveCurrentP, 1e-8));
-  assert.ok(result.adaptiveWeights.every(Number.isFinite));
-  assert.ok(Math.abs(result.adaptiveWeights.reduce((a, b) => a + b, 0) - 1) < 1e-8);
-  assert.ok(result.adaptiveConformal);
-  assert.ok(result.adaptiveConformal.evaluated >= 0);
-  assert.ok(E.metrics(result.adaptiveEnsemble).n > 0);
-});
-, 'ASSETS', 'backtestSettings', 'result', 'E', 'esc', 'pct', 'fmt', 'elements', code)(
+  const output = new Function('state', '$', 'ASSETS', 'backtestSettings', 'result', 'E', 'esc', 'pct', 'fmt', 'elements', code)(
     state, $, ASSETS, backtestSettings, result, portfolioEngine, esc, pct, fmt, elements
   );
   assert.equal(output.portfolioReport.assets.length, 3);
