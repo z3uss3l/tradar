@@ -301,7 +301,7 @@ function regimeAdaptiveEnsemble(oos,rows,currentP,currentIndex,currentRegime,opt
   let scoped=history.filter(r=>byIndex.get(r.i)?.hmmState===regimeState),source='regime';
   if(scoped.length<minRegime){scoped=history;source='global-fallback';}
   if(scoped.length<minGlobal)return {weights:equal.slice(),losses:null,evidence:scoped.length,source:'equal-insufficient-history',regimeState};
-  const losses=maps.map(map=>mean(scoped.map(r=>{const p=map.get(r.i)?.p;if(!isProbabilityVector(p))throw Error('Adaptive Ensemble: ungültige historische Modellwahrscheinlichkeit bei Bar '+r.i+'.');return -Math.log(Math.max(1e-9,p[r.y])})));
+  const losses=maps.map(map=>mean(scoped.map(r=>{const p=map.get(r.i)?.p;if(!isProbabilityVector(p))throw Error('Adaptive Ensemble: ungültige historische Modellwahrscheinlichkeit bei Bar '+r.i+'.');return -Math.log(Math.max(1e-9,p[r.y]))})));
   if(losses.some(v=>!Number.isFinite(v)))throw Error('Adaptive Ensemble: nicht-endliche OOS-Verlustwerte.');
   const best=Math.min(...losses),raw=softmax(losses.map(v=>-tau*(v-best)));
   const evidenceFactor=scoped.length/(scoped.length+shrinkPrior);
