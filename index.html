@@ -326,8 +326,8 @@ function conformalPredictionAudit(predictions,rows,currentIndex,currentRegime,cu
  if(!(alpha>0&&alpha<.5))throw Error('Conformal alpha muss zwischen 0 und 0,5 liegen.');
  const byIndex=new Map(rows.map(r=>[r.i,r]));
  const ordered=(predictions||[]).slice().sort((a,b)=>a.i-b.i);
- const threshold=(history,regimeState)=>{
-  let sample=history.filter(r=>r.i>=currentIndex-window);
+ const threshold=(history,regimeState,targetIndex)=>{
+  let sample=history.filter(r=>r.i>=targetIndex-window);
   let local=sample.filter(r=>byIndex.get(r.i)?.hmmState===regimeState),source='regime';
   if(local.length>=minEvidence)sample=local;
   else source='global-fallback';
@@ -343,7 +343,7 @@ function conformalPredictionAudit(predictions,rows,currentIndex,currentRegime,cu
  for(const r of ordered){
   const matured=prior.filter(q=>q.end<r.i&&q.y>=0&&[0,1,2].includes(q.y));
   const row=byIndex.get(r.i),regimeState=row?.hmmState??r.regimeState??null;
-  const fit=threshold(matured,regimeState);
+  const fit=threshold(matured,regimeState,r.i);
   if(fit.q!==null){
    const set=setFor(r.p,fit.q);evaluated++;if(set.includes(r.y))covered++;
    totalSize+=set.length;if(set.length===1)singletons++;if(set.length===0)empty++;
@@ -352,7 +352,7 @@ function conformalPredictionAudit(predictions,rows,currentIndex,currentRegime,cu
   if(row&&Number.isInteger(row.end))prior.push({...r,end:row.end});
  }
  const maturedCurrent=prior.filter(q=>q.end<currentIndex&&q.y>=0&&[0,1,2].includes(q.y));
- const currentFit=threshold(maturedCurrent,currentRegime);
+ const currentFit=threshold(maturedCurrent,currentRegime,currentIndex);
  const currentSet=setFor(currentP,currentFit.q);
  return {alpha,window,minEvidence,evaluated,coverage:evaluated?covered/evaluated:null,
   meanSetSize:evaluated?totalSize/evaluated:null,singletonRate:evaluated?singletons/evaluated:null,
