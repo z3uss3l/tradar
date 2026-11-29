@@ -1,4 +1,30 @@
-# QuantTrend 12.3.2
+# QuantTrend 12.4.0
+
+## Adaptive Research Layer · 29.11.2026
+
+### Regime-conditioned Online Ensemble
+- Die fünf bisherigen Modellfamilien bleiben unverändert. Ergänzend wird ein zweiter, ausdrücklich nicht handelswirksamer Ensemble-Arm berechnet.
+- Für jede historische OOS-Prognose werden Modellgewichte ausschließlich aus davor liegenden, vollständig gereiften OOS-Fällen abgeleitet. Das Label-Ende muss strikt vor dem Prognoseindex liegen; offene Barrier-Labels werden nicht verwendet.
+- Gewichte entstehen aus modellindividuellem OOS-LogLoss im aktuellen HMM-Regime. Bei weniger als 60 Regimefällen wird auf die globale Historie zurückgefallen; unter 40 globalen Fällen gilt Gleichgewichtung. Exponentielle Gewichtung wird zum Gleichgewicht geschrumpft und auf maximal 40 % je Modell begrenzt.
+- Der adaptive Arm wird gegen das bestehende Gleichgewichts-Ensemble anhand derselben OOS-Zeitpunkte, Klassenlabels, LogLoss-, Brier- und ECE-Metriken sowie derselben Ausführungs-/Kostenlogik verglichen. Er verändert weder Hauptprognose noch Handelsfreigabe. Eine spätere Promotion benötigt eine getrennte prospektive Shadow-Periode.
+
+### Prequential Conformal Prediction
+- Aus dem adaptiven OOS-Ensemble werden 90-%-Klassenvorhersagemengen gebildet. Nonconformity ist 1 − P(y); der endliche Stichprobenrang ist ceil((n+1) × (1 − alpha)).
+- Jede historische Vorhersagemenge wird ausschließlich aus zuvor gereiften OOS-Fällen kalibriert. Die aktuelle Menge verwendet nur OOS-Labels mit tatsächlichem Outcome-Ende vor dem aktuellen Prognoseindex.
+- Rollierendes Kalibrierungsfenster: maximal 252 Fälle; Mindestumfang: 60. Bei zu wenig Regimefällen wird global zurückgefallen; bei unzureichender Gesamtstichprobe wird keine Menge ausgegeben.
+- Coverage, mittlere Set-Größe, Singleton- und Leer-Set-Rate werden präquential berichtet. Wegen serieller Abhängigkeit und Regimewechseln wird keine klassische Exchangeability-/Coverage-Garantie behauptet. Die Unsicherheitsmenge ist keine Handelsfreigabe.
+
+### Übernommene Konzepte und bewusste Nicht-Übernahmen
+- **ArthurBernard/Fynance 2.13.1 (06.07.2026):** Causal conformal wrappers, block/stationary bootstrap, CSCV/PBO, GARCH-/Tail-Risk-Tooling, Risk-Budgeting und ausführbare Kausalitätsprüfungen. Übernommen werden die online gereifte Conformal-Logik und OOS-adaptive Bewertung. GARCH-MLE, Portfolio-Optimierer und neue externe Abhängigkeiten werden nicht unbesehen in den browsernativen Kern portiert. [Changelog](https://github.com/ArthurBernard/Fynance/blob/master/CHANGELOG.md).
+- **skfolio 1.15.7 (29.11.2026):** aktuelle Walk-forward-Korrektur gegen chronologisch umsortierte Anker (Commit [6794f15](https://github.com/skfolio/skfolio/commit/6794f15e1475ee83afc137ae021c6b959c7e9055)), regime-adjustierte EW-Kovarianz mit Grenzfalltests (Commit [f2387b8](https://github.com/skfolio/skfolio/commit/f2387b882a5ea70a55829cba234367b3f5c99dde)) und Stabilitätskorrekturen in Online Model Selection. Übernommen wird das Prinzip strikter Zeitordnung und regime-spezifischer Evidenz; bestehende Split-Grenzen bleiben fail-closed. [Releases](https://github.com/skfolio/skfolio/releases).
+- **FinRL (November 2026):** getrennte Validierungsumgebung statt Hyperparameter-Selektion auf dem Trading-Fenster ([PR #1477](https://github.com/AI4Finance-Foundation/FinRL/pull/1477)), tickerweise statt frameweiter Imputation ([PR #1476](https://github.com/AI4Finance-Foundation/FinRL/pull/1476)) und Bar-/Zeitstempel-Ausrichtung. Für QuantTrend ist die Trennung von Modellselektion und Handelstest relevant; RL-Agenten werden wegen anderer Problemstellung und fehlender belegter ETF-OOS-Überlegenheit nicht als weitere Modellfamilie eingebaut. [Aktueller Commit](https://github.com/AI4Finance-Foundation/FinRL/commit/d08e638dc7cafd374a631d48573ad354b37687ad).
+- **NautilusTrader:** zeitgeordnete Backtest-Engine, simulierte Exchange und Latenzmodelle ([Commit 9821953](https://github.com/nautechsystems/nautilus_trader/commit/9821953c86f3375651fed4728ee74540a3181d08)). Die Event-Timing- und Ausführungsdisziplin ist relevant, ein Rust-Execution-Stack jedoch nicht für die browsernative Research-Anwendung. Es wird keine Live-Orderausführung ergänzt.
+
+### Evidenzgrenzen
+- Adaptives Ensemble und Conformal-Metriken sind zusätzliche Forschungsarme, keine empirisch bestätigte Verbesserung. Die aktuelle OOS-Stichprobe wird für die Gewichtsauswahl genutzt; eine Promotion in die Hauptentscheidung bleibt gesperrt, bis eine getrennte prospektive Shadow-Periode vorliegt.
+- Bestehende fünf Modelle, 30 Merkmale, HMM-Regimefilter, Purging/Embargo, OOS-Blöcke, Risk Committee, Event Guards, ETF-Priorisierung und Trennung von Prognose/Handelsfreigabe bleiben erhalten.
+- Keine zusätzlichen Laufzeitbibliotheken, API-Keys oder externen Dienste.
+
 
 ## Modellszenario: numerische Wahrscheinlichkeitsvalidierung
 - Die fünf Modellfamilien und die Szenario-Kalibrierung verwenden jetzt dieselbe zentrale Prüfung für dreiklassige Wahrscheinlichkeitsvektoren.
