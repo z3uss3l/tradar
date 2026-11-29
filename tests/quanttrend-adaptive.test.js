@@ -10,9 +10,9 @@ const match = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/sc
 assert.ok(match, 'embedded QuantTrend engine must exist');
 const engine = match[1];
 const E = new Function(engine + ';return {RESULT_VERSION,run,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
-const portfolioMatch = html.match(/function renderPortfolio\\(\\)\\{([\\s\\S]*?)\\n\\}\\nfunction renderContinuousSignal/);
+const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
-const portfolioRenderer = portfolioMatch[0].replace(/\\nfunction renderContinuousSignal[\\s\\S]*$/, '');
+const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
 
 
 function fixture() {
@@ -174,8 +174,8 @@ test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM
   const esc = value => String(value);
   const pct = value => Number.isFinite(value) ? (value * 100).toFixed(2) + ' %' : '—';
   const fmt = value => Number.isFinite(value) ? value.toFixed(5) : '—';
-  const code = 'let portfolioReport=null;\\n' + portfolioRenderer +
-    '\\nrenderPortfolio();return {portfolioReport,summary:elements.portfolioSummary.textContent,rows:elements.portfolioRows.innerHTML};';
+  const code = 'let portfolioReport=null;\n' + portfolioRenderer +
+    '\nrenderPortfolio();return {portfolioReport,summary:elements.portfolioSummary.textContent,rows:elements.portfolioRows.innerHTML};';
   const output = new Function('state', '
   let price = 100;
   const bars = Array.from({ length: 820 }, (_, i) => {
