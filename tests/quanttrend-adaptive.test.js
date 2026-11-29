@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const match = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/script>/);
 assert.ok(match, 'embedded QuantTrend engine must exist');
 const engine = match[1];
-const E = new Function(engine + ';return {RESULT_VERSION,run,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector};')();
+const E = new Function(engine + ';return {RESULT_VERSION,run,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
 
 function fixture() {
   const count = 320;
@@ -86,6 +86,44 @@ test('insufficient OOS evidence falls back to equal model weights and no conform
   const conformal = E.conformalPredictionAudit(result.records, rows, 100, 0, result.currentP);
   assert.equal(conformal.currentThreshold, null);
   assert.equal(conformal.currentSet, null);
+});
+
+test('shrinkage covariance is finite, symmetric and suitable for risk budgeting', () => {
+  const returns = Array.from({ length: 120 }, (_, i) => [
+    0.01 * Math.sin(i / 7) + 0.003 * Math.cos(i / 3),
+    0.012 * Math.sin(i / 7) + 0.004 * Math.sin(i / 5),
+    0.008 * Math.cos(i / 9) + 0.002 * Math.sin(i / 4)
+  ]);
+  const fit = E.shrinkageCovariance(returns);
+  assert.ok(fit.shrinkage >= 0 && fit.shrinkage <= 1);
+  assert.equal(fit.observations, 120);
+  for (let i = 0; i < fit.matrix.length; i++) {
+    assert.ok(fit.matrix[i][i] > 0);
+    for (let j = 0; j < fit.matrix.length; j++) {
+      assert.ok(Number.isFinite(fit.matrix[i][j]));
+      assert.ok(Math.abs(fit.matrix[i][j] - fit.matrix[j][i]) < 1e-12);
+    }
+  }
+});
+
+test('equal-risk-contribution converges for 2, 8 and 12 assets', () => {
+  for (const n of [2, 8, 12]) {
+    const returns = Array.from({ length: 100 }, (_, t) =>
+      Array.from({ length: n }, (_, j) =>
+        0.008 * Math.sin(t / 7 + j * 0.13) +
+        0.002 * Math.cos(t / 3 + j * 0.31) +
+        0.001 * Math.sin(t / 11 + j)
+      )
+    );
+    const fit = E.shrinkageCovariance(returns);
+    const erc = E.equalRiskContribution(fit.matrix);
+    assert.ok(Math.abs(erc.weights.reduce((a, b) => a + b, 0) - 1) < 1e-10);
+    assert.ok(erc.weights.every(w => w > 0));
+    assert.ok(erc.residual < 1e-6);
+    for (const contribution of erc.riskContributions) {
+      assert.ok(Math.abs(contribution - 1 / n) < 1e-6);
+    }
+  }
 });
 
 test('full training run returns valid adaptive probabilities and conformal diagnostics', () => {
