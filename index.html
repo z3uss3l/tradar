@@ -281,7 +281,7 @@ function regimeAdaptiveEnsemble(oos,rows,currentP,currentIndex,currentRegime,opt
  if(!Array.isArray(oos)||oos.length!==modelCount||oos.some(a=>!Array.isArray(a)))throw Error('Adaptive Ensemble benötigt genau fünf OOS-Modellreihen.');
  if(!Array.isArray(currentP)||currentP.length!==modelCount||!Number.isSafeInteger(currentIndex))throw Error('Adaptive Ensemble: aktueller Modellzustand unvollständig.');
  const byIndex=new Map(rows.map(r=>[r.i,r])),maps=oos.map(series=>new Map(series.map(r=>[r.i,r])));
- const base=oos[0].slice().sort((a,b)=>a.i-b.i);
+ const base=oos[0].filter(r=>r.i<currentIndex).slice().sort((a,b)=>a.i-b.i);
  const equal=Array(modelCount).fill(1/modelCount);
  const capSimplex=input=>{
   let out=Array(modelCount).fill(0),free=new Set(Array.from({length:modelCount},(_,i)=>i)),remaining=1;
@@ -325,7 +325,7 @@ function conformalPredictionAudit(predictions,rows,currentIndex,currentRegime,cu
  const alpha=options.alpha??.10,window=options.window??252,minEvidence=options.minEvidence??60;
  if(!(alpha>0&&alpha<.5))throw Error('Conformal alpha muss zwischen 0 und 0,5 liegen.');
  const byIndex=new Map(rows.map(r=>[r.i,r]));
- const ordered=(predictions||[]).slice().sort((a,b)=>a.i-b.i);
+ const ordered=(predictions||[]).filter(r=>r.i<currentIndex).slice().sort((a,b)=>a.i-b.i);
  const threshold=(history,regimeState,targetIndex)=>{
   let sample=history.filter(r=>r.i>=targetIndex-window);
   let local=sample.filter(r=>byIndex.get(r.i)?.hmmState===regimeState),source='regime';
@@ -1320,7 +1320,7 @@ function renderResearch(r,set,cfg,bt,riskCfg){
  $('researchCostRows').innerHTML=costs.map(c=>`<tr><td>${fmt(c.perSideBps,1)}</td><td>${c.trades}</td><td>${pct(c.net)}</td><td>${pct(c.drawdown)}</td></tr>`).join('');
  $('researchAudit').textContent=(audit.pass===true?'Bestanden':audit.pass===false?'FEHLER':'Nicht geprüft')+' · '+(audit.comparisons||0)+' Merkmalsvergleiche · '+(audit.splits||0)+' Modellgrenzen. '+audit.scope+(audit.failures.length?' '+audit.failures.join('; '):'');
  $('researchAudit').className='notice '+(audit.pass===false?'red':audit.pass===true?'green':'amber');
- renderPortfolio();renderContinuousSignal();caseStudy();if(deskReport)deskReport.research={format:'quanttrend-research-1',source:set.source,fingerprint:set.fingerprint,dataEnd:r.dataEnd,modelVersion:r.version,risk,skill,volatility:latest,volatilitySizing:{config:targetCfg,risk:targetRisk,comparison:compareWithBenchmark(targetTest,cfg)},costs,audit,pbo};
+ renderPortfolio();renderContinuousSignal();caseStudy();if(deskReport)deskReport.research={format:'quanttrend-research-2',source:set.source,fingerprint:set.fingerprint,dataEnd:r.dataEnd,modelVersion:r.version,risk,skill,volatility:latest,volatilitySizing:{config:targetCfg,risk:targetRisk,comparison:compareWithBenchmark(targetTest,cfg)},costs,audit,pbo,adaptive:{metrics:adaptiveMetrics,equalMetrics,deltaLogLoss:adaptiveDelta,backtest:adaptiveBt?{net:adaptiveBt.net,drawdown:adaptiveBt.drawdown,trades:adaptiveBt.trades.length}:null,weights:r.adaptiveWeights,evidence:r.adaptiveEvidence,weightSource:r.adaptiveWeightSource},conformal:ca};
 }
 function resetResearch(){for(const id of ['researchRiskRows','researchSkillRows','researchCostRows'])$(id)?.replaceChildren();for(const id of ['researchRiskNote','researchVolatility','researchSizing','researchSkillNote'])if($(id))$(id).textContent='';if($('pboResult'))$('pboResult').textContent='Nach Backtest verfügbar.';if($('researchAudit')){$('researchAudit').textContent='Nach Training und Backtest verfügbar.';$('researchAudit').className='notice';}}
 
