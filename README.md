@@ -27,9 +27,9 @@
 - **NautilusTrader:** zeitgeordnete Backtest-Engine, simulierte Exchange und Latenzmodelle ([Commit 9821953](https://github.com/nautechsystems/nautilus_trader/commit/9821953c86f3375651fed4728ee74540a3181d08)). Die Event-Timing- und Ausführungsdisziplin ist relevant, ein Rust-Execution-Stack jedoch nicht für die browsernative Research-Anwendung. Es wird keine Live-Orderausführung ergänzt. Die aktuellsten Commits vom 29.11.2026 betreffen unter anderem die Wiederherstellung des Kalshi-Kontostands und die Bybit-Orderänderungs-Reconciliation; diese Live-Broker-Zustandslogik wird mangels Orderausführung nicht übernommen.
 
 ### Prüfung 12.4.0
-- 8 deterministische Regressionstests im Test-Harness ausgeführt: adaptive Regimegewichte, Gewichtsgrenzen, strikte OOS-Reife, Zukunftsperturbation, Conformal-Fallback, Shrinkage-Matrix, ERC-Konvergenz bei 2/8/12 Assets und vollständiger Trainingslauf.
+- 9 deterministische Regressionstests im Test-Harness ausgeführt: adaptive Regimegewichte, Gewichtsgrenzen, strikte OOS-Reife, Zukunftsperturbation, Conformal-Fallback, Shrinkage-Matrix, ERC-Konvergenz bei 2/8/12 Assets, Multi-Asset-Portfolio-Renderer und vollständiger Trainingslauf.
 - Vollständiger Engine-Smoke-Test auf 820 deterministischen synthetischen Tagesbars: 664 Feature-/Label-Zeilen, 247 OOS-Vorhersagen, 247 adaptive Vorhersagen; aktuelle adaptive Wahrscheinlichkeiten normiert, Conformal-Diagnostik erzeugt. Diese synthetischen Daten dienen ausschließlich dem Funktionstest; daraus wird keinerlei Prognosegüte abgeleitet.
-- ERC-Test: positive Gewichte, Summe 1 und maximaler Abweichungsfehler der Risikobeiträge unter 1e-6 in 2-, 3-, 8- und 12-Asset-Stresstests.
+- ERC-Test: positive Gewichte, Summe 1 und maximaler Abweichungsfehler der Risikobeiträge unter 1e-6 in 2-, 3-, 8- und 12-Asset-Stresstests. Der Multi-Asset-Renderer wurde zusätzlich mit drei synchronisierten Assets, 80 Vorlauftagen und 100 gemeinsamen OOS-Tagen ausgeführt; beide Portfolioarme und die ERC-Risikobeitragsanzeige wurden erzeugt.
 - 13 ausführbare Inline-JavaScript-Blöcke und eingebettete Engine syntaktisch geprüft. Kein vollständiger Browser-E2E-Test und kein Live-ETF-Retraining in dieser Umgebung.
 
 ### Weitere geprüfte Repositories – bewusst nicht portiert
