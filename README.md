@@ -1,4 +1,18 @@
-# QuantTrend 12.4.0
+# QuantTrend 12.4.1
+
+## Szenario-Feature-Schema · 30.11.2026
+- Behoben: Das Training erweitert den 30 technischen Basismerkmalen um die tatsächlich verwendeten externen Faktorserien. Die Szenario-UI hatte zuvor nur die 30 Basisnamen exportiert, obwohl die trainierten Modelle den vollständigen Vektor inklusive Faktorwerten erwarteten (im reproduzierten Fall 52).
+- Die Feature-Namen werden jetzt in exakt derselben Reihenfolge wie die Werte aus `dataset()` aufgebaut. Damit enthalten gespeicherte aktuelle Features jeden Faktorwert, einschließlich fehlender Werte, die das bestehende Trainings-Preprocessing behandelt.
+- Dataset- und Trainingsgrenzen prüfen nun explizit, dass Anzahl der Feature-Namen und Vektorwerte übereinstimmen. Es werden keine Merkmale künstlich ergänzt, abgeschnitten oder mit Ersatzwerten kaschiert.
+- Bestehende 12.4.0-Ergebnisse bleiben historisch lesbar, sind aber für Szenarien der neuen Engine-Version gesperrt; nach dem Update ist ein erneutes Training erforderlich.
+- Regression: 22 externe Faktoren plus 30 technische Merkmale ergeben reproduzierbar 52 Namen und 52 Werte. Vollständiger synthetischer Trainingslauf: alle fünf Modelle erwarten 52 Werte und liefern für denselben 52-dimensionalen Szenariovektor gültige Drei-Klassen-Wahrscheinlichkeiten.
+
+### Prüfung 12.4.1
+- Feature-Schema-Regression mit 22 externen Faktoren erfolgreich; die 52 Features sind vollständig benannt und in Modellreihenfolge ausgerichtet.
+- Vollständiger Trainings-/Szenario-Smoke-Test auf 820 deterministischen synthetischen Bars: 664 Feature-/Label-Zeilen, 247 OOS-Vorhersagen; fünf Modellvorhersagen mit je drei endlichen Klassenwahrscheinlichkeiten und Summe 1.
+- Der Test ist ein Funktionstest mit synthetischen Daten, kein Nachweis einer verbesserten Prognosegüte. Ein vollständiger Browser-E2E-Test und Live-ETF-Retraining wurden hier nicht ausgeführt.
+
+## Adaptive Research Layer · 29.11.2026
 
 ## Adaptive Research Layer · 29.11.2026
 
