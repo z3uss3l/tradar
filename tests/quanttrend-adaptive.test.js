@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const engineMatch = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/script>/);
 assert.ok(engineMatch, 'embedded QuantTrend engine must exist');
 const engine = engineMatch[1];
-const E = new Function(engine + ';return {RESULT_VERSION,run,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
+const E = new Function(engine + ';return {RESULT_VERSION,run,dataset,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
 const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
 const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
@@ -34,8 +34,26 @@ function fixture() {
   return { rows, oos, currentP: oos.map(series => series.at(-1).p) };
 }
 
-test('engine version is 12.4.0', () => {
-  assert.equal(E.RESULT_VERSION, '12.4.0');
+test('engine version is 12.4.1', () => {
+  assert.equal(E.RESULT_VERSION, '12.4.1');
+});
+
+test('dataset feature names include every external factor in model order', () => {
+  const bars = Array.from({ length: 90 }, (_, i) => {
+    const close = 100 + i * 0.1 + Math.sin(i / 5);
+    return { date: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10),
+      open: close, high: close + 1, low: close - 1, close, volume: 100000 };
+  });
+  const factors = Array.from({ length: 22 }, (_, i) => ({
+    key: 'external_' + String(i + 1).padStart(2, '0'),
+    observed_at: bars.at(-1).date + 'T12:00:00Z',
+    available_at: bars.at(-1).date + 'T12:00:00Z',
+    value: i / 10, max_age_days: 120
+  }));
+  const data = E.dataset(bars, { fracD: 0.4, factorAge: 120, h: 5, k: 2 }, factors);
+  assert.equal(data.names.length, 52);
+  assert.equal(data.rows.at(-1).x.length, 52);
+  assert.deepEqual(data.names.slice(-22), factors.map(f => 'Faktor: ' + f.key));
 });
 
 test('regime-conditioned weights are normalized, capped and specialize by regime', () => {
