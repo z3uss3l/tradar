@@ -34,8 +34,8 @@ function fixture() {
   return { rows, oos, currentP: oos.map(series => series.at(-1).p) };
 }
 
-test('engine version is 12.4.1', () => {
-  assert.equal(E.RESULT_VERSION, '12.4.1');
+test('engine version is 12.4.2', () => {
+  assert.equal(E.RESULT_VERSION, '12.4.2');
 });
 
 test('dataset feature names include every external factor in model order', () => {
