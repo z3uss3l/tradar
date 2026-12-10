@@ -970,8 +970,9 @@ async function createLocalCheckpoint(){
  await save();
  const snapshot=structuredClone(state),createdAt=new Date().toISOString();
  const payload=JSON.stringify({schema:STORAGE_SCHEMA,appVersion:APP_VERSION,createdAt,state:snapshot});
+ const payloadBytes=new TextEncoder().encode(payload).byteLength;if(payloadBytes>32*1024*1024)throw Error('Checkpoint überschreitet das mobile Speicherlimit von 32 MiB; aktueller Arbeitsstand bleibt unverändert.');
  const digest=await checkpointDigest(payload),id=createdAt.replace(/[^0-9]/g,'')+'-'+digest.slice(0,12);
- const record={id,createdAt,schema:STORAGE_SCHEMA,appVersion:APP_VERSION,digest,payload,state:snapshot};
+ const record={id,createdAt,schema:STORAGE_SCHEMA,appVersion:APP_VERSION,digest,state:snapshot};
  const db=await localCheckpointDatabase();
  await new Promise((resolve,reject)=>{
   const tx=db.transaction('checkpoints','readwrite'),store=tx.objectStore('checkpoints');
@@ -979,7 +980,7 @@ async function createLocalCheckpoint(){
   const all=store.getAll();
   all.onsuccess=()=>{
    const history=all.result.filter(item=>item.id!=='latest').sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
-   for(const obsolete of history.slice(5))store.delete(obsolete.id);
+   for(const obsolete of history.slice(3))store.delete(obsolete.id);
   };
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Checkpoint-Transaktion abgebrochen.'));
  });
