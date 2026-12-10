@@ -1,121 +1,138 @@
-# QuantTrend next steps — research, performance, and durable recovery
+# QuantTrend next steps — research, algorithms, persistence
 
-**Status:** implementation roadmap, not a claim that external methods improve returns. Prepared 2026-12-10 from the current `main` snapshot (`a2fd24056d0265ee503a412d780624efc077152e`) and public GitHub repository metadata. Re-check upstream release notes and commit diffs before implementation; stars and recent pushes are not evidence of method quality.
+**Status:** research-backed roadmap, not a claim that external methods improve returns. Research snapshot: 2026-12-10; repository activity below is GitHub metadata, not independent code-quality or profitability evidence. Re-check exact upstream commits, docs, tests, assumptions and licenses before implementation. This plan preserves the browser-first/offline path, keeps forecasts distinct from trade authorization, and does not add order execution.
 
-## Executive direction
+## Priorities
 
-Keep QuantTrend's browser-first, local inference and conservative decision gates. Do not import a trading framework or add a new model family just because it is available upstream. The highest-value next work is operational correctness:
+1. Durable, versioned state and resumable training checkpoints with an external server handler, authenticated per-user storage, and explicit concurrency semantics.
+2. Deterministic interruption/recovery tests and fault injection.
+3. Profile known hot paths, then remove redundant work only where reference-equivalence tests prove correctness.
+4. Evaluate candidate financial methods in controlled, chronological experiments; do not promote because a library is popular or a synthetic test passes.
 
-1. Durable, versioned state + training checkpoints, with an external server handler and explicit conflict resolution.
-2. Deterministic interruption/resume and fault-injection tests before optimizing training algorithms.
-3. Profile known hot loops, then remove duplicate work using shared per-run results and indexed data structures.
-4. Evaluate any research method as a separately reported, purged chronological experiment; never promote on in-sample fit or a single synthetic smoke test.
+No research method changes BUY/SELL thresholds, safety gates, probability vectors or live behavior without an explicit decision and independent validation.
 
-No method below should change BUY/SELL thresholds, safety gates, probability vectors, or live execution behavior without an independent decision and validation plan.
+## Broader source scan
 
-## Upstream scan (activity observed 2026-12-10)
+### Maintained platforms and engineering patterns
 
-| Project | Public repository signal | Concepts worth studying | Do not transplant blindly |
+| Source | Public signal observed 2026-12-10 | Concepts to examine | Fit / caveat |
 |---|---|---|---|
-| [Freqtrade](https://github.com/freqtrade/freqtrade) | 57.8k stars; pushed 2026-12-10; GPL-3.0 | Lookahead/recursive-analysis checks, reproducible strategy testing, explicit data and execution boundaries | Crypto exchange adapters, bot/live-order path, Python dependencies, GPL code |
-| [NautilusTrader](https://github.com/nautechsystems/nautilus_trader) | 32.2k stars; pushed 2026-12-10; Rust core; LGPL-3.0 | Deterministic event ordering, replayable event streams, explicit instrument/execution state | Full event-driven execution engine, Rust/Python stack, order routing; QuantTrend explicitly does not execute orders |
-| [Microsoft Qlib](https://github.com/microsoft/qlib) | 51.0k stars; pushed 2026-12-09; MIT | Separation of point-in-time data, fit/transform phases, experiment/artifact provenance | Large data/model platform and configuration-driven code execution; preserve the current browser-only deployment option |
-| [skfolio](https://github.com/skfolio/skfolio) | 2.7k stars; pushed 2026-12-10; BSD-3-Clause | Estimator/pipeline composition, portfolio risk models, walk-forward validation and stress tests | Another optimizer alongside the existing IDM and shrinkage ERC arms before a common OOS comparison |
-| [vectorbt](https://github.com/polakowo/vectorbt) | 10.1k stars; pushed 2026-11-28; repository reports a nonstandard/other license | Array-oriented computation, caching, batching and avoiding repeated parameter work | Copying source without a license review; large broadcast tensors that increase mobile peak memory |
-| [PyBroker](https://github.com/edtechre/pybroker) | 3.7k stars; pushed 2026-12-08; Apache-2.0 with Commons Clause per its README badge | Walk-forward training, cache/reuse of data and model artifacts, bootstrap evaluation | Numba/NumPy runtime or its licensing terms; no evidence that importing it helps this plain-JS app |
+| [Freqtrade](https://github.com/freqtrade/freqtrade) | 57.8k stars; pushed 2026-12-10; GPL-3.0 | Lookahead and recursive-analysis checks, reproducible strategy tests, separation of data and execution | Reuse test ideas, not crypto/order adapter or GPL source; QuantTrend is research-only. |
+| [NautilusTrader](https://github.com/nautechsystems/nautilus_trader) | 32.2k stars; pushed 2026-12-10; Rust; LGPL-3.0 | Deterministic event ordering, replay, explicit state transitions | Useful for recovery/checkpoint concepts; a full execution engine is out of scope. |
+| [QuantConnect LEAN](https://github.com/QuantConnect/Lean) | 23.0k stars; pushed 2026-12-10; Apache-2.0 | Event-driven time ordering, multi-asset data/execution models, realistic fill abstractions | Study execution assumptions for backtest audits; don't add complexity unsupported by daily OHLCV. |
+| [Microsoft Qlib](https://github.com/microsoft/qlib) | 51.0k stars; pushed 2026-12-09; MIT | PIT data, fit/transform separation, experiment/artifact provenance | Good architecture reference; avoid importing a large platform/config-driven execution stack. |
+| [skfolio](https://github.com/skfolio/skfolio) | 2.7k stars; pushed 2026-12-10; BSD-3-Clause | Composable estimators, risk models, walk-forward/stress evaluation | Compare against existing IDM/ERC, not add another allocator by default. |
+| [vectorbt](https://github.com/polakowo/vectorbt) | 10.1k stars; pushed 2026-11-28; GitHub license metadata says `other` | Array operations, caching, batching | Profile-inspired patterns only; inspect license. Broad broadcasting can worsen mobile heap. |
+| [PyBroker](https://github.com/edtechre/pybroker) | 3.7k stars; pushed 2026-12-08; README identifies Apache-2.0 with Commons Clause | Walk-forward training, model/data caching, bootstrap evaluation | Inspect legal terms and source; NumPy/Numba runtime does not fit the dependency-free browser app. |
+| [QuantStats](https://github.com/ranaroussi/quantstats) | 8.0k stars; pushed 2026-11-02; Apache-2.0 | Risk/return reporting, drawdown and tail metrics | Cross-check definitions and edge cases, not duplicate existing metrics wholesale. |
+| [FinRL](https://github.com/AI4Finance-Foundation/FinRL) | 17.3k stars; pushed 2026-12-08; MIT | Environment separation, transaction costs, benchmark comparisons for RL | RL is not a near-term candidate: state/action/reward design and data requirements differ; do not add an RL model to this UI on popularity alone. |
+| [Backtrader](https://github.com/mementum/backtrader) | 23.9k stars; last push 2024-08-19; GPL-3.0 | Event loop and execution simulation as historical reference | Treat as mature/low recent repository activity, not evidence of latest methods; license and maintenance matter. |
 
-**Research rule:** these are architecture/method references. Before adapting code, inspect the exact upstream release/commit, tests, assumptions and license. Prefer an independent small implementation of a well-specified method over code copying. Record source, version/commit, license, adaptation, and test evidence in the audit documentation.
+### Research, educational and trader-community leads
 
-## Architecture fit and non-duplicative choices
+- [PradoLab](https://github.com/ulkeeren/PradoLab) (updated 2026-12-03) advertises AFML-oriented triple-barrier labels, purged CV, meta-labeling, Deflated Sharpe and PBO. These overlap concepts already in QuantTrend; use it as an implementation/test checklist, not justification to add duplicate diagnostics.
+- [polars-anta](https://github.com/huuan26/polars-anta) (pushed 2026-12-09; Apache-2.0; modest community size) advertises factor research, microstructure features, risk neutralization, multiple-testing checks and reproducibility. Review code/tests before trusting the claims. Risk neutralization is relevant only if future data supports a defensible exposure model.
+- [Prediction-market microstructure study](https://github.com/RealNarcissus/prediction-market-microstructure) explicitly reports a backtest gain followed by negative live/paper results and retirement. It is not a comparable ETF result, but is a useful community example of why pre-registered retirement rules and prospective validation matter more than headline backtest returns.
+- Community-curated maps: [awesome-quant](https://github.com/ernie55ernie/awesome-quant), [awesome-quant-trading](https://github.com/ZanePoe/awesome-quant-trading), and [awesome-ai-trading-research](https://github.com/ohselab/awesome-ai-trading-research). Treat lists as discovery indexes; verify papers, source, recency, licenses and data assumptions independently.
+- Educational/platform references: [QuantConnect LEAN documentation](https://www.quantconnect.com/docs/v2) for event-time and fill-model concepts; [Freqtrade lookahead analysis](https://www.freqtrade.io/en/stable/lookahead-analysis/) for leakage-test patterns; [Hudson & Thames mlfinlab documentation](https://mlfinlab.com/) and López de Prado's *Advances in Financial Machine Learning* for purging, embargo, event labels and selection-bias concepts. Verify current availability/license and implement only the relevant tests/methods, not entire frameworks.
+- Broad GitHub search is noisy: fresh repositories frequently have no license, tiny user bases or unverified performance claims. Prioritize transparent assumptions, tests, data provenance and independent validation over “latest”, stars, agent count, or README claims.
 
-### Keep, consolidate, and measure
+## Method map: what to reuse, combine, or decline
 
-- Keep the existing five-model engine, causal feature construction, purged walk-forward evaluation, OOS metrics, current-result checks, event guard and risk gates. They serve different purposes and should not be removed merely because they are expensive.
-- Keep adaptive ensemble, conformal audit, IDM and shrinkage ERC as **research/comparison arms**, not as four interchangeable production recommendations. They answer different questions; report only when evidence and input requirements are met.
-- Do not add a second correlation/dependency, volatility, bootstrap, portfolio allocator, or OOD implementation until a coverage matrix proves that its output is not already produced. Share common aligned-return and OOS input panels instead of recomputing them per renderer.
-- Avoid rendering/calculating research panels on every UI render. Use explicit invalidation keys (asset, data fingerprint, model/result version, settings) and lazy computation; existing backtest memoization/cache patterns are a model to extend.
-- Benchmark on a fixed fixture and representative large histories on a mobile browser. Record wall time, operation counts, peak heap where supported, and numerical equivalence/tolerances. An optimization is accepted only if outputs match and cancellation/error behavior is preserved.
+### Validation and research discipline — highest value
 
-### Highest-confidence algorithm cleanups to investigate
+- Preserve point-in-time factor/news availability, matured labels, purged/embargoed chronological splits, and future-perturbation/truncation tests.
+- Add a research protocol record per experiment: hypothesis, outcome, feature/config fingerprint, data cutoff, candidate count, frozen test window, costs, acceptance/retirement rule and result. Keep failed runs in the experiment registry to expose selection pressure.
+- Use nested chronological selection where tuning is needed: inner history for parameter selection, later validation for model choice, and a locked final chronological segment for the reported estimate. Do not repeatedly reuse a holdout as if it remained untouched.
+- Report CSCV/PBO and Deflated Sharpe as selection-risk diagnostics only, not certificates. Include the number of attempted variants and dependence caveats. Use block-aware paired uncertainty intervals when comparing models/strategies on identical dates; correct for multiple comparisons.
+- Keep a simple causal baseline and report paired proper scores (LogLoss, Brier, calibration) on identical cases, plus coverage, costs and net-risk diagnostics. A higher accuracy or Sharpe alone is insufficient.
+- Conformal prediction is an uncertainty-set diagnostic; time-series dependence weakens exchangeability guarantees. Continue labeling empirical coverage honestly and never treat it as a guaranteed risk bound.
 
-1. **One-pass rolling statistics.** Audit `dataset()` and research volatility paths for repeated `slice`, `map`, `mean`, `std`, sorting and percentile scans per bar. Replace repeated window recomputation with rolling sums/sums-of-squares and monotone deques for rolling extrema. For exact rolling medians/percentiles, use a tested two-heap/order-statistics structure only where profiles show benefit; do not silently approximate the feature definition. Compare every output with the current reference implementation on randomized and boundary fixtures, including missing factors and truncation/perturbation causality tests.
-2. **Pre-index by timestamp/index.** Use maps or monotone cursors for joins and maturity lookups rather than repeated linear `.find()`/filter scans. Preserve strict `available_at`, label-end, embargo, and first-seen rules. Verify duplicate-date and revision behavior.
-3. **Bounded top-k neighbors.** The current kNN/OOD/analog paths sort candidate distances even when only a small k is needed. A size-k max-heap can reduce selection from O(N log N) to O(N log k), with deterministic tie-breaks. Apply only where the complete ranking is not displayed or otherwise required; exact output parity is testable.
-4. **Avoid quadratic repeated history filtering.** Adaptive ensemble and conformal routines repeatedly filter prior records for each time point. A cursor plus rolling queue and per-regime sufficient statistics can reduce repeated work, but only if maturity (`end < prediction index`) and rolling-window membership are maintained exactly. Add a slow reference oracle and compare every prediction's weights, evidence, threshold and set.
-5. **Keep memory bounded.** Stream/partition large audits and checkpoint payloads; do not retain duplicate copies of bars, features, OOS rows, and JSON snapshots when immutable references or compact typed arrays suffice. Respect browser storage quotas and explicit maximum payload sizes.
+### Execution realism — investigate only to the resolution of available data
 
-These are candidates for profiling, not blanket rewrites. Favor incremental, independently measurable changes over merging multiple methods into one opaque score.
+- Audit daily-bar backtest assumptions: signal timestamp, next executable price, stop/target gaps, both barriers touched in one bar, fees on both legs, spread/slippage/market impact, corporate-action basis, missing sessions and benchmark alignment.
+- QuantConnect/LEAN and NautilusTrader model explicit event ordering and fill semantics. Translate only invariants that can be tested using available daily OHLCV; do not claim intraday queue position, latency, market depth or realistic order-book fills without tick/quote data.
+- Run a cost/stress envelope with predeclared spread/slippage and delayed-entry cases. Prefer showing a range and sensitivity table over optimizing one friction parameter against the same OOS period.
+- Separate signal research from execution simulation and portfolio construction so each stage can be audited without modifying model probabilities.
 
-## Versioned temp-state, database synchronization, and training recovery
+### Portfolio and risk
 
-### Filename and schema convention
+- Existing IDM and shrinkage/ERC are distinct comparison arms. Share the aligned, common-date return panel and covariance calculation; avoid adding mean-variance, CVaR, HRP or another risk-parity allocator until the same frozen OOS comparison demonstrates incremental value.
+- If studying portfolio optimization, add simple baselines first (equal weight, inverse volatility, existing IDM/ERC), constraints/turnover/costs, covariance stress tests, and stability across rolling windows. Optimizer output is not inherently robust; report concentration, turnover, sensitivity and failure cases.
+- Evaluate drawdown, tail loss, turnover, liquidity and concentration alongside returns. Do not let a risk score computed from full history leak into an earlier allocation.
+- Risk parity/portfolio weights are not independent confirmations of a directional forecast. Do not multiply overlapping outputs into an opaque “confidence” score.
 
-Use an explicit, deterministic filename such as **`tempstateversion12.4.1_06_2026.json`**: `tempstateversion` + application/engine version + `_` + two-digit month + `_` + four-digit year + `.json`. Compute the suffix from UTC at checkpoint creation. Keep `schemaVersion` separate from engine `appVersion`; do not infer compatibility from the filename. The filename is an artifact label, not a user/account identifier or a concurrency token.
+### News, factors, and alternative data
 
-A checkpoint envelope should include:
+- Keep event text priors as classification hypotheses, not return estimates. Require point-in-time first-seen timestamps, provenance, source quality, deduplication and explicit uncertainty. Missing feed coverage is unknown, not neutral.
+- Candidate NLP/sentiment features require archived, timestamped inputs and leakage-safe temporal alignment. Modern transformer/LLM sentiment is not “plug and play”; version drift, hallucinated rationales, survivorship and historical availability are material risks.
+- Test incremental information conditional on existing price/OOS features, with ablation on identical chronological folds and cost-adjusted outcomes. If historical point-in-time text is unavailable, do not claim a retrospective strategy benefit.
+- Alternative data (options, macro revisions, order book, social feeds) should be deferred until licensing, survivorship, timestamp, coverage and reproducible data storage are solved.
 
-- `format`, `schemaVersion`, `appVersion`, `createdAt` (UTC), monotonic `revision`, `writerId`, and a checksum over canonical payload bytes;
-- validated application state and data fingerprints;
-- training run identity, asset, engine/config fingerprint, source/basis, bar/factor fingerprints, phase, completed fold/model, progress, and last valid result/checkpoint;
-- status (`running`, `completed`, `cancelled`, `failed`) and diagnostic/error summary.
+### Regime models, deep learning, RL, agents
 
-Do **not** save secrets, provider keys, session credentials, or executable code. Add payload/schema limits and reject malformed, incompatible, wrong-fingerprint or checksum-invalid checkpoints without replacing the last known-good state.
+- Current HMM/regime and adaptive-weight methods are research candidates, not proven edge. Check state stability, label/feature causality and performance under regime relabeling and structural breaks.
+- Deep sequence models and RL need more data, compute, stable environments, realistic costs and stronger leakage controls than this dependency-free daily-data browser app currently has. Defer pending a separate benchmark and deployment architecture decision.
+- Multi-agent debate/LLM layers can produce persuasive but non-independent narratives. Keep deterministic risk vetoes auditable; agents must not change raw probabilities or bypass the safety gate. Measure incremental value against the existing single pipeline and account for prompt/model version changes.
 
-### Persistence and synchronization design
+## Non-duplicative performance plan
 
-- Keep IndexedDB as the fast local/offline source; add a PHP handler outside `index.html` as the synchronization boundary. Use a durable transactional database (SQLite via PDO is an appropriate small self-hosted default) and a per-version JSON checkpoint file written atomically (temporary file + flush + rename). The database is the server's queryable durable record; the JSON file is a portable recovery artifact, not an alternative partially-written database.
-- On load, fetch the authenticated user's server manifest/checkpoint and compare it with local IndexedDB. Choose the newer **valid** revision, then reconcile using a server transaction/compare-and-swap. Never trust wall-clock timestamps alone: browser clocks can drift. Use a monotonic revision/ETag and explicit conflict response; on concurrent divergent writes retain both versions or require a merge decision rather than silently dropping one.
-- “Newer overwrites older” is safe only within one user/account and one logical state stream. Authenticate/authorize every read/write and isolate user IDs server-side. If the deployment has no authentication, keep persistence local-only; a shared anonymous endpoint risks leaking one user's market/research state to another.
-- Never replace valid local data with a failed fetch, empty response, unsupported schema, invalid checksum, stale revision, or partial write. Surface sync status and preserve offline use. Use `Cache-Control: no-store`, strict content type, request-size limits, CSRF/origin protection appropriate to deployment, and rate limits.
-- Treat a storage migration as explicit and testable. Keep old schema readable for migration; write the new schema only after validation and successful durable commit. Do not bump result compatibility just to rename files.
+Keep the five-model engine, causal features, OOS metrics, current-result checks, event guard and safety gates: they have different roles. Keep adaptive ensemble, conformal, IDM and ERC as research/comparison arms, not four interchangeable production recommendations. Do not add a second correlation, volatility, bootstrap, portfolio allocator or OOD implementation without a coverage matrix proving an unserved requirement.
 
-### Training progress / last valid state
+Profile before rewriting. Candidate exact-preserving improvements:
 
-The existing UI already has IndexedDB state persistence and a coalesced save queue; this is not yet a resumable training checkpoint. Worker progress messages alone are not sufficient to resume because the engine's model/search state and seeded RNG state must also be captured.
+1. **Rolling feature statistics:** audit repeated `slice`/`map`/`mean`/`std`/sort scans in `dataset()`; use rolling sums/sums-of-squares and monotone deques for extrema where reference parity is proven. Exact medians/percentiles need an order-statistics structure; never silently approximate a feature.
+2. **Indexes/cursors:** use timestamp/index maps and monotone cursors instead of repeated `.find()`/filter scans, preserving duplicate/revision, `available_at`, maturity and embargo semantics.
+3. **Bounded top-k:** max-heap selection for kNN/OOD/analogs only where full order is not required; define deterministic ties and compare exact selected neighbors with a full-sort oracle.
+4. **Prequential rolling state:** replace repeated prior-record filtering in adaptive/conformal calculations only with a tested cursor/queue and sufficient statistics that preserve `end < predictionIndex` and window membership exactly.
+5. **Memory and render paths:** lazy research calculations, explicit cache invalidation keys, immutable data references, bounded audit/checkpoint payloads, and no duplicate large snapshot per progress tick.
 
-Implement in phases:
+One optimization per change. Test numerical parity, randomized/boundary fixtures, causality under truncation/future perturbation, cancellation and errors. Benchmark 500/2,000/10,000 bars on desktop and target mobile, recording runtime, operation counts and peak heap where supported. Do not introduce vectorized broadcast arrays if they increase peak memory.
 
-1. **Recovery baseline:** persist the last validated completed model result and current progress/status at safe boundaries (run start, completed fold/model, result commit, cancel/error). Keep the previous valid result until a complete new result passes all current validation.
-2. **Resume contract:** define a serializable checkpoint for the worker: input fingerprints, exact config, phase/fold/model index, selected parameters/history, RNG state, and any partial accumulators required by that phase. Resume only if app/schema/engine/data/config fingerprints match exactly; otherwise offer a clean restart and retain the prior valid result.
-3. **Atomic result commit:** store checkpoint and final result in one logical transaction/revision. A worker error or tab close must leave the preceding valid result recoverable. Cancellation should persist a cancelled checkpoint without presenting partial predictions as current.
-4. **Multi-tab safety:** use a lease/lock plus compare-and-swap revision to prevent two tabs from advancing the same run concurrently. A stale writer must not overwrite a newer completed checkpoint.
-5. **Retention:** retain the current and previous valid checkpoint plus a bounded audit trail; provide an explicit export/restore path and cleanup policy. Do not retain unbounded full snapshots on every progress tick.
+## Versioned temp-state, database synchronization, training recovery
+
+### File and envelope
+
+Use a deterministic filename such as **`tempstateversion12.4.1_06_2026.json`**: prefix + app/engine version + UTC month + year. Keep `schemaVersion` separate; filename is not a compatibility check, account ID or concurrency token.
+
+Envelope: format/schema/app version; `createdAt` UTC; monotonic revision, writer ID and canonical-payload checksum; validated state and data fingerprints; training run ID, asset, engine/config/data/factor fingerprints, phase/fold/model, progress, last valid result/checkpoint, status (`running`/`completed`/`cancelled`/`failed`) and diagnostic summary. No secrets, API keys, session credentials or executable code. Enforce payload/schema limits and reject invalid state/checksum/fingerprint without replacing last-known-good state.
+
+### Synchronization model
+
+- Keep IndexedDB for offline/local state. Add a PHP handler outside `index.html` and a transactional durable database (SQLite/PDO is a small self-hosted candidate); write the versioned JSON artifact atomically via temp file + flush + rename. DB is canonical server record; JSON is portable recovery artifact.
+- On load, compare authenticated user-scoped server manifest with local IndexedDB; choose the newer **valid** monotonic revision, then reconcile using transaction/compare-and-swap. Wall-clock time alone is not ordering because client clocks drift.
+- Same-revision divergent payloads or concurrent writes are conflicts, not “newer wins”: preserve both or require an explicit resolution. Isolate records by authenticated user and logical state stream. Without authentication, do not expose shared server persistence; remain local-only.
+- Failed fetch, empty response, unsupported schema, bad checksum, stale writer, quota/DB failure, or partial write must leave previous valid state intact. Use strict JSON/content type, bounded request sizes, no-store, CSRF/origin protection and rate limits appropriate to the deployment.
+- Migrate schema explicitly; validate and durably commit before switching. Keep old schema readable during migration; don't bump model compatibility just for a storage filename change.
+
+### Training recovery phases
+
+Existing IndexedDB/coalesced saves do not by themselves make the Worker resumable. Progress messages are not enough: exact config, phase state, accumulators and RNG state may be required.
+
+1. Persist last fully validated completed result separately from in-progress status at safe boundaries (run start, completed fold/model, commit, cancel/error).
+2. Define a serializable Worker resume contract with input fingerprints, config, phase/fold/model, selected parameter/search history, RNG state and required partial accumulators. Resume only on exact schema/engine/data/config match; otherwise restart and retain prior result.
+3. Commit final result and checkpoint atomically as one revision. Partial predictions never become current. Worker failure/tab close keeps prior valid result.
+4. Multi-tab lease/lock plus compare-and-swap; stale writer cannot overwrite newer completion.
+5. Retain current and previous valid checkpoints plus bounded audit history; export/restore and cleanup are explicit. Never snapshot the full state on every progress tick.
 
 ## Delivery sequence / acceptance criteria
 
 ### P0 — safe persistence protocol
+Specify envelope/checksum, naming, revision/conflict rules, auth and size limits. Implement isolated handler/SQLite migrations. Test old/new and concurrent revisions, corrupt JSON/checksum, schema mismatch, stale writer, offline mode, database failure, atomic replace, cross-user access and size limits. **Acceptance:** every failure preserves last valid local/server state; only valid newer revisions win within their authorized stream.
 
-- Specify JSON envelope, canonical checksum, filename convention, revision semantics, authentication and payload limits.
-- Add isolated PHP handler and SQLite schema/migrations; no database credentials or secrets in the browser bundle.
-- Test older/newer revisions, same-time concurrent writes, corrupt JSON/checksum, schema mismatch, stale writer, offline server, DB failure, atomic file replacement, unauthorized cross-user access, and maximum payload.
-- Acceptance: every failure leaves the last valid local and server records untouched; a valid newer record wins within its authorized state stream.
+### P1 — recovery
+Add deterministic Worker checkpoint boundaries and preserve last good result. Fault-inject reload/termination at each phase, cancel, storage quota error and changed fingerprints. **Acceptance:** resumed result equals uninterrupted run under deterministic seed; partial/corrupt results are never current.
 
-### P1 — resumable training
+### P2 — performance
+Capture baseline dataset, model/fold, portfolio render, adaptive/conformal, OOD and serialization timings at representative history/factor sizes. One change at a time with reference parity + causality tests. **Acceptance:** documented mobile runtime/heap improvement, no material desktop regression, preserved cancellation/error semantics.
 
-- Add worker checkpoint messages only at deterministic safe boundaries and persist the last valid result separately from in-progress state.
-- Test reload/worker termination at each phase, cancel, storage quota error, changed engine/data/config fingerprints, and successful resume against uninterrupted output.
-- Acceptance: resumed run is deterministic and equivalent to uninterrupted output; incomplete/corrupt results never become current.
+### P3 — method research
+Pre-register hypothesis, candidates and retirement criteria; freeze chronological final windows; use identical cases, purging/embargo and costs. Compare proper probabilistic scores, executable net-risk, regime/stress slices and paired uncertainty; account for multiple testing. **Acceptance:** no promotion based solely on synthetic data, in-sample fit, one holdout repeatedly reused, or headline Sharpe.
 
-### P2 — profile-driven performance
+## Sources / license / evidence caveats
 
-- Capture baselines for dataset generation, each model/fold, portfolio render, adaptive/conformal diagnostics, OOD scoring and serialization at 500/2,000/10,000 bars (and realistic supported factor counts).
-- Implement one candidate optimization at a time; include reference parity tests and causality tests.
-- Acceptance: documented runtime/peak-memory improvement on target mobile devices, no material regression on desktop, no changed numerical decisions beyond declared floating-point tolerance.
-
-### P3 — method promotions, if warranted
-
-- Use frozen, chronological test periods not used for feature/model selection; purging/embargo and transaction costs remain identical across candidates.
-- Compare proper probabilistic scores (LogLoss/Brier/calibration) and executable net-risk metrics, plus regime/stress slices and paired uncertainty intervals. Correct for multiple candidates/experiments and report null/insufficient evidence honestly.
-- Promote no research arm based solely on synthetic-data tests or a backtest tuned on its evaluation window.
-
-## Sources and license notes
-
-- Freqtrade: https://github.com/freqtrade/freqtrade — GPL-3.0.
-- NautilusTrader: https://github.com/nautechsystems/nautilus_trader — LGPL-3.0.
-- Microsoft Qlib: https://github.com/microsoft/qlib — MIT.
-- skfolio: https://github.com/skfolio/skfolio — BSD-3-Clause.
-- vectorbt: https://github.com/polakowo/vectorbt — GitHub metadata reports `other`; inspect current LICENSE and applicable edition before reuse.
-- PyBroker: https://github.com/edtechre/pybroker — README advertises Apache-2.0 with Commons Clause; review current legal terms before reuse.
-- Existing QuantTrend research references: [Freqtrade lookahead analysis](https://www.freqtrade.io/en/stable/lookahead-analysis/), [Qlib](https://github.com/microsoft/qlib), [PyBroker](https://github.com/edtechre/pybroker), [skfolio](https://github.com/skfolio/skfolio), [vectorbt](https://github.com/polakowo/vectorbt), [NautilusTrader](https://github.com/nautechsystems/nautilus_trader).
-
-**Evidence boundary:** repository activity is a snapshot from GitHub metadata on 2026-12-10. This document is a technical research plan, not a deployment, security audit, legal opinion, or evidence of strategy profitability.
+- [Freqtrade](https://github.com/freqtrade/freqtrade) — GPL-3.0; [LEAN](https://github.com/QuantConnect/Lean) — Apache-2.0; [NautilusTrader](https://github.com/nautechsystems/nautilus_trader) — LGPL-3.0; [Qlib](https://github.com/microsoft/qlib) — MIT.
+- [skfolio](https://github.com/skfolio/skfolio) — BSD-3-Clause; [QuantStats](https://github.com/ranaroussi/quantstats) — Apache-2.0; [FinRL](https://github.com/AI4Finance-Foundation/FinRL) — MIT.
+- [Backtrader](https://github.com/mementum/backtrader) — GPL-3.0, last push observed 2024-08-19; [vectorbt](https://github.com/polakowo/vectorbt) — metadata `other`; [PyBroker](https://github.com/edtechre/pybroker) — README states Apache-2.0 with Commons Clause. Inspect exact current terms before reuse.
+- [PradoLab](https://github.com/ulkeeren/PradoLab), [polars-anta](https://github.com/huuan26/polars-anta), [awesome-quant](https://github.com/ernie55ernie/awesome-quant), [awesome-quant-trading](https://github.com/ZanePoe/awesome-quant-trading), [awesome-ai-trading-research](https://github.com/ohselab/awesome-ai-trading-research), and [prediction-market microstructure](https://github.com/RealNarcissus/prediction-market-microstructure) are discovery/learning leads, not validated evidence of ETF returns.
+- Repository counts/activity are time-sensitive metadata. Community lists, READMEs and self-reported results are not peer review. This roadmap is not a security/legal audit or evidence of profitability.
