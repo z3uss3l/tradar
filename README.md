@@ -10,6 +10,7 @@
 - Maximal drei lokale Checkpoint-Versionen; Snapshots über 32 MiB werden auf mobilen Geräten kontrolliert abgewiesen. Die reguläre Vollbackup-Export-/Importfunktion bleibt erhalten.
 - Externe Kurs-/Nachrichtenantworten werden bereits beim Stream-Lesen auf 8 MiB begrenzt; ein zu großer Response wird abgebrochen, bevor JSON geparst oder Daten übernommen werden.
 - Frühere 12.4.1-Ergebnisse bleiben historisch lesbar. Neue Trainingsresultate tragen Engine-Version 12.4.2; Szenarioberechnungen benötigen ein zur aktuellen Engine passendes Training.
+- Das ETF-Entscheidungsobjekt liefert bei abgewiesenen oder unvollständigen Signalen einen expliziten Stimmenwert von `0`; Diagnosepfade behalten damit einen stabilen Ergebnisvertrag.
 
 ### Grenzen und Sicherheitsentscheidung
 
