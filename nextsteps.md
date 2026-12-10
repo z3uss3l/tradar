@@ -136,3 +136,70 @@ Pre-register hypothesis, candidates and retirement criteria; freeze chronologica
 - [Backtrader](https://github.com/mementum/backtrader) — GPL-3.0, last push observed 2024-08-19; [vectorbt](https://github.com/polakowo/vectorbt) — metadata `other`; [PyBroker](https://github.com/edtechre/pybroker) — README states Apache-2.0 with Commons Clause. Inspect exact current terms before reuse.
 - [PradoLab](https://github.com/ulkeeren/PradoLab), [polars-anta](https://github.com/huuan26/polars-anta), [awesome-quant](https://github.com/ernie55ernie/awesome-quant), [awesome-quant-trading](https://github.com/ZanePoe/awesome-quant-trading), [awesome-ai-trading-research](https://github.com/ohselab/awesome-ai-trading-research), and [prediction-market microstructure](https://github.com/RealNarcissus/prediction-market-microstructure) are discovery/learning leads, not validated evidence of ETF returns.
 - Repository counts/activity are time-sensitive metadata. Community lists, READMEs and self-reported results are not peer review. This roadmap is not a security/legal audit or evidence of profitability.
+
+## Repository branch audit and pending work (2026-12-10)
+
+This section records the repository state observed on 2026-12-10. Branch status is relative to `main` at the audit time. A branch being ahead is not a recommendation to merge it; a branch being behind does not mean its historical fix was never integrated by another route.
+
+### Branches not represented by open pull requests
+
+The GitHub pull-request search returned no open PRs for this repository. The following work therefore exists as branch refs, not as an active reviewed/merge queue.
+
+| Branch | Head (short SHA) | Relation to `main` | Delta at audit | Disposition |
+|---|---:|---:|---|---|
+| `feat/versioned-state-checkpoint-sync` | `d1c346c2` | 2 ahead / 0 behind | Adds this roadmap in two commits; no application-code change | Keep as the documentation/integration planning branch. Implement only after P0/P1 contracts and security model are agreed. |
+| `fix/mobile-render-and-persistence-pressure` | `172ca121` | 1 ahead / 51 behind | One unique `index.html` delta: permits the portfolio-owned operation to call market/source refresh and training through explicit `portfolioRun` options; adds bounded response handling in the same historical change set | Do not merge the branch wholesale. Rebase/port the behavioral intent onto current `main`, then add async ownership and browser tests. |
+| `fix/priority-data-diagnostics-deeplinks` | `59cfdd3f` | 3 ahead / 53 behind | Unique `index.html` and dashboard-test deltas: ETF row diagnostics, market-attempt visibility, priority-only refresh without training, asset deep links, and regression sentinels | Do not merge the branch wholesale. Reconcile each UI/test delta against current `main`; retain only missing behavior and tests. |
+| `feat/three-etf-dependency-diagnostics` | `688dce92` | 0 ahead / 78 behind | No unique diff against current `main` | Historical/stale ref; inspect history only if a regression is found. |
+| `fix/auto-refresh-training-crash` | `5575f41f` | 0 ahead / 76 behind | No unique diff against current `main` | Historical/stale ref; current behavior must be tested on `main`. |
+| `fix/qt12-current-result-validation` | `27df4666` | 0 ahead / 88 behind | No unique diff against current `main` | Historical/stale ref; current validation contract is already represented in `main`. |
+| `fix/qt12-force-training-in-portfolio-run` | `1e2f7566` | 0 ahead / 72 behind | No unique diff against current `main` | Historical/stale ref; verify current portfolio-run behavior rather than cherry-picking. |
+| `fix/serialize-heavy-operations-mobile` | `f86a2bc5` | 0 ahead / 44 behind | No unique diff against current `main` | Historical/stale ref; retain as forensic history only. |
+| `fix/training-start-concurrency-lock` | `39eaab72` | 0 ahead / 74 behind | No unique diff against current `main` | Historical/stale ref; current operation-lock behavior must be tested. |
+| `recovery/restore-complete-quanttrend` | `78742e3d` | 0 ahead / 54 behind | No unique diff against current `main` | Recovery snapshot is not a merge candidate; preserve as historical recovery point. |
+
+The branch refs above must not be interpreted as ten independent pending patches. Most are ancestors or historical snapshots whose behavior has since moved into `main`. The two genuinely divergent fix branches are the mobile-operation and priority-diagnostics branches. Neither should be merged as-is because each is substantially behind current `main`; use three-way comparison or selective porting, then rerun the current test suite.
+
+### Required reconciliation of the two divergent fix branches
+
+1. **Portfolio-owned operation capability:** inspect the current `loadMarket`, `loadSources`, and `startTrain` guards. Keep the explicit capability distinction between a portfolio orchestrator and unrelated user-triggered work. Do not solve lock conflicts by globally weakening guards. The portfolio controller must own the operation lease/run ID, and nested calls must carry that exact owner token. A stale portfolio run must not mutate the selected asset or publish results after cancellation.
+2. **Priority refresh:** preserve the distinction between refreshing market data and training. A data-only refresh must never start model training implicitly. Show provider attempts and per-asset failure codes; keep last-known-good bars and result visible on failure.
+3. **Deep links:** apply the requested asset only after validated saved-state restoration, validate it against the supported asset universe, and update the URL only after a deliberate user selection. A malformed or unknown query parameter must not corrupt state.
+4. **Regression tests:** retain the historical branch's intent—current result requires exactly five valid model probabilities, never substitutes a fake 0.5/0.5 fallback, displays training/provider diagnostics, and tests that priority refresh does not invoke training. Tests must exercise behavior, not only search for source substrings.
+5. **Mobile pressure:** bound response and serialization sizes, avoid cloning the full state on progress events, and verify memory/latency on an actual mobile browser. Do not infer a performance improvement from code inspection alone.
+
+### Versioned checkpoint branch: implementation contract
+
+The branch name describes planned work, not completed server synchronization or resumable Worker execution. Its current unique contribution is `nextsteps.md`; it does not yet add a checkpoint endpoint, database, IndexedDB migration, synchronization protocol, or Worker resume implementation.
+
+Before implementation, define these contracts explicitly:
+
+- **State streams:** identify the logical stream (for example, application state versus a particular training run) and bind every record to an authenticated user. Never use a client-supplied user ID as authorization.
+- **Monotonic revisions:** allocate revisions transactionally on the server. Use compare-and-swap against the expected revision/ETag. A browser-generated timestamp is informational metadata, not an ordering primitive.
+- **Conflict handling:** same-revision divergent content, stale writers, and concurrent tabs are conflicts. Preserve the last-known-good state and surface a resolvable conflict; never silently choose the latest wall-clock timestamp.
+- **Checkpoint atomicity:** a checkpoint is committed only at a safe, deterministic boundary. The last validated completed result remains a separate durable record. A partially trained model or partial prediction vector is never a current result.
+- **Resume identity:** require exact schema, engine, code/build, asset, data, factor, feature-order, configuration, training-phase and deterministic RNG fingerprints. Any mismatch forces a clean restart from the last completed result.
+- **Determinism:** persist all algorithm state required to resume (RNG state, optimizer/search state, fold/model cursor, accumulators and phase-specific intermediate state). Demonstrate equality between uninterrupted and resumed outputs; otherwise call the feature recovery-from-last-result, not resumable training.
+- **Durability:** if SQLite/PDO is selected, use transactions and a unique key per authenticated user + state stream. Write JSON exports through a same-filesystem temporary file, flush/close, then atomic rename. The database is canonical; a JSON artifact is a recovery/export copy.
+- **Security:** authenticated per-user access, CSRF/origin protection for cookie sessions, strict content type and payload bounds, schema/checksum/fingerprint validation, rate limits, no secrets in checkpoint payloads, and no shared endpoint before authorization is implemented. If authentication is unavailable, synchronization remains disabled and state stays local.
+- **Failure semantics:** network loss, quota exhaustion, malformed data, unsupported schema, checksum mismatch, database failure, failed migration, stale revision, or partial write must preserve the previous valid copy. Do not delete the prior checkpoint until the replacement is durably committed and re-read/validated.
+- **Retention:** retain at least the last known-good completed result and the last valid checkpoint; make cleanup bounded and explicit. Avoid unbounded full-state history or checkpointing on every progress event.
+
+### Revised delivery order
+
+1. **P0 — reconcile current behavior:** compare the two divergent fix-branch deltas with current `main`; selectively port only missing semantics and tests. Do not merge stale branch snapshots.
+2. **P1 — operation ownership:** introduce a small operation lease/run ID with explicit nested ownership; test overlap, cancellation, stale completion and guaranteed cleanup before changing persistence.
+3. **P2 — local checkpoint first:** define and validate the versioned envelope in IndexedDB/export/import. Prove last-known-good preservation and schema migration without any server sync.
+4. **P3 — authenticated server sync:** implement server revisions, compare-and-swap, per-user authorization and conflict handling only after the deployment's authentication/session model is confirmed. No unauthenticated shared persistence.
+5. **P4 — resumable Worker:** implement safe phase boundaries and exact deterministic resume state; compare resumed and uninterrupted outputs on deterministic fixtures and real engine workloads.
+6. **P5 — mobile performance and recovery validation:** inject tab termination, network loss, storage quota failures, two-tab races and stale writes; measure memory and time on supported mobile browsers.
+7. **P6 — performance optimization:** profile only after the above tests pass; preserve output parity and causal behavior.
+
+### Branch lifecycle and merge policy
+
+- Keep this branch as a documentation/planning branch until the contracts above have implementation and tests.
+- Do not merge the old branch heads solely to clear the branch list. For each divergent delta, create a fresh branch from current `main`, port the minimal behavior, run the full current CI suite, and open a reviewable PR.
+- Once a fresh port is merged and verified, close or delete only the superseded historical branch after preserving its commit reference. Never force-push over a branch that may contain unreviewed user work.
+- Record the base SHA, source branch SHA, selected hunks, test results and resulting commit SHA in each reconciliation PR.
+- A zero-ahead branch has no unmerged content relative to the audited `main`; do not cherry-pick it unless a later regression demonstrates that the behavior is absent.
+
