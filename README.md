@@ -1,3 +1,24 @@
+# QuantTrend 12.4.2
+
+## Versioned Local Checkpoints · 10.12.2026
+
+- Neue, getrennte IndexedDB-Datenbank für versionierte Wiederherstellungspunkte. Die bestehende State-Datenbank und ihr Schema bleiben unangetastet.
+- Checkpoints werden nur auf ausdrückliche Aktion gespeichert und erst nach Abschluss laufender Trainings-, Markt- und Quellenoperationen zugelassen.
+- Jeder Checkpoint enthält App-Version, State-Schema, Erstellungszeitpunkt und einen SHA-256-Fingerabdruck über den vollständigen Snapshot.
+- Speichern erfolgt in einer einzelnen IndexedDB-Read/Write-Transaktion. Der Verweis auf den letzten gültigen Checkpoint wird atomar mitgeschrieben.
+- Die Wiederherstellung prüft Schema und SHA-256 vor Übergabe an denselben validierenden Restore-Pfad wie ein reguläres Vollbackup. Bei Fehlern wird der aktuelle Arbeitsstand nicht ersetzt.
+- Maximal drei lokale Checkpoint-Versionen; Snapshots über 32 MiB werden auf mobilen Geräten kontrolliert abgewiesen. Die reguläre Vollbackup-Export-/Importfunktion bleibt erhalten.
+- Externe Kurs-/Nachrichtenantworten werden bereits beim Stream-Lesen auf 8 MiB begrenzt; ein zu großer Response wird abgebrochen, bevor JSON geparst oder Daten übernommen werden.
+- Frühere 12.4.1-Ergebnisse bleiben historisch lesbar. Neue Trainingsresultate tragen Engine-Version 12.4.2; Szenarioberechnungen benötigen ein zur aktuellen Engine passendes Training.
+
+### Grenzen und Sicherheitsentscheidung
+
+- Diese Version implementiert lokale, versionierte Checkpoints. Eine geräteübergreifende Server-Synchronisierung wird ausdrücklich nicht aktiviert: Das aktuelle Repository besitzt kein belastbares Benutzer-/Sitzungs- und Berechtigungsmodell für private Forschungszustände. Eine Sync-API ohne Authentisierung, Benutzerbindung, Revision/CAS und CSRF-Schutz wäre ein Datenabfluss- und Überschreibungsrisiko.
+- Der Checkpoint ist eine Wiederherstellungsfunktion, kein Ersatz für externe Backups. Browser können IndexedDB bei Speicherknappheit oder durch Benutzeraktionen löschen.
+- Kein Live-Deployment und keine Aussage über verbesserte Prognosegüte. Die Änderung betrifft Persistenz, Wiederherstellbarkeit und Ressourcenbegrenzung.
+
+---
+
 # QuantTrend 12.4.1
 
 ## Szenario-Feature-Schema · 30.11.2026
