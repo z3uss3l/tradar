@@ -991,9 +991,8 @@ async function storageInit(){
   try{db?.close();}catch{}db=null;
   try{
    const raw=localStorage.getItem('quanttrend'+STORAGE_SCHEMA);
-   if(raw){const saved=JSON.parse(raw);if(!validStoredState(saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=saved;}
-   const metaRaw=localStorage.getItem(persistMetaKey),meta=metaRaw?JSON.parse(metaRaw):null;
-   persistRevision=Number.isSafeInteger(meta?.revision)?meta.revision:0;
+   if(raw){const decoded=JSON.parse(raw),saved=decoded?.__qtPersist===1?decoded.state:decoded;if(!validStoredState(saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=saved;persistRevision=decoded?.__qtPersist===1&&Number.isSafeInteger(decoded.revision)?decoded.revision:0;}
+   else persistRevision=0;
    const probe='quanttrend'+STORAGE_SCHEMA+'_probe';localStorage.setItem(probe,'1');localStorage.removeItem(probe);
    persistConflict=false;persistLastError=null;
    $('storage').textContent='● localStorage · Revision '+persistRevision+' · IndexedDB-Fallback';
@@ -1026,16 +1025,16 @@ async function writeIndexedState(copy){
  });
 }
 function writeLocalState(copy,allowRebase=false){
- const raw=localStorage.getItem(persistMetaKey),current=raw?JSON.parse(raw):{revision:0,writer:null};
+ const storageKey='quanttrend'+STORAGE_SCHEMA,raw=localStorage.getItem(storageKey);
+ const parsed=raw?JSON.parse(raw):null;
+ const current=parsed?.__qtPersist===1?parsed:{revision:0,writer:null};
  if(allowRebase)persistRevision=Number.isSafeInteger(current.revision)?current.revision:0;
  else if(Number(current.revision||0)!==persistRevision&&current.writer!==persistWriterId)throw persistenceConflict();
- const next={revision:persistRevision+1,writer:persistWriterId,updatedAt:new Date().toISOString()};
- const serialized=JSON.stringify(copy),metaSerialized=JSON.stringify(next);
- localStorage.setItem('quanttrend'+STORAGE_SCHEMA,serialized);
- if(localStorage.getItem('quanttrend'+STORAGE_SCHEMA)!==serialized)throw new Error('localStorage-Verifikation fehlgeschlagen.');
- localStorage.setItem(persistMetaKey,metaSerialized);
- if(localStorage.getItem(persistMetaKey)!==metaSerialized)throw new Error('localStorage-Metadaten konnten nicht verifiziert werden.');
- persistRevision++;persistConflict=false;announcePersistence(persistRevision);
+ const next={__qtPersist:1,revision:persistRevision+1,writer:persistWriterId,updatedAt:new Date().toISOString(),state:copy};
+ const serialized=JSON.stringify(next);
+ localStorage.setItem(storageKey,serialized);
+ if(localStorage.getItem(storageKey)!==serialized)throw new Error('localStorage-Verifikation fehlgeschlagen.');
+ persistRevision=next.revision;persistConflict=false;announcePersistence(persistRevision);
 }
 function save(){
  persistDirty=true;
@@ -1138,7 +1137,7 @@ async function restoreLatestLocalCheckpoint(){
  if(!restored){$('checkpointStatus').textContent='Wiederherstellung abgebrochen · aktueller Arbeitsstand unverändert.';return false;}
  $('checkpointStatus').textContent='Wiederhergestellt · '+record.createdAt+' · SHA-256 verifiziert.';return true;
 }
-if(new URLSearchParams(location.search).has('qt-test'))window.__QT_PERSISTENCE_TEST__={getState:()=>state,setState:value=>{state=value;},save,storageInit,createLocalCheckpoint,restoreLatestLocalCheckpoint,getRevision:()=>persistRevision,getConflict:()=>persistConflict,getLastError:()=>persistLastError};
+if(new URLSearchParams(location.search).has('qt-test'))window.__QT_PERSISTENCE_TEST__={getState:()=>state,setState:value=>{state=value;},save,storageInit,createLocalCheckpoint,restoreLatestLocalCheckpoint,getRevision:()=>persistRevision,getConflict:()=>persistConflict,getLastError:()=>persistLastError,checkpointDatabase:localCheckpointDatabase};
 
 let syncServerRevision=0,syncBusy=false;
 function syncCredentials(){
