@@ -1,0 +1,36 @@
+name: QuantTrend regression tests
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+      - 'fix/**'
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check regression suites
+        run: |
+          for file in tests/*.js; do node --check "$file"; done
+      - name: Dashboard integration sentinels
+        run: node tests/qt12_dashboard_integration_tests.js
+      - name: Decision model tests
+        run: node tests/qt12_decision_tests.js
+      - name: Dependency diagnostics tests
+        run: node tests/qt12_dependency_tests.js
+      - name: Priority diagnostics tests
+        run: node tests/qt12_priority_tests.js
+      - name: Adaptive engine tests
+        run: node tests/quanttrend-adaptive.test.js

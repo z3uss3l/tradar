@@ -17,6 +17,12 @@ const checks=[
  ['priority-only refresh does not start model training',!s.slice(s.indexOf('async refreshPriorityMarkets()'),s.indexOf('async waitForTraining')).includes('startTrain')],
  ['deep-link asset parameter is applied after loading saved state',s.includes("new URLSearchParams(location.search).get('asset')")],
  ['ETF selection is reflected in shareable URL',s.includes("shareUrl.searchParams.set('asset',selectedAsset)")],
+ ['versioned local checkpoint controls are present',s.includes('id="checkpointSave"')&&s.includes('id="checkpointRestore"')],
+ ['checkpoint snapshots are SHA-256 sealed',s.includes('async function checkpointDigest(payload)')&&s.includes('digest!==record.digest')],
+ ['checkpoint writes are transactional and bounded to three versions',s.includes("db.transaction('checkpoints','readwrite')")&&s.includes('history.slice(3)')],
+ ['checkpoint restore uses the existing validated backup restore path',s.includes('await restore(JSON.stringify(record.state))')],
+ ['external market responses are capped at 8 MiB before parsing',s.includes('const maxResponseBytes=8*1024*1024')],
+ ['checkpoint creation is blocked during active operations',s.includes('if(busy||trainingStarting||marketLoading||sourceLoading)throw Error(\'Checkpoint erst')],
  ['missing optional API keys do not imply Yahoo/Stooq are unavailable',s.includes('Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.')]
 ];
 const loadSourcesBody=s.slice(s.indexOf('async function loadSources'),s.indexOf('function sourceLabel'));
