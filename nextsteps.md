@@ -247,7 +247,7 @@ Ahead/behind counts describe Git ancestry, not whether patch content is absent. 
 
 ## Fortschrittsabgleich und Persistenz-Audit (2026-12-12, aktualisiert)
 
-Dieser Abschnitt ersetzt den vorangegangenen Statusabgleich. Historische technische Anforderungen und Recherche oberhalb dieses Abschnitts bleiben erhalten. Die Implementierung liegt auf dem Branch `feat/persistence-hardening-sync`; der GitHub-Actions-Lauf muss vor Merge grün sein.
+Dieser Abschnitt ersetzt den vorangegangenen Statusabgleich. Historische technische Anforderungen und Recherche oberhalb dieses Abschnitts bleiben erhalten. Die Implementierung ist mit PR #14 in `main` gemergt (Merge-Commit `01a32f23db9da7b0e24d679a2edb3b642dbf2783`). Der Feature-Branch-CI-Lauf #51 war vollständig erfolgreich; der zusätzliche Main-Branch-Lauf wird separat kontrolliert.
 
 ### Implementierungsstatus
 
@@ -300,11 +300,13 @@ Dieser Abschnitt ersetzt den vorangegangenen Statusabgleich. Historische technis
 - [x] P4 — Crash-Recovery über deterministischen Replay aus eingefrorenem vollständigem Trainingsinput. Kein Anspruch auf Fortsetzung mitten in einem Worker-Fit.
 - [x] P5 — reproduzierbares mobiles Browser-Lastprofil in Chromium bei 500/2.000/10.000 Bars. Physische Geräteprüfung bleibt eine Hosting-/Geräteabnahme, kein fehlender Code-Step.
 
-### Vor Merge zwingend
+### Merge- und Betriebsstatus
 
-1. GitHub Actions auf `feat/persistence-hardening-sync` vollständig abwarten: Node 22/24 Regressionen, Browser-Persistenzsuite und PHP/SQLite-Integration müssen grün sein.
-2. Fehler aus CI beheben und den gesamten Workflow erneut ausführen.
-3. Erst danach PR nach `main` mergen.
-4. Danach Produktionshost konfigurieren und einen authentifizierten Roundtrip (PUT → GET → Revision-Konflikt → Recovery) durchführen. Ohne diesen Roundtrip bleibt Server-Sync in der Produktionsumgebung unbestätigt.
+- [x] Feature-Branch vollständig getestet: GitHub Actions Lauf #51 erfolgreich (Node 22, Node 24, Browser-E2E, PHP/SQLite).
+- [x] PR #14 nach `main` gemergt; Merge-Commit `01a32f23db9da7b0e24d679a2edb3b642dbf2783`.
+- [ ] Main-Branch-CI nach Merge abschließen und grün bestätigen.
+- [ ] Produktionshost konfigurieren: PHP `pdo_sqlite`, `QUANTTREND_SYNC_USERS` und dauerhaftes privates `QUANTTREND_SYNC_DIR` außerhalb DocumentRoot.
+- [ ] Authentifizierten Produktions-Roundtrip (PUT → GET → Revision-Konflikt → JSON-Recovery) ausführen.
+- [ ] Optional: physische iOS-/Android-Quota- und Performance-Abnahme. Mobile Chromium-Emulation ist bereits automatisiert.
 
-**Statusdefinition:** Implementierung und automatisierte Integrationstests sind Repository-Arbeit. Hosting-Konfiguration und physische Geräteabnahme sind externe Betriebsprüfungen und dürfen nicht als erledigt markiert werden, solange sie nicht tatsächlich ausgeführt wurden.
+**Statusdefinition:** Alle im Repository umsetzbaren Persistenz-, Sync-, Recovery- und Testschritte sind implementiert und gemergt. Die verbleibenden Punkte benötigen Zugriff auf die tatsächliche Hosting-Konfiguration bzw. physische Geräte. Sie werden nicht als abgeschlossen ausgegeben, bevor sie real ausgeführt wurden.
