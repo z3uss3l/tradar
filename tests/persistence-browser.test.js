@@ -52,7 +52,11 @@ const server=http.createServer((req,res)=>{
   }
   // A stale tab must not overwrite a newer IndexedDB revision.
   {
-   const ctx=await context(),first=await open(ctx),second=await open(ctx);
+   const ctx=await context(),first=await open(ctx);
+   await first.evaluate(async()=>window.__QT_PERSISTENCE_TEST__.save());
+   const second=await open(ctx);
+   const initialRevision=await first.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getRevision());
+   await second.waitForFunction(revision=>window.__QT_PERSISTENCE_TEST__.getRevision()===revision,initialRevision);
    await first.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__;t.getState().settings.concurrentWriter='first';await t.save();});
    await second.waitForFunction(()=>window.__QT_PERSISTENCE_TEST__.getConflict()===true);
    const rejected=await second.evaluate(async()=>{try{await window.__QT_PERSISTENCE_TEST__.save();return false;}catch(e){return e.code==='QT_CONFLICT';}});
