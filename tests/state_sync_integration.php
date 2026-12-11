@@ -38,7 +38,7 @@ try {
     $payload=json_encode(['version'=>9,'asset'=>'SPY','sets'=>new stdClass(),'results'=>new stdClass(),'journal'=>[],'factors'=>[],'events'=>new stdClass(),'sources'=>new stdClass(),'log'=>[],'settings'=>new stdClass(),'parents'=>new stdClass()],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     $digest=hash('sha256',$payload);
     [$status,$saved]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>0,'payload'=>$payload,'digest'=>$digest]);
-    check($status===200 && ($saved['revision']??0)===1 && ($saved['database']??'')==='committed' && ($saved['jsonBackup']??'')==='verified','SQLite commit and atomic JSON recovery copy succeed');
+    check($status===200 && ($saved['revision']??0)===1 && ($saved['database']??'')==='committed' && ($saved['jsonBackup']??'')==='verified','SQLite commit and atomic JSON recovery copy succeed; HTTP '.$status.' body='.json_encode($saved));
     [$status,$loaded]=request_api($url,'GET','default',$token);
     check($status===200 && ($loaded['revision']??0)===1 && ($loaded['payload']??'')===$payload && hash_equals($digest,(string)($loaded['digest']??'')),'server read returns exact payload with verified digest');
     [$status,$conflict]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>0,'payload'=>$payload,'digest'=>$digest]);
