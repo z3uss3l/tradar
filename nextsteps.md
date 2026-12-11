@@ -243,3 +243,54 @@ Ahead/behind counts describe Git ancestry, not whether patch content is absent. 
 5. **Mobile profiling:** benchmark representative 500/2,000/10,000-bar workloads on target mobile browsers. Record runtime and peak heap; do not infer performance from source inspection alone.
 6. **Data availability remains a production prerequisite:** the branch reconciliation does not resolve the previously observed ETF price-history coverage problem. A model must not be treated as current where validated real OHLC history is absent or insufficient.
 
+
+
+## Fortschrittsabgleich und Persistenz-Audit (2026-12-12)
+
+Dieser Abschnitt ist der aktuelle Statusabgleich gegen `main` nach dem 2026-12-11 Merge- und CI-Stand. Er präzisiert ältere Planungsabschnitte; historische Recherche und technische Anforderungen bleiben erhalten.
+
+### Tatsächlich umgesetzt
+
+| Bereich | Befund im aktuellen Quellstand | Status |
+|---|---|---|
+| Primärer Arbeitsstand | IndexedDB-Datenbank `quanttrend_research_v{STORAGE_SCHEMA}` mit Store `state`, Schlüssel `main`; vollständiger Zustand wird über eine serialisierte Save-Queue geschrieben. | Implementiert, Laufzeit-/Fehlersemantik noch nicht vollständig abgesichert |
+| Fallback | Bei IndexedDB-Initialisierungsfehler wird `localStorage` versucht; bei dessen Ausfall läuft die App nur mit Sitzungszustand und zeigt einen Warnstatus. | Implementiert |
+| Schema-/Inhaltsvalidierung | `validStoredState()` prüft Schema-Version, Asset, Objekt-/Array-Struktur, Eventparameter und OHLC-Grundregeln. | Implementiert; keine vollständige semantische Validierung sämtlicher Ergebnis-/Trainingsfelder |
+| Lokale Checkpoints | Separater IndexedDB-Store `quanttrend_checkpoints_v1`; SHA-256 über Envelope, maximal 32 MiB, maximal drei Versionen, begrenzte Retention, Restore über vorhandenen validierten Importpfad. | Implementiert |
+| Checkpoint-Bedienung | Manuelles Speichern/Wiederherstellen; Erstellung wird während Training, Daten- oder Quellenoperationen blockiert. | Implementiert |
+| Server-JSON / DB | In `relay.php` existiert ein read-only Datenquellen-Relay mit Cache und Diagnosefunktion. Es gibt keinen State-Sync-Endpunkt, keine State-JSON-Datei, keine SQLite/PDO-State-Tabelle, keine User-Isolation und kein serverseitiges CAS. | Nicht implementiert; P0/P1-Serverarbeit offen |
+| Training Resume | Checkpoints speichern den aktuellen App-State, aber keinen vollständigen Worker-Fortsetzungsvertrag mit RNG-, Optimizer-, Fold-/Modellcursor- und Phasenakkumulatoren. | Nicht implementiert; nicht als resumierbares Training bezeichnen |
+
+### Wichtige Persistenz-Risiken aus Codeprüfung
+
+1. `save()` fängt Schreibfehler intern ab und löst den Fehler anschließend nicht erneut aus. Ein Aufrufer, der `await save()` verwendet, kann deshalb nicht zuverlässig unterscheiden, ob der primäre Zustand wirklich dauerhaft geschrieben wurde. Checkpoint-Erstellung darf daraus keinen erfolgreichen Primärspeicher-Commit ableiten.
+2. Die lokale Hauptspeicherung und die Checkpoint-Datenbank sind zwei getrennte IndexedDB-Datenbanken. Ein Checkpoint-Commit ist daher keine atomare Transaktion mit dem Primärzustand.
+3. Es gibt keine nachgewiesene Browser-Runtime-Prüfung für Reload, Tab-Abbruch, QuotaExceededError, beschädigte Records, parallele Tabs oder konkurrierende Writes. Die vorhandenen Dashboard-Tests prüfen überwiegend Quelltext-Sentinels; sie sind keine IndexedDB-Verhaltenstests.
+4. SHA-256 schützt gegen unbeabsichtigte Beschädigung, nicht gegen einen Angreifer, der Payload und Digest gemeinsam manipuliert. Es ist keine Authentizitäts- oder Zugriffskontrolle.
+5. Der aktuelle Checkpoint-Mechanismus speichert einen Snapshot erst nach abgeschlossenen Operationen. Er ist ein lokaler Wiederherstellungspunkt, kein automatischer Crash-Recovery-Checkpoint während eines laufenden Trainings.
+
+### CI- und Testnachweis
+
+- Der aktuelle `main`-Commit `23c56efc6c7fcf46dded930191c8d3491423adc3` hat den GitHub-Actions-Lauf **#31** am 2026-12-11 mit `success` abgeschlossen.
+- Der Workflow testet Node 22 und 24, Syntax aller Testdateien sowie Dashboard-, Entscheidungs-, Abhängigkeits-, Prioritäts- und Adaptive-Engine-Suiten.
+- Die Persistenz-bezogenen Dashboard-Sentinels bestätigen derzeit nur, dass Checkpoint-Funktionen, SHA-256, Retention, Restore-Pfad, Operations-Guards und 8-MiB-Antwortlimits im Quelltext vorhanden sind. Sie belegen keine echte Browser-Durabilität oder Server-Synchronisierung.
+- Produktionshosting, echte Browser-E2E-Persistenz, Mehrtab-Konflikte und serverseitige JSON-/DB-Synchronisierung sind durch diesen CI-Lauf ausdrücklich nicht verifiziert.
+
+### Aktualisierte Aufgaben und Disposition
+
+- [x] Lokale versionierte IndexedDB-Checkpoints mit SHA-256, Restore-Validierung und maximal drei Versionen implementiert.
+- [x] Externe Datenantworten auf 8 MiB begrenzt; aktueller Regressionstest und CI-Lauf erfolgreich.
+- [ ] **P0 — lokale Persistenz-Verhaltenstests:** echte Browser-Tests mit IndexedDB für Save/Reload, Checkpoint/Restore, ungültige Prüfsumme, inkompatibles Schema, beschädigte Daten, Quota-/Transaktionsfehler, Fallback zu localStorage und Erhalt des letzten gültigen Zustands. Save-Fehler müssen für Aufrufer beobachtbar sein; kein falsches Erfolgsfeedback.
+- [ ] **P1 — Serverpersistenz erst nach Authentifizierungsentscheidung:** Hosting-Session/Auth-Modell und vorhandene Benutzeridentität verbindlich feststellen. Ohne belastbare Authentifizierung bleibt Server-Sync deaktiviert. Danach State-API mit strikt benutzergebundenem Zugriff, SQLite/PDO-Transaktionen, monotonen Serverrevisionen, CAS/ETag, Konfliktantworten, CSRF-/Origin-Schutz, Größenlimits und no-store implementieren.
+- [ ] **P2 — versioniertes JSON-Artefakt auf dem Webserver:** erst als serverseitige Recovery-/Exportkopie nach erfolgreichem DB-Commit schreiben; temporäre Datei im selben Dateisystem, vollständiges Schreiben/flush, atomisches rename, erneutes Lesen und Prüfsummenvalidierung. DB bleibt kanonisch. Pfad darf nicht öffentlich abrufbar sein.
+- [ ] **P3 — Sync-/Fehler-Injektion:** Offline, Timeout, HTTP 4xx/5xx, leere/ungültige JSON-Antwort, falsche Prüfsumme, Schema-Mismatch, DB-Ausfall, Dateisystem voll, abgebrochener Schreibvorgang, stale revision, gleichzeitige Tabs und Cross-User-Zugriff testen. Jede Fehlerlage muss die letzte gültige lokale und serverseitige Version erhalten.
+- [ ] **P4 — Worker-Recovery:** separaten serialisierbaren Resume-Vertrag definieren und nur dann als resumierbar ausweisen, wenn identische deterministische Läufe nach Abbruch/Fortsetzung exakt gleiche Resultate erzeugen.
+- [ ] **P5 — mobile Browserprüfung:** reale Geräte-/Browsermessung mit repräsentativen Zustandsgrößen und 500/2.000/10.000 Bars; Laufzeit, Speicherverbrauch, Quota-Verhalten und Mehrtab-Konflikte protokollieren.
+
+### Was ausdrücklich nicht mehr als offen geführt wird
+
+- Die Einführung lokaler Checkpoint-Grundfunktionen ist keine offene Implementierungsaufgabe mehr; offen sind deren Laufzeit-Härtung und Verhaltenstests.
+- Der 8-MiB-Antwortdeckel und die dazugehörige Diagnosekorrektur sind umgesetzt und durch den aktuellen CI-Lauf abgedeckt.
+- Die am 2026-12-11 abgeglichene Branch-Reconciliation der historischen Mobile-/Priority-Fix-Zweige ist abgeschlossen; diese Branches werden nicht erneut als Merge-Aufgaben geführt.
+
+**Leitentscheidung:** Keine ungeschützte gemeinsame JSON-Datei und kein offener Schreib-Endpunkt auf dem Webserver. Bis das Authentifizierungsmodell geklärt und getestet ist, bleibt IndexedDB die persistente lokale Quelle; Server-Sync ist eine explizit gesperrte nächste Ausbaustufe.
