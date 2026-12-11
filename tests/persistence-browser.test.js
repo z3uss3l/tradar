@@ -1,0 +1,132 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const http=require('node:http');
+const path=require('node:path');
+const {chromium}=require('playwright');
+
+const root=path.resolve(__dirname,'..');
+const server=http.createServer((req,res)=>{
+  const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
+  const target=path.resolve(root,'.'+pathname);
+  if(!target.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  fs.readFile(target,(error,data)=>{
+    if(error){res.writeHead(404).end();return;}
+    const ext=path.extname(target);
+    res.writeHead(200,{'Content-Type':ext==='.html'?'text/html; charset=utf-8':ext==='.js'?'text/javascript; charset=utf-8':'application/octet-stream','Cache-Control':'no-store'});
+    res.end(data);
+  });
+});
+
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const address=server.address(),url='http://127.0.0.1:'+address.port+'/index.html?qt-test=1';
+ const browser=await chromium.launch({headless:true});
+ const failures=[];
+ async function context(){return browser.newContext();}
+ async function open(ctx){const page=await ctx.newPage();page.on('pageerror',e=>failures.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');return page;}
+ try{
+  // IndexedDB save -> reload -> state survives.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__;t.getState().settings.persistenceProbe='idb-'+Date.now();await t.save();});
+   const expected=await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().settings.persistenceProbe);
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   const actual=await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().settings.persistenceProbe);
+   assert.equal(actual,expected,'IndexedDB state must survive reload');
+   await ctx.close();
+  }
+  // Checkpoint retention, integrity failure, and restore without mutating state on failure.
+  {
+   const ctx=await context(),page=await open(ctx);
+   page.on('dialog',dialog=>dialog.accept());
+   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__;t.getState().settings.checkpointValue='original';await t.save();for(let i=0;i<4;i++){t.getState().settings.checkpointValue='checkpoint-'+i;await t.save();await t.createLocalCheckpoint();}});
+   const rows=await page.evaluate(async()=>{const db=await window.__QT_PERSISTENCE_TEST__.checkpointDatabase();return await new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readonly'),r=tx.objectStore('checkpoints').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});});
+   assert.equal(rows.filter(x=>x.id!=='latest').length,3,'only three checkpoint snapshots are retained');
+   await page.evaluate(async()=>{const db=await window.__QT_PERSISTENCE_TEST__.checkpointDatabase();await new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readwrite'),store=tx.objectStore('checkpoints'),r=store.get('latest');r.onsuccess=()=>{const latest=r.result,one=store.get(latest.ref);one.onsuccess=()=>{const record=one.result;record.digest='0'.repeat(64);store.put(record);store.put({...latest,digest:'0'.repeat(64)});};};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});});
+   const before=await page.evaluate(()=>JSON.stringify(window.__QT_PERSISTENCE_TEST__.getState()));
+   const rejected=await page.evaluate(async()=>{try{await window.__QT_PERSISTENCE_TEST__.restoreLatestLocalCheckpoint();return false;}catch(e){return /Prüfsumme/.test(e.message);}});
+   assert.equal(rejected,true,'tampered checkpoint must be rejected');
+   assert.equal(await page.evaluate(()=>JSON.stringify(window.__QT_PERSISTENCE_TEST__.getState())),before,'failed restore must not mutate current state');
+   await ctx.close();
+  }
+  // A stale tab must not overwrite a newer IndexedDB revision.
+  {
+   const ctx=await context(),first=await open(ctx);
+   await first.evaluate(async()=>window.__QT_PERSISTENCE_TEST__.save());
+   const second=await open(ctx);
+   const initialRevision=await first.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getRevision());
+   await second.waitForFunction(revision=>window.__QT_PERSISTENCE_TEST__.getRevision()===revision,initialRevision);
+   await first.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__;t.getState().settings.concurrentWriter='first';await t.save();});
+   await second.waitForFunction(()=>window.__QT_PERSISTENCE_TEST__.getConflict()===true);
+   const rejected=await second.evaluate(async()=>{try{await window.__QT_PERSISTENCE_TEST__.save();return false;}catch(e){return e.code==='QT_CONFLICT';}});
+   assert.equal(rejected,true,'stale tab write must fail with a conflict');
+   await ctx.close();
+  }
+  // localStorage fallback remains durable when IndexedDB is unavailable.
+  {
+   const ctx=await context();
+   await ctx.addInitScript(()=>Object.defineProperty(window,'indexedDB',{configurable:true,value:undefined}));
+   const page=await open(ctx);
+   assert.match(await page.locator('#storage').innerText(),/localStorage/);
+   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__;t.getState().settings.persistenceProbe='fallback-'+Date.now();await t.save();});
+   const expected=await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().settings.persistenceProbe);
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().settings.persistenceProbe),expected,'localStorage fallback must survive reload');
+   await ctx.close();
+  }
+  // When both durable stores fail, save must reject rather than report success.
+  {
+   const ctx=await context();
+   await ctx.addInitScript(()=>{
+    Object.defineProperty(window,'indexedDB',{configurable:true,value:undefined});
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){if(String(key).startsWith('quanttrend'))throw new DOMException('quota exceeded','QuotaExceededError');return original.call(this,key,value);};
+   });
+   const page=await open(ctx);
+   const rejected=await page.evaluate(async()=>{try{await window.__QT_PERSISTENCE_TEST__.save();return false;}catch(e){return /fehlgeschlagen/.test(e.message);}});
+   assert.equal(rejected,true,'save must reject when IndexedDB and localStorage both fail');
+   assert.match(await page.locator('#storage').innerText(),/Speicherung fehlgeschlagen/);
+   await ctx.close();
+  }
+  // Mobile viewport and large state payloads: 500, 2,000, and 10,000 OHLC bars.
+  {
+   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await ctx.newPage();
+   page.on('pageerror',e=>failures.push(e.message));
+   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');
+   const metrics=await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,out=[];
+    for(const count of [500,2000,10000]){
+     const bars=Array.from({length:count},(_,i)=>{const close=100+i*.001;return {date:new Date(Date.UTC(1990,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
+     t.getState().sets.SPY={bars,source:'persistence-test',basis:'adjusted',fingerprint:'mobile-'+count};
+     const start=performance.now();await t.save();out.push({bars:count,ms:performance.now()-start,bytes:new TextEncoder().encode(JSON.stringify(t.getState())).byteLength});
+    }
+    return out;
+   });
+   assert.deepEqual(metrics.map(x=>x.bars),[500,2000,10000]);
+   assert.ok(metrics.every(x=>x.ms<15000),'each mobile save must complete within 15 seconds');
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),10000,'10,000 OHLC bars survive mobile viewport reload');
+   console.log('Mobile persistence profile: '+JSON.stringify(metrics));
+   await ctx.close();
+  }
+  // An interrupted training job keeps the exact input snapshot needed for deterministic replay.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,s=t.getState(),bars=s.sets.SPY.bars;
+    s.qt12TrainingRecovery={schema:1,asset:'SPY',fingerprint:s.sets.SPY.fingerprint,source:s.sets.SPY.source,basis:s.sets.SPY.basis,bars:structuredClone(bars),factors:[],parents:null,cfg:{h:5,folds:2},engineSource:document.querySelector('#engine').textContent,capturedAt:new Date().toISOString(),status:'running',runId:'replay-test'};
+    await t.save();
+   });
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.locator('#trainingRecoveryPanel').isVisible(),true,'interrupted training replay prompt is visible after reload');
+   assert.match(await page.locator('#trainingRecoveryInfo').innerText(),/deterministisch von vorn/);
+   await ctx.close();
+  }
+  assert.deepEqual(failures,[],'browser page must not emit uncaught errors');
+  console.log('PASS: IndexedDB reload durability, checkpoint retention/integrity, cross-tab CAS, localStorage fallback, and fail-closed storage errors');
+ } finally {
+  await browser.close();
+  await new Promise(resolve=>server.close(resolve));
+ }
+})().catch(error=>{console.error(error);process.exitCode=1;});
