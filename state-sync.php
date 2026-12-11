@@ -166,15 +166,15 @@ try {
     $stmt->execute([$user]); $current = $stmt->fetchColumn();
     $currentRevision = $current === false ? 0 : (int)$current;
     if ($currentRevision !== $request['expectedRevision']) {
-        $pdo->rollBack();
+        $pdo->exec('ROLLBACK');
         qt_reply(409, ['ok'=>false,'error'=>'Serverrevision hat sich geändert. Erst Serverstand laden und Konflikt prüfen.','revision'=>$currentRevision]);
     }
     $nextRevision = $currentRevision + 1;
     $upsert = $pdo->prepare('INSERT INTO quanttrend_state(user_id,schema_version,revision,payload,digest,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET schema_version=excluded.schema_version,revision=excluded.revision,payload=excluded.payload,digest=excluded.digest,updated_at=excluded.updated_at');
     $upsert->execute([$user,9,$nextRevision,$request['payload'],$request['digest'],$now]);
-    $pdo->commit();
+    $pdo->exec('COMMIT');
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
+    try { $pdo->exec('ROLLBACK'); } catch (Throwable $ignored) {}
     qt_reply(503, ['ok'=>false,'error'=>'Server-State konnte nicht transaktional gespeichert werden.']);
 }
 $backup = ['schema'=>9,'revision'=>$nextRevision,'payload'=>$request['payload'],'digest'=>$request['digest'],'updatedAt'=>$now];
