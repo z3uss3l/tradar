@@ -984,7 +984,7 @@ async function createLocalCheckpoint(){
   };
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Checkpoint-Transaktion abgebrochen.'));
  });
- $('checkpointStatus').textContent='Checkpoint '+createdAt+' · SHA-256 '+digest.slice(0,16)+'… · maximal 5 Versionen lokal gespeichert.';
+ $('checkpointStatus').textContent='Checkpoint '+createdAt+' · SHA-256 '+digest.slice(0,16)+'… · maximal 3 Versionen lokal gespeichert.';
  log('ok','Versionierter lokaler Checkpoint gespeichert: '+id);
  return record;
 }
