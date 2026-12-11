@@ -255,3 +255,32 @@ Diese Resultate rechtfertigen die Aufnahme solcher Daten als Kandidatenmerkmale,
 - López de Prado (2018), *Advances in Financial Machine Learning*, Purged/Embargoed CV: https://agorism.dev/book/finance/ml/Marcos%20Lopez%20de%20Prado%20-%20Advances%20in%20Financial%20Machine%20Learning-Wiley%20%282018%29.pdf
 - Bailey et al., *The Probability of Backtest Overfitting*: https://www.davidhbailey.com/dhbpapers/backtest-prob.pdf
 - Dimitriadis et al. (2024), *Evaluating probabilistic classifiers: The triptych*: https://doi.org/10.1016/j.ijforecast.2023.09.007
+
+
+## Hardened persistence and private server synchronization
+
+The local persistence layer now treats a completed write as a verifiable commit rather than a best-effort call:
+
+- IndexedDB writes store the state and a monotonically increasing writer/revision record in one transaction. Stale tabs are rejected instead of silently overwriting a newer state.
+- Save failures remain observable to `await save()` callers. A failed IndexedDB write falls back to a single-key, verified localStorage envelope. If both stores fail, the returned promise rejects and the UI explicitly reports session-only state.
+- The local checkpoint database rejects blocked opens, clears rejected open promises for retry, and keeps its existing SHA-256 integrity and three-version retention policy.
+- Training inputs (bars, factors, configuration, parent parameters and exact engine source) are persisted before the worker starts. After a reload, the user can replay the interrupted run from the exact frozen inputs. This is a deterministic restart from the beginning of the run, not continuation from an internal optimizer/fold iteration.
+- Browser regression tests exercise reload durability, checkpoint retention and tamper rejection, stale-tab compare-and-swap, localStorage fallback, quota failures, mobile viewport payloads at 500/2,000/10,000 bars, and recovery-snapshot persistence.
+
+### Optional private SQLite + JSON sync
+
+`state-sync.php` provides an authenticated, same-origin HTTPS-only state API. SQLite is canonical; a private JSON recovery copy is written only after the database transaction commits. The JSON file is created through a same-directory temporary file, flushed, atomically renamed, read back and hash-verified. A valid JSON copy can reconstruct a missing database row.
+
+The endpoint is deliberately disabled until the hosting environment is configured. It does not create public accounts or ship a default token.
+
+Required PHP extensions: `pdo_sqlite`.
+
+Required environment:
+- `QUANTTREND_SYNC_USERS`: JSON object mapping usernames to SHA-256 hashes of their personal tokens, e.g. `{"default":"<64 lowercase hex characters>"}`.
+- `QUANTTREND_SYNC_DIR`: absolute private directory outside the web document root, writable by PHP. It must persist across deployments/restarts and must not be web-accessible.
+
+Generate a random token with `openssl rand -hex 32`; store only its hash in the server environment using `printf %s "$TOKEN" | sha256sum`. Enter the original token into the optional Sync panel in QuantTrend. The browser keeps it in `sessionStorage` for the current tab session only. Configure a distinct random token/hash per user. Do not reuse tokens across users.
+
+The API uses bearer authentication (no cookies), strict Origin checking, per-user database rows and JSON files, revision compare-and-swap, payload schema/hash validation, a 32 MiB cap, `Cache-Control: no-store`, restrictive file permissions and HTTPS enforcement. A stale revision returns HTTP 409 and never overwrites the newer server state. The API does not expose the private JSON path.
+
+Deployment is not implied by repository implementation: until the two environment variables and PHP SQLite extension are configured on the actual host, the UI reports that server sync is unavailable. The integration suite runs against PHP's built-in server and a temporary SQLite database; it does not claim that the production host has been configured.
