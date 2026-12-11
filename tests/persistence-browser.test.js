@@ -87,7 +87,7 @@ const server=http.createServer((req,res)=>{
   }
   // Mobile viewport and large state payloads: 500, 2,000, and 10,000 OHLC bars.
   {
-   const ctx=await context(),page=await ctx.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await ctx.newPage();
    page.on('pageerror',e=>failures.push(e.message));
    await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');
    const metrics=await page.evaluate(async()=>{
