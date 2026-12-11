@@ -230,4 +230,7 @@ test('full training run returns valid adaptive probabilities and conformal diagn
   assert.ok(result.adaptiveConformal);
   assert.ok(result.adaptiveConformal.evaluated >= 0);
   assert.ok(E.metrics(result.adaptiveEnsemble).n > 0);
+  const replay = E.run(bars, cfg, [], null, () => {});
+  assert.deepEqual(replay.ensemble.map(({i,y,p})=>({i,y,p})), result.ensemble.map(({i,y,p})=>({i,y,p})), 'same frozen bars/config/engine must replay identical OOS predictions');
+  assert.deepEqual(replay.currentP, result.currentP, 'same frozen training inputs must replay identical current probabilities');
 });
