@@ -95,6 +95,11 @@ function qt_atomic_json(string $path, array $record): bool {
 [$users, $dir] = qt_config();
 qt_origin_guard();
 $user = qt_user($users);
+$host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+$isLocal = in_array(parse_url('http://'.$host, PHP_URL_HOST), ['localhost','127.0.0.1','::1'], true);
+if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
+    if (!$isLocal) qt_reply(400, ['ok'=>false,'error'=>'Server-Sync erfordert HTTPS.']);
+}
 $token = $_SERVER['HTTP_AUTHORIZATION'];
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET','PUT'], true)) {
