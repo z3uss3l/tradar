@@ -85,6 +85,40 @@ const server=http.createServer((req,res)=>{
    assert.match(await page.locator('#storage').innerText(),/Speicherung fehlgeschlagen/);
    await ctx.close();
   }
+  // Mobile viewport and large state payloads: 500, 2,000, and 10,000 OHLC bars.
+  {
+   const ctx=await context(),page=await ctx.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+   page.on('pageerror',e=>failures.push(e.message));
+   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');
+   const metrics=await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,out=[];
+    for(const count of [500,2000,10000]){
+     const bars=Array.from({length:count},(_,i)=>{const close=100+i*.001;return {date:new Date(Date.UTC(1990,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
+     t.getState().sets.SPY={bars,source:'persistence-test',basis:'adjusted',fingerprint:'mobile-'+count};
+     const start=performance.now();await t.save();out.push({bars:count,ms:performance.now()-start,bytes:new TextEncoder().encode(JSON.stringify(t.getState())).byteLength});
+    }
+    return out;
+   });
+   assert.deepEqual(metrics.map(x=>x.bars),[500,2000,10000]);
+   assert.ok(metrics.every(x=>x.ms<15000),'each mobile save must complete within 15 seconds');
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),10000,'10,000 OHLC bars survive mobile viewport reload');
+   console.log('Mobile persistence profile: '+JSON.stringify(metrics));
+   await ctx.close();
+  }
+  // An interrupted training job keeps the exact input snapshot needed for deterministic replay.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,s=t.getState(),bars=s.sets.SPY.bars;
+    s.qt12TrainingRecovery={schema:1,asset:'SPY',fingerprint:s.sets.SPY.fingerprint,source:s.sets.SPY.source,basis:s.sets.SPY.basis,bars:structuredClone(bars),factors:[],parents:null,cfg:{h:5,folds:2},engineSource:document.querySelector('#engine').textContent,capturedAt:new Date().toISOString(),status:'running',runId:'replay-test'};
+    await t.save();
+   });
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.locator('#trainingRecoveryPanel').isVisible(),true,'interrupted training replay prompt is visible after reload');
+   assert.match(await page.locator('#trainingRecoveryInfo').innerText(),/deterministisch von vorn/);
+   await ctx.close();
+  }
   assert.deepEqual(failures,[],'browser page must not emit uncaught errors');
   console.log('PASS: IndexedDB reload durability, checkpoint retention/integrity, cross-tab CAS, localStorage fallback, and fail-closed storage errors');
  } finally {
