@@ -947,8 +947,136 @@ function validStoredState(saved){
     if(!Object.keys(CATS).every(key=>object(saved.events[key])&&typeof saved.events[key].enabled==='boolean'&&Number.isFinite(saved.events[key].direction)&&Math.abs(saved.events[key].direction)<=1&&Number.isFinite(saved.events[key].weight)&&saved.events[key].weight>=0&&saved.events[key].weight<=1))return false;
     return Object.entries(saved.sets).every(([asset,set])=>Object.hasOwn(ASSETS,asset)&&object(set)&&Array.isArray(set.bars)&&set.bars.length>0&&set.bars.every(bar=>object(bar)&&typeof bar.date==='string'&&['open','high','low','close'].every(key=>Number.isFinite(bar[key])&&bar[key]>0)));
 }
-async function storageInit(){try{db=await new Promise((res,rej)=>{let r=indexedDB.open('quanttrend_research_v'+STORAGE_SCHEMA,1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});let saved=await new Promise((res,rej)=>{let r=db.transaction('state').objectStore('state').get('main');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(saved){if(!validStoredState(saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=saved;}$('storage').textContent='● IndexedDB · lokal gespeichert'}catch(e){db=null;try{let raw=localStorage.getItem('quanttrend'+STORAGE_SCHEMA);if(raw){const saved=JSON.parse(raw);if(!validStoredState(saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=saved;}localStorage.setItem('quanttrend'+STORAGE_SCHEMA+'_probe','1');localStorage.removeItem('quanttrend'+STORAGE_SCHEMA+'_probe');$('storage').textContent='● localStorage · Backup empfohlen'}catch{$('storage').textContent='⚠ Nur Sitzungsspeicher · Vollbackup exportieren'}}}
-let persistRunning=false,persistDirty=false;function save(){persistDirty=true;if(!persistRunning){persistRunning=true;persistQueue=Promise.resolve().then(async()=>{while(persistDirty){persistDirty=false;const copy=structuredClone(state);if(db){await new Promise((res,rej)=>{let t=db.transaction('state','readwrite');t.objectStore('state').put(copy,'main');t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}else localStorage.setItem('quanttrend'+STORAGE_SCHEMA,JSON.stringify(copy))}}).catch(e=>{$('storage').textContent='⚠ Speicherung fehlgeschlagen · Vollbackup exportieren';toast('Lokaler Speicher nicht verfügbar oder voll. Vollbackup exportieren.');}).finally(()=>{persistRunning=false;if(persistDirty)save()})}return persistQueue}
+let persistRunning=false,persistDirty=false,persistRevision=0,persistWriterId=(globalThis.crypto?.randomUUID?.()||('qt-'+Date.now()+'-'+Math.random().toString(36).slice(2))),persistConflict=false,persistLastError=null;
+const persistMetaKey='quanttrend'+STORAGE_SCHEMA+'_meta';
+const persistChannel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('quanttrend-persistence-v'+STORAGE_SCHEMA):null;
+function persistenceConflict(message){
+ const error=new Error(message||'Ein anderer Tab hat den Arbeitsstand geändert. Bitte diesen Tab neu laden, bevor du weiterarbeitest.');
+ error.code='QT_CONFLICT';return error;
+}
+function announcePersistence(revision){
+ try{persistChannel?.postMessage({type:'committed',revision,writer:persistWriterId,at:Date.now()});}catch{}
+}
+if(persistChannel)persistChannel.addEventListener('message',event=>{
+ const data=event.data;
+ if(data?.type==='committed'&&data.writer!==persistWriterId&&Number(data.revision)>persistRevision){
+  persistConflict=true;
+  const el=$('storage');if(el)el.textContent='⚠ Konflikt: anderer Tab hat gespeichert · bitte neu laden';
+ }
+});
+async function storageInit(){
+ try{
+  db=await new Promise((resolve,reject)=>{
+   const request=indexedDB.open('quanttrend_research_v'+STORAGE_SCHEMA,1);
+   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('state'))request.result.createObjectStore('state');};
+   request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
+   request.onerror=()=>reject(request.error||new Error('IndexedDB konnte nicht geöffnet werden.'));
+   request.onblocked=()=>reject(new Error('IndexedDB wird durch einen anderen Tab blockiert.'));
+  });
+  const loaded=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('state','readonly'),store=tx.objectStore('state');
+   const stateRequest=store.get('main'),metaRequest=store.get('__qt_meta__');
+   let saved,meta,remaining=2;
+   const done=()=>{if(--remaining===0)resolve({saved,meta});};
+   stateRequest.onsuccess=()=>{saved=stateRequest.result;done();};
+   metaRequest.onsuccess=()=>{meta=metaRequest.result;done();};
+   stateRequest.onerror=()=>reject(stateRequest.error);metaRequest.onerror=()=>reject(metaRequest.error);
+   tx.onabort=()=>reject(tx.error||new Error('IndexedDB-Lesetransaktion abgebrochen.'));
+  });
+  if(loaded.saved){if(!validStoredState(loaded.saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=loaded.saved;}
+  persistRevision=Number.isSafeInteger(loaded.meta?.revision)?loaded.meta.revision:0;
+  persistConflict=false;persistLastError=null;
+  $('storage').textContent='● IndexedDB · Revision '+persistRevision+' · lokal gespeichert';
+ }catch(indexedError){
+  try{db?.close();}catch{}db=null;
+  try{
+   const raw=localStorage.getItem('quanttrend'+STORAGE_SCHEMA);
+   if(raw){const saved=JSON.parse(raw);if(!validStoredState(saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=saved;}
+   const metaRaw=localStorage.getItem(persistMetaKey),meta=metaRaw?JSON.parse(metaRaw):null;
+   persistRevision=Number.isSafeInteger(meta?.revision)?meta.revision:0;
+   const probe='quanttrend'+STORAGE_SCHEMA+'_probe';localStorage.setItem(probe,'1');localStorage.removeItem(probe);
+   persistConflict=false;persistLastError=null;
+   $('storage').textContent='● localStorage · Revision '+persistRevision+' · IndexedDB-Fallback';
+  }catch(fallbackError){
+   persistLastError=fallbackError;
+   $('storage').textContent='⚠ Nur Sitzungsspeicher · Persistenz nicht verfügbar · Vollbackup exportieren';
+   log('error','Persistenzinitialisierung fehlgeschlagen: '+String(fallbackError?.message||fallbackError));
+  }
+ }
+}
+async function writeIndexedState(copy){
+ await new Promise((resolve,reject)=>{
+  let tx;
+  try{tx=db.transaction('state','readwrite');}catch(error){reject(error);return;}
+  const store=tx.objectStore('state'),metaRequest=store.get('__qt_meta__');
+  metaRequest.onsuccess=()=>{
+   const current=metaRequest.result||{revision:0,writer:null};
+   if(Number(current.revision||0)!==persistRevision&&current.writer!==persistWriterId){
+    try{tx.abort();}catch{}
+    reject(persistenceConflict());return;
+   }
+   const next={revision:persistRevision+1,writer:persistWriterId,updatedAt:new Date().toISOString()};
+   try{store.put(copy,'main');store.put(next,'__qt_meta__');}
+   catch(error){try{tx.abort();}catch{}reject(error);}
+  };
+  metaRequest.onerror=()=>reject(metaRequest.error||new Error('Persistenz-Metadaten konnten nicht gelesen werden.'));
+  tx.oncomplete=()=>{persistRevision++;persistConflict=false;announcePersistence(persistRevision);resolve();};
+  tx.onerror=()=>reject(tx.error||new Error('IndexedDB-Schreibfehler.'));
+  tx.onabort=()=>reject(tx.error||new Error('IndexedDB-Schreibtransaktion abgebrochen.'));
+ });
+}
+function writeLocalState(copy){
+ const raw=localStorage.getItem(persistMetaKey),current=raw?JSON.parse(raw):{revision:0,writer:null};
+ if(Number(current.revision||0)!==persistRevision&&current.writer!==persistWriterId)throw persistenceConflict();
+ const next={revision:persistRevision+1,writer:persistWriterId,updatedAt:new Date().toISOString()};
+ const serialized=JSON.stringify(copy),metaSerialized=JSON.stringify(next);
+ localStorage.setItem('quanttrend'+STORAGE_SCHEMA,serialized);
+ if(localStorage.getItem('quanttrend'+STORAGE_SCHEMA)!==serialized)throw new Error('localStorage-Verifikation fehlgeschlagen.');
+ localStorage.setItem(persistMetaKey,metaSerialized);
+ if(localStorage.getItem(persistMetaKey)!==metaSerialized)throw new Error('localStorage-Metadaten konnten nicht verifiziert werden.');
+ persistRevision++;persistConflict=false;announcePersistence(persistRevision);
+}
+function save(){
+ persistDirty=true;
+ if(!persistRunning){
+  persistRunning=true;
+  persistQueue=(async()=>{
+   while(persistDirty){
+    persistDirty=false;
+    const copy=structuredClone(state);
+    try{
+     if(persistConflict)throw persistenceConflict();
+     if(db)await writeIndexedState(copy);else writeLocalState(copy);
+     persistLastError=null;
+     $('storage').textContent=(db?'● IndexedDB':'● localStorage')+' · Revision '+persistRevision+' · gespeichert';
+    }catch(error){
+     if(error?.code==='QT_CONFLICT'){
+      persistConflict=true;persistLastError=error;
+      $('storage').textContent='⚠ Schreibkonflikt · anderen Tab schließen und neu laden';
+      throw error;
+     }
+     const primaryError=error;
+     if(db){try{db.close();}catch{}db=null;}
+     try{
+      writeLocalState(copy);
+      persistLastError=null;
+      $('storage').textContent='● localStorage · Revision '+persistRevision+' · IndexedDB-Fallback';
+      toast('IndexedDB nicht verfügbar; Arbeitsstand wurde verifiziert in localStorage gespeichert.');
+     }catch(fallbackError){
+      persistLastError=new AggregateError([primaryError,fallbackError],'Primärspeicher und localStorage-Fallback sind fehlgeschlagen.');
+      $('storage').textContent='⚠ Speicherung fehlgeschlagen · Vollbackup exportieren';
+      toast('Speicherung fehlgeschlagen. Änderungen sind derzeit nur im Arbeitsspeicher; Vollbackup exportieren.');
+      throw persistLastError;
+     }
+    }
+   }
+  })().finally(()=>{persistRunning=false;});
+ }
+ const pending=persistQueue;
+ // Register a handler for fire-and-forget call sites without hiding rejection from awaiters.
+ pending.catch(()=>{});
+ return pending;
+}
 
 let qtCheckpointDbPromise=null;
 async function localCheckpointDatabase(){
@@ -956,8 +1084,8 @@ async function localCheckpointDatabase(){
  if(!qtCheckpointDbPromise)qtCheckpointDbPromise=new Promise((resolve,reject)=>{
   const request=indexedDB.open('quanttrend_checkpoints_v1',1);
   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('checkpoints'))request.result.createObjectStore('checkpoints',{keyPath:'id'});};
-  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
- });
+  request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};request.onerror=()=>reject(request.error);request.onblocked=()=>reject(new Error('Checkpoint-Datenbank wird durch einen anderen Tab blockiert.'));
+ }).catch(error=>{qtCheckpointDbPromise=null;throw error;});
  return qtCheckpointDbPromise;
 }
 async function checkpointDigest(payload){
@@ -1009,6 +1137,8 @@ async function restoreLatestLocalCheckpoint(){
  if(!restored){$('checkpointStatus').textContent='Wiederherstellung abgebrochen · aktueller Arbeitsstand unverändert.';return false;}
  $('checkpointStatus').textContent='Wiederhergestellt · '+record.createdAt+' · SHA-256 verifiziert.';return true;
 }
+if(new URLSearchParams(location.search).has('qt-test'))window.__QT_PERSISTENCE_TEST__={getState:()=>state,setState:value=>{state=value;},save,storageInit,createLocalCheckpoint,restoreLatestLocalCheckpoint,getRevision:()=>persistRevision,getConflict:()=>persistConflict,getLastError:()=>persistLastError};
+
 function download(name,content,type='application/json'){let url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 function csvValue(field, text, separator) {
     const value = text.trim();
