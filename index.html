@@ -1946,12 +1946,13 @@ async function preflightHistoricalData(){
  const rootBackup=await searchRootHistoricalBackup(asset);
  if(rootBackup){const set=state.sets[asset];if(preflight)preflight.textContent='● '+asset+': '+rootBackup.bars+' Bars aus Root-Sicherung '+rootBackup.path+' wiederhergestellt · '+rootBackup.last+'.';message('Historische Daten aus der Root-Sicherung wiederhergestellt; Integrität der OHLC-Bars geprüft.','ok');return {status:'root-backup',...rootBackup};}
  if(!state.sets?.[asset]&&SNAPSHOTS?.[asset]?.bars?.length>=51){
-  const snapshot=SNAPSHOTS[asset];
+  const snapshot=SNAPSHOTS[asset],previous={sets:state.sets,results:state.results,parents:state.parents};
   try{
    await install(snapshot.bars,snapshot.source,snapshot.basis);active().snapshotRetrievedAt=snapshot.retrieved_at;renderMarketHealth();await save();
    if(preflight)preflight.textContent='● '+asset+': '+active().bars.length+' Bars aus eingebettetem historischen Snapshot · '+active().bars.at(-1).date+'.';
    message('Echte mitgelieferte '+asset+'-Historie bis '+active().bars.at(-1).date+' geladen. „Trainieren & prüfen“ startet die lokale Berechnung.','ok');return {status:'snapshot',bars:active().bars.length};
   }catch(error){
+   state.sets=previous.sets;state.results=previous.results;state.parents=previous.parents;try{render()}catch{}
    const detail=String(error?.message||error).slice(0,220);
    if(preflight)preflight.textContent='⚠ '+asset+': historischer Snapshot ist eingebettet, konnte aber nicht dauerhaft übernommen werden ('+detail+'). Der bestehende Arbeitsstand bleibt erhalten.';
    message('Historischer Snapshot vorhanden, Wiederherstellung aber fehlgeschlagen: '+detail,'warn');log('error','Snapshot-Wiederherstellung: '+detail);return {status:'snapshot-error',bars:state.sets?.[asset]?.bars?.length||0,error:detail};
