@@ -34,13 +34,13 @@ try {
     for($i=0;$i<80;$i++){ $h=@file_get_contents($url,false,stream_context_create(['http'=>['timeout'=>0.2,'ignore_errors'=>true]])); if($h!==false){$ready=true;break;} usleep(100000); }
     check($ready,'PHP endpoint starts');
     [$status,$empty]=request_api($url,'GET','default',$token);
-    check($status===200 && ($empty['exists']??null)===false && ($empty['revision']??null)===0,'new user has an empty isolated server state');
+    check($status===200 && ($empty['exists']??null)===false && ($empty['revision']??null)===0,'new user has an empty isolated JSON state');
     $payload=json_encode(['version'=>9,'asset'=>'SPY','sets'=>new stdClass(),'results'=>new stdClass(),'journal'=>[],'factors'=>[],'events'=>new stdClass(),'sources'=>new stdClass(),'log'=>[],'settings'=>new stdClass(),'parents'=>new stdClass()],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     $digest=hash('sha256',$payload);
     [$status,$saved]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>0,'payload'=>$payload,'digest'=>$digest]);
-    check($status===200 && ($saved['revision']??0)===1 && ($saved['database']??'')==='committed' && ($saved['jsonBackup']??'')==='verified','SQLite commit and atomic JSON recovery copy succeed; HTTP '.$status.' body='.json_encode($saved));
+    check($status===200 && ($saved['revision']??0)===1 && ($saved['storage']??'')==='verified-json-file','versioned JSON object is atomically saved and verified; HTTP '.$status.' body='.json_encode($saved));
     [$status,$loaded]=request_api($url,'GET','default',$token);
-    check($status===200 && ($loaded['revision']??0)===1 && ($loaded['payload']??'')===$payload && hash_equals($digest,(string)($loaded['digest']??'')),'server read returns exact payload with verified digest');
+    check($status===200 && ($loaded['revision']??0)===1 && ($loaded['payload']??'')===$payload && hash_equals($digest,(string)($loaded['digest']??'')),'server deserializes and returns exact object payload with verified digest');
     [$status,$conflict]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>0,'payload'=>$payload,'digest'=>$digest]);
     check($status===409 && ($conflict['revision']??0)===1,'compare-and-swap rejects stale revision');
     [$status,$other]=request_api($url,'GET','other',$otherToken);
@@ -51,14 +51,13 @@ try {
     check($status===403,'cross-origin request is rejected');
     [$status]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>1,'payload'=>$payload,'digest'=>str_repeat('0',64)]);
     check($status===400,'tampered payload digest is rejected');
-    $backupPath=$private.'/private/state-'.hash('sha256','default').'.json';
-    $backup=json_decode((string)file_get_contents($backupPath),true);
-    check(is_array($backup) && hash_equals($digest,hash('sha256',$backup['payload'])) && (fileperms($backupPath)&0777)===0600,'private JSON backup is readable, hash-valid and mode 0600');
-    $pdo=new PDO('sqlite:'.$private.'/private/quanttrend.sqlite');
-    $pdo->exec("DELETE FROM quanttrend_state WHERE user_id='default'");
-    [$status,$recovered]=request_api($url,'GET','default',$token);
-    check($status===200 && ($recovered['revision']??0)===1 && ($recovered['payload']??'')===$payload,'valid JSON recovery copy reconstructs a missing SQLite row');
-    echo "PASS: server sync integration suite complete\n";
+    $statePath=$private.'/private/state-'.hash('sha256','default').'.json';
+    $record=json_decode((string)file_get_contents($statePath),true);
+    check(is_array($record) && ($record['format']??'')==='quanttrend-state' && hash_equals($digest,hash('sha256',$record['payload'])) && (fileperms($statePath)&0777)===0600,'canonical JSON envelope is readable, hash-valid and mode 0600');
+    file_put_contents($statePath,'{"corrupt":true}');
+    [$status,$corrupt]=request_api($url,'GET','default',$token);
+    check($status===500 && ($corrupt['ok']??true)===false,'corrupt canonical JSON is rejected rather than silently replaced');
+    echo "PASS: JSON server sync integration suite complete\n";
 } finally {
     if (is_resource($process)) {proc_terminate($process);proc_close($process);}
     $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($private,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
