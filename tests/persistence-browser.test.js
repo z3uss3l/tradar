@@ -24,8 +24,39 @@ const server=http.createServer((req,res)=>{
  const browser=await chromium.launch({headless:true});
  const failures=[];
  async function context(){return browser.newContext();}
- async function open(ctx){const page=await ctx.newPage();page.on('pageerror',e=>failures.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');return page;}
+ async function open(ctx){const page=await ctx.newPage();page.on('pageerror',e=>failures.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');await page.waitForFunction(()=>!document.querySelector('#dataPreflight')?.textContent?.includes('werden geprüft'));return page;}
  try{
+  // First-run UI defaults to beginner mode; level and manually expanded sections survive reload.
+  {
+   const ctx=await context(),page=await open(ctx);
+   assert.equal(await page.locator('html').getAttribute('data-qt-view'),'beginner','new installations start in beginner mode');
+   assert.equal(await page.locator('#qtViewGroup-lab').getAttribute('open'),null,'advanced sections start collapsed');
+   await page.locator('[data-qt-view="expert"]').click();
+   assert.equal(await page.locator('html').getAttribute('data-qt-view'),'expert');
+   await page.locator('#qtViewGroup-lab > summary').click();
+   assert.equal(await page.locator('#qtViewGroup-lab').getAttribute('open'),null,'manual detail collapse is applied');
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.documentElement.dataset.qtView==='expert');
+   assert.equal(await page.locator('#qtViewGroup-lab').getAttribute('open'),null,'manual detail state survives reload');
+   assert.equal(await page.locator('#qtViewGroup-research').getAttribute('open'),'','expert level retains the other expanded research sections');
+   await ctx.close();
+  }
+  // With no historical data, a valid same-origin root backup is discovered and merged without replacing unrelated state.
+  {
+   const ctx=await context(),page=await open(ctx);
+   const payload=await page.evaluate(()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,s=structuredClone(t.getState());
+    const bars=Array.from({length:90},(_,i)=>{const close=100+i*.1;return {date:new Date(Date.UTC(2020,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
+    s.sets={SPY:{source:'root-backup-fixture',basis:'adjusted',bars}};s.results={};s.asset='SPY';return JSON.stringify(s);
+   });
+   await page.route('**/QuantTrend-Backup.json',route=>route.fulfill({status:200,contentType:'application/json',body:payload}));
+   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();s.sets={};s.results={};s.asset='SPY';await t.save();});
+   const recovered=await page.evaluate(async()=>{const t=window.__QT_STARTUP_TEST__;return await t.preflightHistoricalData();});
+   assert.equal(recovered.status,'root-backup','startup preflight should find the root backup');
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),90);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.source),'root-backup-fixture');
+   assert.match(await page.locator('#dataPreflight').innerText(),/Root-Sicherung/);
+   await ctx.close();
+  }
   // IndexedDB save -> reload -> state survives.
   {
    const ctx=await context(),page=await open(ctx);
