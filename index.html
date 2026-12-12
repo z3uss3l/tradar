@@ -36,7 +36,7 @@
 <p class="sub">Regimewahrscheinlichkeiten sind vorwärts gefiltert; keine Rückwärtsglättung. Die optionale Drosselung verändert ausschließlich die simulierte Exposition, nicht P(Up/Down). Ihr Nutzen muss im Shadow-Test bestätigt werden.</p>
 </section>
 <section id="backtest" class="panel"><div class="row between"><h2>Backtest · tatsächliche OOS-Signale</h2><button id="simulate">Neu berechnen</button><button id="mcBtn" class="ghost">🎲 Monte Carlo</button></div><div class="fields"><label>Long: P(obere Barriere) ≥ %<input id="buy" type="number" min="34" max="99" value="65"></label><label>Short: P(untere Barriere) ≥ %<input id="sell" type="number" min="34" max="99" value="65"></label><label class="inline"><input type="checkbox" id="short"> Short zulassen (ohne Leihkosten)</label>
-<label class="inline"><input type="checkbox" id="trailingStop"> Trailing Stop aktivieren</label><label>Regime-/Strukturbruch-Aufschlag (pp)<input id="regimeMargin" type="number" min="0" max="25" step="1" value="5"></label><label>Impact-Koeffizient Y (0 = aus)<input id="impactY" type="number" min="0" max="3" step="0.1" value="0"></label><label>Max. ADV-Partizipation (%)<input id="maxParticipation" type="number" min="0.1" max="100" step="0.1" value="100"></label><label>Short-Leihzins p.a. (%)<input id="borrowApr" type="number" min="0" max="100" step="0.25" value="0"></label><label class="inline"><input id="forecastSizing" type="checkbox"> Laufendes Forecast-Sizing (−20…+20)</label><label class="inline"><input id="metaSizing" type="checkbox"> Meta-Labeling als Größenfilter</label><label class="inline"><input id="oodEnabled" type="checkbox" checked> OOD-Schutz: unbekannte Marktphasen drosseln / blockieren</label><label>Positionsgröße (% Kapital)<input id="allocation" type="number" min="1" max="100" value="100"></label></div><p class="sub">Stressed-Stop-Sizing berücksichtigt zusätzlich mindestens 10 bps adverse Stop-Ausführung (konservative Annahme) und Gebühren auf beiden Seiten; ohne Orderbuch ist das keine garantierte Stop-Füllung.</p><p class="sub">Signal nach Tagesabschluss → Einstieg frühestens nächste Eröffnung. ATR-Barrieren vom Einstiegspreis, Stop-Gaps zum Open, doppelte Intraday-Treffer konservativ Stop zuerst. Eine Position gleichzeitig; Gebühr und Slippage je Seite. Kein Hebel. Terminale Liquidation im Testzeitraum. Trailing Stops werden erst nach Tagesabschluss angehoben und gelten ab der nächsten Kerze. Die Regime-Sperre verlangt bei hoher vorher geschätzter HMM-Volatilität oder frischem CUSUM-Strukturbruch einen erhöhten Wahrscheinlichkeitsschwellenwert. Fraktionale Differenzierung und Strukturbruchwarnung sind kausal, aber nicht automatisch prädiktiv. Der OOD-Schutz wird ausschließlich auf früheren reifen Trainingsfällen pro Walk-forward-Block kalibriert und verändert nicht die Modellwahrscheinlichkeiten. Ein hoher Merkmalsabstand drosselt zunächst die Positionsgröße bis zum Veto; der Schwellenwert ist ein Verteilungsquantil, kein Renditebeweis. Forecast-Sizing reduziert das Nominal um |P(oben) − P(unten)|. Meta-Sizing verwendet nur vorher fällige OOS-Ergebnisse, mindestens 25 gleiche Richtungsfälle; ohne Evidenz greift keine Meta-Anpassung. Market Impact nutzt Y·ATR%·√(Orderwert/ADV), mit vorherigem 20-Bar-Durchschnitt des Geldvolumens; bei Volumenlücken und Y>0 ist die Ausführung nicht modellierbar. Partizipationskappung verwendet ADV als ex ante Liquiditätsproxy, Restvolumen verfällt statt fiktiv vollständig ausgeführt zu werden. Short-Borrow-Kosten belasten das Kapital täglich. Kelly ist eine zusätzliche experimentelle Vergleichsvariante: symmetrische ATR-Renditen abzüglich Kosten, alle anderen Zielklassen als Verlust angenähert. Zeitabläufe und Gaps entsprechen dieser Zweiausgangsannahme nicht exakt. Kein Nachweis einer optimalen Positionsgröße; das Risikobudget bleibt zusätzlich wirksam.</p><div id="btMetrics" class="grid six"></div><details id="metricFormulas"><summary>Formelregister direkt zu den Tabellenwerten · LogLoss / Brier / ECE / Wilson / DSR / PBO / CDaR</summary><div class="grid equal"><div><h3>Prognosequalität</h3><p><code>LogLoss = −1/N · Σ ln(max(ε, pᵢ,yᵢ))</code> · je niedriger, desto besser.</p><p><code>Brier (3 Klassen) = 1/N · Σᵢ Σₖ (pᵢ,k − 1[yᵢ=k])²</code> · Wertebereich 0–2.</p><p><code>ECE = Σᵦ (nᵦ/N) · |accᵦ − confᵦ|</code>, 10 Konfidenzgruppen, jeweils Maximum der drei Wahrscheinlichkeiten.</p><p><code>Wilson 95 %: (p̂ + z²/2n ± z·√(p̂(1−p̂)/n+z²/4n²)) /(1+z²/n)</code>, z=1,96; Überlappung reduziert effektive Unabhängigkeit.</p></div><div><h3>Risiko &amp; Auswahl</h3><p><code>CDaR₉₅ = Mittel der schlechtesten 5 % der Drawdowns</code>, anteilige Randbeobachtung; Drawdown = Eigenkapital/Kapitalhoch − 1. Negative Zahl = Verlusttiefe.</p><p><code>DSR = Φ((SR − E[max SR unter N Versuchen])√(T−1)/√(1−γ₃ SR + (γ₄−1) SR²/4))</code>; bestehende Näherung setzt Streuung der fünf Modell-Sharpes ein. Kein verlässlicher DSR, wenn Kandidaten stark korrelieren.</p><p><code>PBO = #{CSCV-Splits mit OOS-Rang &lt; 50 %} / #gültige Splits</code>. Der OOS-Rang bezieht sich nur auf die sechs festen verglichenen Strategien.</p><p><code>Blocklänge b ∈ {max(H, ⌈N^(1/3)⌉), 2b, 4b}</code>, mit mindestens fünf effektiven Blöcken. Bootstrap-Intervalle sind sensibilitätsabhängig, keine Gewinngarantie.</p></div></div></details><canvas id="equityChart" aria-label="Eigenkapital und Vergleich"></canvas><div class="legend"><span class="green">— Strategie</span> · <span class="purple">— Buy & Hold derselben Zeitreihe</span></div><div id="btNotice" class="notice">Noch keine Out-of-sample-Prognosen.</div>
+<label class="inline"><input type="checkbox" id="trailingStop"> Trailing Stop aktivieren</label><label>Regime-/Strukturbruch-Aufschlag (pp)<input id="regimeMargin" type="number" min="0" max="25" step="1" value="5"></label><label>Impact-Koeffizient Y (0 = aus)<input id="impactY" type="number" min="0" max="3" step="0.1" value="0"></label><label>Max. ADV-Partizipation (%)<input id="maxParticipation" type="number" min="0.1" max="100" step="0.1" value="100"></label><label>Short-Leihzins p.a. (%)<input id="borrowApr" type="number" min="0" max="100" step="0.25" value="0"></label><label class="inline"><input id="forecastSizing" type="checkbox"> Laufendes Forecast-Sizing (−20…+20)</label><label class="inline"><input id="metaSizing" type="checkbox"> Meta-Labeling als Größenfilter</label><label class="inline"><input id="conformalEnabled" type="checkbox"> ACI-Vetos: nur eindeutige konforme Richtungsmenge handeln</label><label class="inline"><input id="oodEnabled" type="checkbox" checked> OOD-Schutz: unbekannte Marktphasen drosseln / blockieren</label><label>Positionsgröße (% Kapital)<input id="allocation" type="number" min="1" max="100" value="100"></label></div><p class="sub">Stressed-Stop-Sizing berücksichtigt zusätzlich mindestens 10 bps adverse Stop-Ausführung (konservative Annahme) und Gebühren auf beiden Seiten; ohne Orderbuch ist das keine garantierte Stop-Füllung.</p><p class="sub">Signal nach Tagesabschluss → Einstieg frühestens nächste Eröffnung. ATR-Barrieren vom Einstiegspreis, Stop-Gaps zum Open, doppelte Intraday-Treffer konservativ Stop zuerst. Eine Position gleichzeitig; Gebühr und Slippage je Seite. Kein Hebel. Terminale Liquidation im Testzeitraum. Trailing Stops werden erst nach Tagesabschluss angehoben und gelten ab der nächsten Kerze. Die Regime-Sperre verlangt bei hoher vorher geschätzter HMM-Volatilität oder frischem CUSUM-Strukturbruch einen erhöhten Wahrscheinlichkeitsschwellenwert. Fraktionale Differenzierung und Strukturbruchwarnung sind kausal, aber nicht automatisch prädiktiv. Der OOD-Schutz wird ausschließlich auf früheren reifen Trainingsfällen pro Walk-forward-Block kalibriert und verändert nicht die Modellwahrscheinlichkeiten. Ein hoher Merkmalsabstand drosselt zunächst die Positionsgröße bis zum Veto; der Schwellenwert ist ein Verteilungsquantil, kein Renditebeweis. Forecast-Sizing reduziert das Nominal um |P(oben) − P(unten)|. Meta-Sizing verwendet nur vorher fällige OOS-Ergebnisse, mindestens 25 gleiche Richtungsfälle; ohne Evidenz greift keine Meta-Anpassung. Der optionale ACI-Filter handelt nur, wenn die aus gereiften OOS-Fehlern adaptiv kalibrierte Vorhersagemenge genau eine Klasse enthält und diese zur Handelsrichtung passt; bei unzureichender Evidenz wird fail-closed nicht gehandelt. Market Impact nutzt Y·ATR%·√(Orderwert/ADV), mit vorherigem 20-Bar-Durchschnitt des Geldvolumens; bei Volumenlücken und Y>0 ist die Ausführung nicht modellierbar. Partizipationskappung verwendet ADV als ex ante Liquiditätsproxy, Restvolumen verfällt statt fiktiv vollständig ausgeführt zu werden. Short-Borrow-Kosten belasten das Kapital täglich. Kelly ist eine zusätzliche experimentelle Vergleichsvariante: symmetrische ATR-Renditen abzüglich Kosten, alle anderen Zielklassen als Verlust angenähert. Zeitabläufe und Gaps entsprechen dieser Zweiausgangsannahme nicht exakt. Kein Nachweis einer optimalen Positionsgröße; das Risikobudget bleibt zusätzlich wirksam.</p><div id="btMetrics" class="grid six"></div><details id="metricFormulas"><summary>Formelregister direkt zu den Tabellenwerten · LogLoss / Brier / ECE / Wilson / DSR / PBO / CDaR</summary><div class="grid equal"><div><h3>Prognosequalität</h3><p><code>LogLoss = −1/N · Σ ln(max(ε, pᵢ,yᵢ))</code> · je niedriger, desto besser.</p><p><code>Brier (3 Klassen) = 1/N · Σᵢ Σₖ (pᵢ,k − 1[yᵢ=k])²</code> · Wertebereich 0–2.</p><p><code>ECE = Σᵦ (nᵦ/N) · |accᵦ − confᵦ|</code>, 10 Konfidenzgruppen, jeweils Maximum der drei Wahrscheinlichkeiten.</p><p><code>Wilson 95 %: (p̂ + z²/2n ± z·√(p̂(1−p̂)/n+z²/4n²)) /(1+z²/n)</code>, z=1,96; Überlappung reduziert effektive Unabhängigkeit.</p></div><div><h3>Risiko &amp; Auswahl</h3><p><code>CDaR₉₅ = Mittel der schlechtesten 5 % der Drawdowns</code>, anteilige Randbeobachtung; Drawdown = Eigenkapital/Kapitalhoch − 1. Negative Zahl = Verlusttiefe.</p><p><code>DSR = Φ((SR − E[max SR unter N Versuchen])√(T−1)/√(1−γ₃ SR + (γ₄−1) SR²/4))</code>; bestehende Näherung setzt Streuung der fünf Modell-Sharpes ein. Kein verlässlicher DSR, wenn Kandidaten stark korrelieren.</p><p><code>PBO = #{CSCV-Splits mit OOS-Rang &lt; 50 %} / #gültige Splits</code>. Der OOS-Rang bezieht sich nur auf die sechs festen verglichenen Strategien.</p><p><code>Blocklänge b ∈ {max(H, ⌈N^(1/3)⌉), 2b, 4b}</code>, mit mindestens fünf effektiven Blöcken. Bootstrap-Intervalle sind sensibilitätsabhängig, keine Gewinngarantie.</p></div></div></details><canvas id="equityChart" aria-label="Eigenkapital und Vergleich"></canvas><div class="legend"><span class="green">— Strategie</span> · <span class="purple">— Buy & Hold derselben Zeitreihe</span></div><div id="btNotice" class="notice">Noch keine Out-of-sample-Prognosen.</div>
 <details id="shadowOODPanel"><summary>OOD-Shadow-Trades · gleiche Signale, zwei Kapitalpfade</summary>
 <p class="sub">Beobachtender Paralleltest mit exakt denselben zeitlich getrennten Prognosen und denselben Kosten: OOD-Schutz an versus aus. Keine echten Orders. Fehlende Schatten-Trades werden nicht als Nullrendite verbucht; Kapitalpfade können wegen unterschiedlicher offener Positionen divergieren. Jede Änderung der Schwellen/Kosten erzeugt einen anderen Vergleich.</p>
 <div id="shadowOODSummary" class="notice">Nach Training und Backtest verfügbar.</div>
@@ -321,44 +321,71 @@ function regimeAdaptiveEnsemble(oos,rows,currentP,currentIndex,currentRegime,opt
 }
 // Sequential, matured-label conformal sets. Empirical time-series coverage is reported;
 // exchangeability-based finite-sample guarantees are NOT claimed for dependent markets.
+// Adaptive Conformal Inference (ACI) over strictly matured OOS barrier labels.
+// alpha_t is updated only when a previously issued prediction's label has matured (end < t).
+// Coverage is empirical under market dependence; no exchangeability guarantee is asserted.
 function conformalPredictionAudit(predictions,rows,currentIndex,currentRegime,currentP,options={}){
- const alpha=options.alpha??.10,window=options.window??252,minEvidence=options.minEvidence??60;
- if(!(alpha>0&&alpha<.5))throw Error('Conformal alpha muss zwischen 0 und 0,5 liegen.');
+ const targetAlpha=options.alpha??.10,gamma=options.gamma??.01,window=options.window??252,
+  minEvidence=options.minEvidence??60,minAlpha=options.minAlpha??.01,maxAlpha=options.maxAlpha??.50;
+ if(!(targetAlpha>0&&targetAlpha<.5)||!(gamma>0&&gamma<=.25)||!Number.isInteger(window)||window<20||
+    !Number.isInteger(minEvidence)||minEvidence<10||!(minAlpha>0&&minAlpha<targetAlpha)||
+    !(maxAlpha>targetAlpha&&maxAlpha<.75))throw Error('Ungültige ACI-Parameter.');
+ if(!Array.isArray(currentP)||currentP.length!==3||!isProbabilityVector(currentP,1e-8))throw Error('ACI benötigt einen gültigen aktuellen 3-Klassen-Wahrscheinlichkeitsvektor.');
  const byIndex=new Map(rows.map(r=>[r.i,r]));
- const ordered=(predictions||[]).filter(r=>r.i<currentIndex).slice().sort((a,b)=>a.i-b.i);
- const threshold=(history,regimeState,targetIndex)=>{
-  let sample=history.filter(r=>r.i>=targetIndex-window);
-  let local=sample.filter(r=>byIndex.get(r.i)?.hmmState===regimeState),source='regime';
-  if(local.length>=minEvidence)sample=local;
-  else source='global-fallback';
-  if(sample.length<minEvidence)return {q:null,n:sample.length,source:'insufficient-history'};
-  const scores=sample.map(r=>1-r.p[r.y]).filter(Number.isFinite).sort((a,b)=>a-b);
-  if(scores.length<minEvidence)return {q:null,n:scores.length,source:'insufficient-history'};
-  const rank=Math.min(scores.length-1,Math.max(0,Math.ceil((scores.length+1)*(1-alpha))-1));
-  return {q:scores[rank],n:scores.length,source};
- };
+ const ordered=(predictions||[]).filter(r=>r&&Number.isSafeInteger(r.i)&&r.i<currentIndex)
+  .slice().sort((a,b)=>a.i-b.i);
+ const pending=[],matured=[],records=[];
+ let adaptiveAlpha=targetAlpha,updates=0,misses=0,evaluated=0,covered=0,totalSize=0,singletons=0,empty=0,regimeCalibrated=0;
  const setFor=(p,q)=>q===null?null:[0,1,2].filter(k=>1-p[k]<=q+1e-12);
- const prior=[];
- let evaluated=0,covered=0,totalSize=0,singletons=0,empty=0,regimeCalibrated=0;
+ const fitThreshold=(targetIndex,regimeState)=>{
+  const recent=matured.filter(r=>r.i>=targetIndex-window);
+  const local=recent.filter(r=>r.regimeState===regimeState);
+  const useLocal=local.length>=minEvidence,sample=useLocal?local:recent;
+  if(sample.length<minEvidence)return {q:null,n:sample.length,source:'insufficient-history'};
+  const scores=sample.map(r=>r.score).filter(Number.isFinite).sort((a,b)=>a-b);
+  if(scores.length<minEvidence)return {q:null,n:scores.length,source:'insufficient-history'};
+  const rank=Math.min(scores.length-1,Math.max(0,Math.ceil((scores.length+1)*(1-adaptiveAlpha))-1));
+  return {q:scores[rank],n:scores.length,source:useLocal?'regime':'global-fallback'};
+ };
+ const matureBefore=(index)=>{
+  const due=[],later=[];
+  for(const item of pending)(item.end<index?due:later).push(item);
+  pending.length=0;pending.push(...later);
+  due.sort((a,b)=>a.end-b.end||a.i-b.i);
+  for(const item of due){
+   matured.push({i:item.i,score:item.score,regimeState:item.regimeState});
+   if(item.q!==null&&Number.isFinite(item.score)){
+    const miss=item.score>item.q+1e-12?1:0;
+    adaptiveAlpha=Math.max(minAlpha,Math.min(maxAlpha,adaptiveAlpha+gamma*(targetAlpha-miss)));
+    updates++;misses+=miss;
+   }
+  }
+ };
  for(const r of ordered){
-  const matured=prior.filter(q=>q.end<r.i&&q.y>=0&&[0,1,2].includes(q.y));
+  matureBefore(r.i);
   const row=byIndex.get(r.i),regimeState=row?.hmmState??r.regimeState??null;
-  const fit=threshold(matured,regimeState,r.i);
-  if(fit.q!==null){
-   const set=setFor(r.p,fit.q);evaluated++;if(set.includes(r.y))covered++;
+  const fit=fitThreshold(r.i,regimeState),set=setFor(r.p,fit.q);
+  const validLabel=Number.isInteger(r.y)&&r.y>=0&&r.y<=2;
+  const score=validLabel&&Number.isFinite(r.p?.[r.y])?1-r.p[r.y]:null;
+  const end=row?.end??r.end;
+  const item={...r,conformalSet:set,conformalThreshold:fit.q,conformalAlpha:adaptiveAlpha,
+   conformalEvidence:fit.n,conformalSource:fit.source};
+  records.push(item);
+  if(fit.q!==null&&validLabel){
+   evaluated++;if(set.includes(r.y))covered++;
    totalSize+=set.length;if(set.length===1)singletons++;if(set.length===0)empty++;
    if(fit.source==='regime')regimeCalibrated++;
   }
-  if(row&&Number.isInteger(row.end))prior.push({...r,end:row.end});
+  if(score!==null&&Number.isSafeInteger(end))pending.push({i:r.i,end,score,y:r.y,q:fit.q,regimeState});
  }
- const maturedCurrent=prior.filter(q=>q.end<currentIndex&&q.y>=0&&[0,1,2].includes(q.y));
- const currentFit=threshold(maturedCurrent,currentRegime,currentIndex);
- const currentSet=setFor(currentP,currentFit.q);
- return {alpha,window,minEvidence,evaluated,coverage:evaluated?covered/evaluated:null,
+ matureBefore(currentIndex);
+ const currentFit=fitThreshold(currentIndex,currentRegime),currentSet=setFor(currentP,currentFit.q);
+ return {alpha:targetAlpha,adaptiveAlpha,gamma,window,minEvidence,updates,misses,
+  observedMissRate:updates?misses/updates:null,evaluated,coverage:evaluated?covered/evaluated:null,
   meanSetSize:evaluated?totalSize/evaluated:null,singletonRate:evaluated?singletons/evaluated:null,
-  emptyRate:evaluated?empty/evaluated:null,regimeCalibrated,currentSet,currentThreshold:currentFit.q,
-  currentEvidence:currentFit.n,currentSource:currentFit.source,
-  interpretation:'Prequentiale, reife OOS-Kalibrierung. Empirische Abdeckung unter zeitlicher Abhängigkeit; keine formale Exchangeability-Garantie.'};
+  emptyRate:evaluated?empty/evaluated:null,regimeCalibrated,records,currentSet,
+  currentThreshold:currentFit.q,currentEvidence:currentFit.n,currentSource:currentFit.source,
+  interpretation:'ACI aktualisiert alpha ausschließlich nach end < Prognoseindex und reifen OOS-Labels. Rolling Non-Conformity-Quantil mit Regime-Fallback. Coverage ist eine empirische Prequential-Diagnose unter abhängigen, driftenden Finanzzeitreihen; keine bedingungslose oder IID-freie endliche Garantie.'};
 }
 // Ledoit-Wolf-style shrinkage toward scaled identity for short, noisy multi-asset windows.
 function shrinkageCovariance(returns){
@@ -609,7 +636,7 @@ function run(b,cfg,factors,parents,progress){if(!Array.isArray(b)||b.length<=50)
  const currentOOD={...currentBaseOOD,baseScale:currentBaseOOD.scale,scale:currentBaseOOD.scale*currentRegimeFactor,regimeFactor:currentRegimeFactor};
  oodAudit.push({fold:'aktuell',...currentGate.audit,status:currentOOD.status});
  let byIndex=new Map(rows.map(r=>[r.i,r]));for(let r of ensemble){const row=byIndex.get(r.i);const key=row&&row.hmmProbs?['HMM-Regime A (niedrige Vol)','HMM-Regime B (mittlere Vol)','HMM-Regime C (hohe Vol)'][row.hmmState]:regime(row);(regimes[key]??=[]).push(r)}const p=[0,1,2].map(k=>mean(currentP.map(a=>a[k])));
-const adaptive=regimeAdaptiveEnsemble(oos,rows,currentP,current.i,current.hmmState);const adaptiveConformal=conformalPredictionAudit(adaptive.records,rows,current.i,current.hmmState,adaptive.currentP);const forecast=analogForecast(b,rows,current,cfg.h);const currentMeta=metaLabels([...ensemble,{i:current.i,p}],rows).at(-1);return {oos,ensemble,adaptiveEnsemble:adaptive.records,adaptiveCurrentP:adaptive.currentP,adaptiveWeights:adaptive.currentWeights,adaptiveWeightLosses:adaptive.currentLosses,adaptiveEvidence:adaptive.currentEvidence,adaptiveWeightSource:adaptive.currentWeightSource,adaptiveRegime:adaptive.currentRegime,adaptiveConformal,currentP,p,currentMetaProbability:currentMeta.metaProbability,currentMetaEvidence:currentMeta.metaEvidence,currentHighVolProbability:current.hmmProbs?.[2]??null,currentStructuralBreak:current.breakGuard,
+const adaptive=regimeAdaptiveEnsemble(oos,rows,currentP,current.i,current.hmmState);const adaptiveConformal=conformalPredictionAudit(ensemble,rows,current.i,current.hmmState,p);const conformalByIndex=new Map(adaptiveConformal.records.map(r=>[r.i,r]));ensemble=ensemble.map(r=>({...r,conformalSet:conformalByIndex.get(r.i)?.conformalSet??null,conformalThreshold:conformalByIndex.get(r.i)?.conformalThreshold??null,conformalAlpha:conformalByIndex.get(r.i)?.conformalAlpha??null,conformalEvidence:conformalByIndex.get(r.i)?.conformalEvidence??0,conformalSource:conformalByIndex.get(r.i)?.conformalSource??'insufficient-history'}));const forecast=analogForecast(b,rows,current,cfg.h);const currentMeta=metaLabels([...ensemble,{i:current.i,p}],rows).at(-1);return {oos,ensemble,adaptiveEnsemble:adaptive.records,adaptiveCurrentP:adaptive.currentP,adaptiveWeights:adaptive.currentWeights,adaptiveWeightLosses:adaptive.currentLosses,adaptiveEvidence:adaptive.currentEvidence,adaptiveWeightSource:adaptive.currentWeightSource,adaptiveRegime:adaptive.currentRegime,adaptiveConformal,currentP,p,currentMetaProbability:currentMeta.metaProbability,currentMetaEvidence:currentMeta.metaEvidence,currentHighVolProbability:current.hmmProbs?.[2]??null,currentStructuralBreak:current.breakGuard,
  currentOOD,currentRegimeDuration:current.regimeDuration,currentTransitionUncertainty:current.transitionUncertainty,oodAudit,
   holdoutBlock:{firstIndex:start+Math.floor((last-start)*(cfg.folds-1)/cfg.folds),lastIndex:last-1,
    summary:metrics(ensemble.filter(x=>x.i>=start+Math.floor((last-start)*(cfg.folds-1)/cfg.folds)),cfg.confidence),
@@ -675,7 +702,8 @@ function backtest(b,ind,pred,cfg){
     const stress=(record.highVolProbability??0)>=.5||record.structuralBreak===true;
     const guard=stress?(cfg.regimeMargin??0):0;
     const side=p[2]>=cfg.buy+guard&&p[2]>p[0]?1:cfg.short&&p[0]>=cfg.sell+guard&&p[0]>p[2]?-1:0;
-    if(side && (cfg.oodEnabled===false || record.oodScale===undefined || record.oodScale>0)){
+    const conformalAllowed=cfg.conformalEnabled!==true || (Array.isArray(record.conformalSet)&&record.conformalSet.length===1&&record.conformalSet[0]===(side===1?2:0));
+    if(side && conformalAllowed && (cfg.oodEnabled===false || record.oodScale===undefined || record.oodScale>0)){
      if(cash<=0)throw Error('Das simulierte Kapital ist aufgebraucht.');
      let notional=cash*cfg.allocation;
      if(cfg.oodEnabled!==false && record.oodScale!==undefined)notional*=clamp(record.oodScale,0,1);
@@ -1647,7 +1675,7 @@ function renderResearch(r,set,cfg,bt,riskCfg){
  $('adaptiveRows').innerHTML=modelNames.map((name,i)=>'<tr><td>'+name+'</td><td>'+pct(r.adaptiveWeights?.[i])+'</td><td>'+(Number.isFinite(r.adaptiveWeightLosses?.[i])?fmt(r.adaptiveWeightLosses[i],5):'—')+'</td></tr>').join('');
  const ca=r.adaptiveConformal;
  $('conformalSummary').textContent=ca&&ca.currentThreshold!==null?
-  `Aktuelle Vorhersagemenge: ${(ca.currentSet||[]).map(k=>['Untere Barriere','Zeitablauf','Obere Barriere'][k]).join(' + ')||'leer'} · Kalibrierungsfälle ${ca.currentEvidence} · Quelle ${ca.currentSource} · Schwelle ${fmt(ca.currentThreshold,4)}. Präquentiale OOS-Prüfung: ${ca.evaluated} Fälle · Coverage ${pct(ca.coverage)} · mittlere Mengengröße ${fmt(ca.meanSetSize,2)} · Singleton-Rate ${pct(ca.singletonRate)} · leere Mengen ${pct(ca.emptyRate)}. ${ca.interpretation}`:
+  `Aktuelle Vorhersagemenge: ${(ca.currentSet||[]).map(k=>['Untere Barriere','Zeitablauf','Obere Barriere'][k]).join(' + ')||'leer'} · Kalibrierungsfälle ${ca.currentEvidence} · Quelle ${ca.currentSource} · Quantil ${fmt(ca.currentThreshold,4)} · ACI-α ${pct(ca.adaptiveAlpha)} (Ziel ${pct(ca.alpha)}, γ=${fmt(ca.gamma,3)}) · Updates ${ca.updates}, beobachtete Fehlmenge ${pct(ca.observedMissRate)}. Präquentiale OOS-Prüfung: ${ca.evaluated} Fälle · Coverage ${pct(ca.coverage)} · mittlere Mengengröße ${fmt(ca.meanSetSize,2)} · Singleton-Rate ${pct(ca.singletonRate)} · leere Mengen ${pct(ca.emptyRate)}. ${ca.interpretation}`:
   'Conformal-Schwelle noch nicht belastbar: mindestens 60 vollständig gereifte OOS-Fälle im Regime oder global erforderlich.';
 
  const audit=sameFactors?E.researchCausality(set.bars,r.cfg,factors,r.splits,r.hmmAudit):{pass:null,failures:[],scope:'Faktorstand stimmt nicht mit dem Trainingslauf überein. Neu trainieren, um die aktuelle Merkmalsbasis zu prüfen.'};
@@ -1668,7 +1696,7 @@ function resetResearch(){for(const id of ['researchRiskRows','researchSkillRows'
 
 function backtestSettings(r) {
     const read=(id,min,max,divisor=1)=>{const raw=$(id).value.trim(),n=Number(raw);if(!raw||!Number.isFinite(n)||n<min||n>max)throw Error('Ungültiger Backtestparameter '+id);return n/divisor;};
-    return {...r.cfg,capital:read('capital',100,1e15),cost:read('cost',0,200,10000),buy:read('buy',34,99,100),sell:read('sell',34,99,100),allocation:read('allocation',1,100,100),short:$('short').checked,annual:ASSETS[state.asset][1]==='crypto'?365:252,trailing:$('trailingStop').checked,regimeMargin:read('regimeMargin',0,25,100),impactY:read('impactY',0,3),maxParticipation:read('maxParticipation',.1,100,100),borrowApr:read('borrowApr',0,100,100),forecastSizing:$('forecastSizing').checked,metaSizing:$('metaSizing').checked,oodEnabled:$('oodEnabled').checked};
+    return {...r.cfg,capital:read('capital',100,1e15),cost:read('cost',0,200,10000),buy:read('buy',34,99,100),sell:read('sell',34,99,100),allocation:read('allocation',1,100,100),short:$('short').checked,annual:ASSETS[state.asset][1]==='crypto'?365:252,trailing:$('trailingStop').checked,regimeMargin:read('regimeMargin',0,25,100),impactY:read('impactY',0,3),maxParticipation:read('maxParticipation',.1,100,100),borrowApr:read('borrowApr',0,100,100),forecastSizing:$('forecastSizing').checked,metaSizing:$('metaSizing').checked,conformalEnabled:$('conformalEnabled').checked,oodEnabled:$('oodEnabled').checked};
 }
 async function copyResearchPrompt(prompt) {
     try {
