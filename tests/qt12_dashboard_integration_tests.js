@@ -25,7 +25,7 @@ const checks=[
  ['external market responses are capped at 8 MiB before parsing',s.includes('const maxResponseBytes=8*1024*1024')],
  ['response-size diagnostics report the enforced 8 MiB limit',s.includes('Antwort überschreitet das mobile Sicherheitslimit von 8 MiB')&&!s.includes('Antwort überschreitet das mobile Sicherheitslimit von 20 MiB')],
  ['checkpoint creation is blocked during active operations',s.includes('if(busy||trainingStarting||marketLoading||sourceLoading)throw Error(\'Checkpoint erst')],
- ['missing optional API keys do not imply Yahoo/Stooq are unavailable',s.includes('Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.')]
+ ['missing optional API keys do not imply Yahoo/Stooq are unavailable',s.includes('Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.')],
  ['beginner UI has three persistent detail levels',s.includes('id="qtViewControls"')&&s.includes('qt_view_level_v1')&&s.includes('qt_view_open_v1')],
  ['advanced research sections remain present but are grouped in collapsible detail panels',s.includes('const QT_VIEW_SECTIONS=')&&s.includes("id:'robustnessPanel'")&&s.includes("id:'method'")],
  ['strategy detail view exposes all eight strategies and their parameters',s.includes('id="strategyParameterPanel"')&&s.includes('id="deskStrategyDetails"')&&s.includes('const strategySpecs=')&&s.includes('...NAMES.map')],
