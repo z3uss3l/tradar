@@ -1919,10 +1919,25 @@ async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  render();return true;
 }
 async function searchRootHistoricalBackup(asset){
- const candidates=['QuantTrend-Backup.json','quanttrend-backup.json','backup.json','backups/QuantTrend-Backup.json','backup/QuantTrend-Backup.json','data/QuantTrend-Backup.json'];
- for(const path of candidates){
+ const candidates=new Set(['QuantTrend-Backup.json','quanttrend-backup.json','backup.json','backups/QuantTrend-Backup.json','backup/QuantTrend-Backup.json','data/QuantTrend-Backup.json']);
+ const addCandidate=value=>{
+  if(typeof value!=='string'||!value.trim()||value.length>240)return;
+  const raw=value.trim();if(/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//')||raw.includes('\\\\'))return;
+  const clean=raw.split(/[?#]/,1)[0];if(clean.split('/').includes('..')||!clean.toLowerCase().endsWith('.json')||!/(backup|snapshot|quanttrend|state)/i.test(clean))return;
+  try{const url=new URL(clean,location.origin);if(url.origin===location.origin)candidates.add(url.pathname.replace(/^\\/+/,''));}catch{}
+ };
+ for(const manifestPath of ['quanttrend-backup-manifest.json','backup-manifest.json','backups/manifest.json']){
+  try{const response=await fetch(new URL('/'+manifestPath,location.origin),{cache:'no-store',credentials:'omit',headers:{Accept:'application/json'}});if(!response.ok)continue;const raw=await response.text();if(new TextEncoder().encode(raw).byteLength>1024*1024)continue;const manifest=JSON.parse(raw);const files=Array.isArray(manifest)?manifest:(Array.isArray(manifest.files)?manifest.files:Array.isArray(manifest.backups)?manifest.backups:[]);for(const item of files)addCandidate(typeof item==='string'?item:item?.path);}
+  catch(error){if(error?.name!=='AbortError')log('info','Backup-Manifest '+manifestPath+': '+String(error?.message||error).slice(0,120));}
+ }
+ try{
+  const response=await fetch(new URL('/',location.origin),{cache:'no-store',credentials:'omit'});
+  if(response.ok&&new URL(response.url).origin===location.origin){const raw=await response.text();if(new TextEncoder().encode(raw).byteLength<=2*1024*1024){for(const match of raw.matchAll(/href\\s*=\\s*[\"']([^\"']+)[\"']/gi))addCandidate(match[1]);}}
+ }catch(error){if(error?.name!=='AbortError')log('info','Root-Verzeichnisprüfung: '+String(error?.message||error).slice(0,120));}
+ const ordered=[...candidates].sort((a,b)=>{const da=a.match(/QuantTrend-Backup-(\\d{4}-\\d{2}-\\d{2})/i)?.[1]||'',db=b.match(/QuantTrend-Backup-(\\d{4}-\\d{2}-\\d{2})/i)?.[1]||'';return da&&db?db.localeCompare(da):da?-1:db?1:0;});
+ for(const path of ordered){
   try{
-   const target=new URL('/'+path.replace(/^\/+/,''),location.origin);
+   const target=new URL('/'+path.replace(/^\\/+/,''),location.origin);
    const response=await fetch(target.href,{cache:'no-store',credentials:'omit',headers:{Accept:'application/json'}});
    if(!response.ok)continue;
    const declared=Number(response.headers.get('content-length')||0);if(declared>60*1024*1024)continue;
