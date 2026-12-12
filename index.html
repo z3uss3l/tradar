@@ -1227,7 +1227,7 @@ async function syncToServer(){
   const data=await syncServerRequest('PUT',{schema:STORAGE_SCHEMA,expectedRevision:syncServerRevision,payload,digest});
   if(!data.ok)throw Error(data.error||'Server-Sync fehlgeschlagen.');
   syncServerRevision=Number(data.revision)||syncServerRevision+1;
-  $('syncStatus').textContent='Serverrevision '+syncServerRevision+' transaktional gespeichert · SQLite committed · JSON-Backup '+(data.jsonBackup==='verified'?'verifiziert':'degradiert')+'.';
+  $('syncStatus').textContent='Serverrevision '+syncServerRevision+' transaktional gespeichert · JSON-Datei gespeichert · Prüfsumme '+(data.jsonBackup==='verified'?'verifiziert':'degradiert')+'.';
   return data;
  }catch(error){
   if(error.status===409)$('syncStatus').textContent='Versionskonflikt: Serverrevision '+(error.data?.revision??'?')+'. Erst „Server laden“, Inhalt prüfen und dann erneut sichern.';
