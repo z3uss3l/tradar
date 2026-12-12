@@ -111,7 +111,7 @@ test('ACI adapts its target quantile only after matured OOS errors and annotates
     { alpha: 0.10, gamma: 0.05, window: 120, minEvidence: 30 }
   );
   const early = audit.records.find(row => row.i === 80);
-  const late = audit.records.find(row => row.i === 104);
+  const late = audit.records.find(row => row.i === 120);
   assert.ok(audit.updates > 0);
   assert.ok(early && late);
   assert.ok(early.conformalSet === null || Array.isArray(early.conformalSet));
