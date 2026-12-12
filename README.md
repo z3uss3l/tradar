@@ -267,20 +267,22 @@ The local persistence layer now treats a completed write as a verifiable commit 
 - Training inputs (bars, factors, configuration, parent parameters and exact engine source) are persisted before the worker starts. After a reload, the user can replay the interrupted run from the exact frozen inputs. This is a deterministic restart from the beginning of the run, not continuation from an internal optimizer/fold iteration.
 - Browser regression tests exercise reload durability, checkpoint retention and tamper rejection, stale-tab compare-and-swap, localStorage fallback, quota failures, mobile viewport payloads at 500/2,000/10,000 bars, and recovery-snapshot persistence.
 
-### Optional private SQLite + JSON sync
+### Optional private JSON file sync
 
-`state-sync.php` provides an authenticated, same-origin HTTPS-only state API. SQLite is canonical; a private JSON recovery copy is written only after the database transaction commits. The JSON file is created through a same-directory temporary file, flushed, atomically renamed, read back and hash-verified. A valid JSON copy can reconstruct a missing database row.
+`state-sync.php` provides an authenticated, same-origin HTTPS-only state API. The canonical server state is a versioned JSON envelope per user; SQLite and database extensions are not used. The envelope contains the serialization format identifier, state schema, monotonically increasing revision, timestamp, SHA-256 digest and the complete JSON-serialized QuantTrend object payload. On load, the payload is parsed back into the object structure and validated before it is returned to the browser.
+
+Writes are serialized by an exclusive per-user file lock and use compare-and-swap revision checks. The new JSON envelope is written to a unique same-directory temporary file, flushed, optionally fsynced, atomically renamed, read back and hash-verified. A stale revision returns HTTP 409 and never overwrites the newer server state. Corrupt or incomplete JSON is rejected; it is never silently replaced with an empty state.
 
 The endpoint is deliberately disabled until the hosting environment is configured. It does not create public accounts or ship a default token.
 
-Required PHP extensions: `pdo_sqlite`.
+No additional PHP extensions are required beyond the standard PHP runtime.
 
 Required environment:
 - `QUANTTREND_SYNC_USERS`: JSON object mapping usernames to SHA-256 hashes of their personal tokens, e.g. `{"default":"<64 lowercase hex characters>"}`.
-- `QUANTTREND_SYNC_DIR`: absolute private directory outside the web document root, writable by PHP. It must persist across deployments/restarts and must not be web-accessible.
+- `QUANTTREND_SYNC_DIR`: absolute private directory outside the web document root, writable by PHP. It must persist across deployments/restarts and must not be web-accessible. The endpoint creates it with restrictive permissions when absent.
 
 Generate a random token with `openssl rand -hex 32`; store only its hash in the server environment using `printf %s "$TOKEN" | sha256sum`. Enter the original token into the optional Sync panel in QuantTrend. The browser keeps it in `sessionStorage` for the current tab session only. Configure a distinct random token/hash per user. Do not reuse tokens across users.
 
-The API uses bearer authentication (no cookies), strict Origin checking, per-user database rows and JSON files, revision compare-and-swap, payload schema/hash validation, a 32 MiB cap, `Cache-Control: no-store`, restrictive file permissions and HTTPS enforcement. A stale revision returns HTTP 409 and never overwrites the newer server state. The API does not expose the private JSON path.
+The API uses bearer authentication (no cookies), strict Origin checking, per-user JSON files, revision compare-and-swap, payload schema/hash validation, a 32 MiB cap, `Cache-Control: no-store`, restrictive file permissions and HTTPS enforcement. The API does not expose the private JSON path.
 
-Deployment is not implied by repository implementation: until the two environment variables and PHP SQLite extension are configured on the actual host, the UI reports that server sync is unavailable. The integration suite runs against PHP's built-in server and a temporary SQLite database; it does not claim that the production host has been configured.
+Deployment is not implied by repository implementation: until the two environment variables are configured on the actual host, the UI reports that server sync is unavailable. The integration suite runs against PHP's built-in server and a temporary private directory; it does not claim that the production host has been configured.
