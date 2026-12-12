@@ -1922,7 +1922,7 @@ async function searchRootHistoricalBackup(asset){
  const candidates=new Set(['QuantTrend-Backup.json','quanttrend-backup.json','backup.json','backups/QuantTrend-Backup.json','backup/QuantTrend-Backup.json','data/QuantTrend-Backup.json']);
  const addCandidate=value=>{
   if(typeof value!=='string'||!value.trim()||value.length>240)return;
-  const raw=value.trim();if(/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//')||raw.includes('\\\\'))return;
+  const raw=value.trim();if(/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//')||raw.includes('\\'))return;
   const clean=raw.split(/[?#]/,1)[0];if(clean.split('/').includes('..')||!clean.toLowerCase().endsWith('.json')||!/(backup|snapshot|quanttrend|state)/i.test(clean))return;
   try{const url=new URL(clean,location.origin);if(url.origin===location.origin)candidates.add(url.pathname.replace(/^\\/+/,''));}catch{}
  };
