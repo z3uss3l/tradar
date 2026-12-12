@@ -1149,7 +1149,7 @@ async function createLocalCheckpoint(){
  log('ok','Versionierter lokaler Checkpoint gespeichert: '+id);
  return record;
 }
-async function restoreLatestLocalCheckpoint(options={})
+async function restoreLatestLocalCheckpoint(options={}){
  if(busy||trainingStarting||marketLoading||sourceLoading)throw Error('Wiederherstellung erst nach Abschluss laufender Operationen.');
  const db=await localCheckpointDatabase();
  const latest=await new Promise((resolve,reject)=>{
