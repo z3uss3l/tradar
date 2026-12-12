@@ -49,11 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Set up PHP with SQLite
+      - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_sqlite, sqlite3
           coverage: none
       - name: PHP syntax checks
         run: |
@@ -63,5 +62,5 @@ jobs:
           php -l tests/events-regression.php
       - name: Event intelligence regression suite
         run: php tests/events-regression.php
-      - name: Authenticated SQLite and JSON recovery integration
+      - name: Authenticated JSON file persistence integration
         run: php tests/state_sync_integration.php
