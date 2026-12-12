@@ -55,9 +55,14 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, sqlite3
           coverage: none
+          tools: phpunit
       - name: PHP syntax checks
         run: |
           php -l state-sync.php
+          php -l events.php
           php -l tests/state_sync_integration.php
+          php -l tests/events-regression.php
+      - name: Event intelligence regression suite (PHPUnit)
+        run: phpunit --bootstrap tests/events-regression.php tests/events-regression.php
       - name: Authenticated SQLite and JSON recovery integration
         run: php tests/state_sync_integration.php
