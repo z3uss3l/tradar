@@ -1149,8 +1149,7 @@ async function createLocalCheckpoint(){
  log('ok','Versionierter lokaler Checkpoint gespeichert: '+id);
  return record;
 }
-async function restoreLatestLocalCheckpoint(options={}){
- if(busy||trainingStarting||marketLoading||sourceLoading)throw Error('Wiederherstellung erst nach Abschluss laufender Operationen.');
+async function readLatestLocalCheckpointRecord(){
  const db=await localCheckpointDatabase();
  const latest=await new Promise((resolve,reject)=>{
   const tx=db.transaction('checkpoints','readonly'),request=tx.objectStore('checkpoints').get('latest');
@@ -1165,6 +1164,11 @@ async function restoreLatestLocalCheckpoint(options={}){
  const payload=JSON.stringify({schema:record.schema,appVersion:record.appVersion,createdAt:record.createdAt,state:record.state});
  const digest=await checkpointDigest(payload);
  if(digest!==record.digest||digest!==latest.digest)throw Error('Checkpoint-Prüfsumme stimmt nicht überein. Wiederherstellung verweigert; aktueller Zustand bleibt unverändert.');
+ return record;
+}
+async function restoreLatestLocalCheckpoint(options={}){
+ if(busy||trainingStarting||marketLoading||sourceLoading)throw Error('Wiederherstellung erst nach Abschluss laufender Operationen.');
+ const record=await readLatestLocalCheckpointRecord();
  $('checkpointStatus').textContent='Prüfsumme gültig · '+record.createdAt+' · '+record.appVersion;
  const restored=await restore(JSON.stringify(record.state),options);
  if(!restored){$('checkpointStatus').textContent='Wiederherstellung abgebrochen · aktueller Arbeitsstand unverändert.';return false;}
@@ -1929,15 +1933,13 @@ async function searchRootHistoricalBackup(asset){
 async function preflightHistoricalData(){
  const asset=state.asset,existing=state.sets?.[asset]?.bars?.length||0,preflight=$('dataPreflight');
  if(hasHistoricalData(asset)){if(preflight)preflight.textContent='● '+asset+': '+existing+' historische Bars · letzter Stand '+state.sets[asset].bars.at(-1).date+'. Datenbestand vorhanden; Aktualität bei Bedarf prüfen.';return {status:'present',bars:existing};}
- const anyHistory=Object.values(state.sets||{}).some(set=>Array.isArray(set?.bars)&&set.bars.length>0);
- if(!anyHistory){
-  try{
-   if(await restoreLatestLocalCheckpoint({confirm:false})&&hasHistoricalData(asset)){
-    const set=state.sets[asset];if(preflight)preflight.textContent='● '+asset+': '+set.bars.length+' Bars aus lokalem, SHA-256-geprüftem Checkpoint wiederhergestellt · '+set.bars.at(-1).date+'.';
-    message('Historische Daten aus einem gültigen lokalen Checkpoint wiederhergestellt.','ok');return {status:'checkpoint',bars:set.bars.length};
-   }
-  }catch(error){log('info','Kein wiederherstellbarer lokaler Checkpoint: '+String(error?.message||error));}
- }
+ try{
+  const checkpoint=await readLatestLocalCheckpointRecord();
+  if(await mergeHistoricalAssetFromBackup(checkpoint.state,asset,'Lokaler SHA-256-Checkpoint')){
+   const set=state.sets[asset];if(preflight)preflight.textContent='● '+asset+': '+set.bars.length+' Bars aus lokalem, SHA-256-geprüftem Checkpoint übernommen · '+set.bars.at(-1).date+'.';
+   message('Historische Daten aus einem gültigen lokalen Checkpoint übernommen; übriger Arbeitsstand blieb erhalten.','ok');return {status:'checkpoint',bars:set.bars.length};
+  }
+ }catch(error){log('info','Kein passender wiederherstellbarer lokaler Checkpoint: '+String(error?.message||error));}
  const rootBackup=await searchRootHistoricalBackup(asset);
  if(rootBackup){const set=state.sets[asset];if(preflight)preflight.textContent='● '+asset+': '+rootBackup.bars+' Bars aus Root-Sicherung '+rootBackup.path+' wiederhergestellt · '+rootBackup.last+'.';message('Historische Daten aus der Root-Sicherung wiederhergestellt; Integrität der OHLC-Bars geprüft.','ok');return {status:'root-backup',...rootBackup};}
  if(!state.sets?.[asset]&&SNAPSHOTS?.[asset]?.bars?.length>=51){
