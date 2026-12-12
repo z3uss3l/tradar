@@ -1911,9 +1911,12 @@ async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  if(validated.bars.length<51||validated.bars.length<=existing)return false;
  const next={...candidate,bars:validated.bars,fingerprint:await hashData(validated.bars)};
  next.source=String(candidate.source||sourceLabel||'Wiederhergestellte Sicherung');next.basis=['adjusted','raw','unknown'].includes(candidate.basis)?candidate.basis:'unknown';
- state.sets={...(state.sets||{}),[asset]:next};
- const old=state.results?.[asset];if(old&&(old.fingerprint!==next.fingerprint||(old.source!==undefined&&old.source!==next.source)||(old.basis!==undefined&&old.basis!==next.basis))){delete state.results[asset];delete state.parents?.[asset];}
- await save();render();return true;
+ const previous={sets:state.sets,results:state.results,parents:state.parents};
+ const nextSets={...(state.sets||{}),[asset]:next},nextResults={...(state.results||{})},nextParents={...(state.parents||{})};
+ const old=nextResults[asset];if(old&&(old.fingerprint!==next.fingerprint||(old.source!==undefined&&old.source!==next.source)||(old.basis!==undefined&&old.basis!==next.basis))){delete nextResults[asset];delete nextParents[asset];}
+ state.sets=nextSets;state.results=nextResults;state.parents=nextParents;
+ try{await save();}catch(error){state.sets=previous.sets;state.results=previous.results;state.parents=previous.parents;throw error;}
+ render();return true;
 }
 async function searchRootHistoricalBackup(asset){
  const candidates=['QuantTrend-Backup.json','quanttrend-backup.json','backup.json','backups/QuantTrend-Backup.json','backup/QuantTrend-Backup.json','data/QuantTrend-Backup.json'];
@@ -1943,9 +1946,16 @@ async function preflightHistoricalData(){
  const rootBackup=await searchRootHistoricalBackup(asset);
  if(rootBackup){const set=state.sets[asset];if(preflight)preflight.textContent='● '+asset+': '+rootBackup.bars+' Bars aus Root-Sicherung '+rootBackup.path+' wiederhergestellt · '+rootBackup.last+'.';message('Historische Daten aus der Root-Sicherung wiederhergestellt; Integrität der OHLC-Bars geprüft.','ok');return {status:'root-backup',...rootBackup};}
  if(!state.sets?.[asset]&&SNAPSHOTS?.[asset]?.bars?.length>=51){
-  const snapshot=SNAPSHOTS[asset];await install(snapshot.bars,snapshot.source,snapshot.basis);active().snapshotRetrievedAt=snapshot.retrieved_at;renderMarketHealth();await save();
-  if(preflight)preflight.textContent='● '+asset+': '+active().bars.length+' Bars aus eingebettetem historischen Snapshot · '+active().bars.at(-1).date+'.';
-  message('Echte mitgelieferte '+asset+'-Historie bis '+active().bars.at(-1).date+' geladen. „Trainieren & prüfen“ startet die lokale Berechnung.','ok');return {status:'snapshot',bars:active().bars.length};
+  const snapshot=SNAPSHOTS[asset];
+  try{
+   await install(snapshot.bars,snapshot.source,snapshot.basis);active().snapshotRetrievedAt=snapshot.retrieved_at;renderMarketHealth();await save();
+   if(preflight)preflight.textContent='● '+asset+': '+active().bars.length+' Bars aus eingebettetem historischen Snapshot · '+active().bars.at(-1).date+'.';
+   message('Echte mitgelieferte '+asset+'-Historie bis '+active().bars.at(-1).date+' geladen. „Trainieren & prüfen“ startet die lokale Berechnung.','ok');return {status:'snapshot',bars:active().bars.length};
+  }catch(error){
+   const detail=String(error?.message||error).slice(0,220);
+   if(preflight)preflight.textContent='⚠ '+asset+': historischer Snapshot ist eingebettet, konnte aber nicht dauerhaft übernommen werden ('+detail+'). Der bestehende Arbeitsstand bleibt erhalten.';
+   message('Historischer Snapshot vorhanden, Wiederherstellung aber fehlgeschlagen: '+detail,'warn');log('error','Snapshot-Wiederherstellung: '+detail);return {status:'snapshot-error',bars:state.sets?.[asset]?.bars?.length||0,error:detail};
+  }
  }
  const current=state.sets?.[asset]?.bars?.length||0;
  const text=current?'⚠ '+asset+': nur '+current+' historische Bars vorhanden; mindestens 51 erforderlich. Vorhandener Stand bleibt unverändert.':'⚠ '+asset+': keine historische Kursreihe und keine passende Root-Sicherung gefunden. Kursdaten laden oder CSV/JSON importieren.';
