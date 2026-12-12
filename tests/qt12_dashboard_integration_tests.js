@@ -21,11 +21,18 @@ const checks=[
  ['checkpoint snapshots are SHA-256 sealed',s.includes('async function checkpointDigest(payload)')&&s.includes('digest!==record.digest')],
  ['checkpoint writes are transactional and bounded to three versions',s.includes("db.transaction('checkpoints','readwrite')")&&s.includes('history.slice(3)')],
  ['checkpoint retention status matches the three-version policy',s.includes('maximal 3 Versionen lokal gespeichert.')&&!s.includes('maximal 5 Versionen lokal gespeichert.')],
- ['checkpoint restore uses the existing validated backup restore path',s.includes('await restore(JSON.stringify(record.state))')],
+ ['checkpoint restore uses the existing validated backup restore path',s.includes('await restore(JSON.stringify(record.state),options)')],
  ['external market responses are capped at 8 MiB before parsing',s.includes('const maxResponseBytes=8*1024*1024')],
  ['response-size diagnostics report the enforced 8 MiB limit',s.includes('Antwort überschreitet das mobile Sicherheitslimit von 8 MiB')&&!s.includes('Antwort überschreitet das mobile Sicherheitslimit von 20 MiB')],
  ['checkpoint creation is blocked during active operations',s.includes('if(busy||trainingStarting||marketLoading||sourceLoading)throw Error(\'Checkpoint erst')],
- ['missing optional API keys do not imply Yahoo/Stooq are unavailable',s.includes('Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.')]
+ ['missing optional API keys do not imply Yahoo/Stooq are unavailable',s.includes('Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.')],
+ ['beginner UI has three persistent detail levels',s.includes('id="qtViewControls"')&&s.includes('qt_view_level_v1')&&s.includes('qt_view_open_v1')],
+ ['advanced research sections remain present but are grouped in collapsible detail panels',s.includes('const QT_VIEW_SECTIONS=')&&s.includes("id:'robustnessPanel'")&&s.includes("id:'method'")],
+ ['strategy detail view exposes all nine strategies and their parameters',s.includes('id="strategyParameterPanel"')&&s.includes('id="deskStrategyDetails"')&&s.includes('const strategySpecs=')&&s.includes('...NAMES.map')&&s.includes('Modell- und Fold-Hyperparameter')&&s.includes('result.trace')],
+ ['strategy aggregate is weighted by executed trades and explicitly not a portfolio backtest',s.includes('Tradeaktivitätsgewichteter')&&s.includes('kein Portfolio-Backtest')&&s.includes('const weightedNet=')],
+ ['startup checks existing history before restoring a fallback',s.includes('async function preflightHistoricalData()')&&s.includes('if(hasHistoricalData(asset))')],
+ ['root backup recovery validates bars and merges only the selected asset',s.includes('async function searchRootHistoricalBackup(asset)')&&s.includes('const nextSets={...(state.sets||{}),[asset]:next}')],
+ ['startup checkpoint recovery merges only the selected asset without replacing unrelated state',s.includes('readLatestLocalCheckpointRecord')&&s.includes('mergeHistoricalAssetFromBackup(checkpoint.state,asset')&&s.includes('const nextSets={...(state.sets||{}),[asset]:next}')]
 ];
 const loadSourcesBody=s.slice(s.indexOf('async function loadSources'),s.indexOf('function sourceLabel'));
 const qualityFeedsBody=s.slice(s.indexOf('function fetchQualityFeeds'),s.indexOf('function renderQualityFeeds'));
