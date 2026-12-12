@@ -35,6 +35,7 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.locator('html').getAttribute('data-qt-view'),'expert');
    await page.locator('#qtViewGroup-lab > summary').click();
    assert.equal(await page.locator('#qtViewGroup-lab').getAttribute('open'),null,'manual detail collapse is applied');
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qt_view_open_v1')||'{}').lab===false);
    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.documentElement.dataset.qtView==='expert');
    assert.equal(await page.locator('#qtViewGroup-lab').getAttribute('open'),null,'manual detail state survives reload');
    assert.equal(await page.locator('#qtViewGroup-research').getAttribute('open'),'','expert level retains the other expanded research sections');
