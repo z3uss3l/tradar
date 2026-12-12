@@ -98,6 +98,31 @@ test('conformal calibration uses matured prior outcomes and ignores future predi
   assert.ok(a.coverage >= 0 && a.coverage <= 1);
 });
 
+test('ACI adapts its target quantile only after matured OOS errors and annotates each signal', () => {
+  const rows = Array.from({ length: 240 }, (_, i) => ({
+    i, end: i + 2, y: i < 100 ? 0 : 2, hmmState: 0
+  }));
+  const predictions = rows.map(row => ({
+    i: row.i, end: row.end, y: row.y, regimeState: 0,
+    p: [0.96, 0.02, 0.02]
+  }));
+  const audit = E.conformalPredictionAudit(
+    predictions, rows, 240, 0, [0.96, 0.02, 0.02],
+    { alpha: 0.10, gamma: 0.05, window: 120, minEvidence: 30 }
+  );
+  const early = audit.records.find(row => row.i === 80);
+  const late = audit.records.find(row => row.i === 190);
+  assert.ok(audit.updates > 0);
+  assert.ok(early && late);
+  assert.ok(early.conformalSet === null || Array.isArray(early.conformalSet));
+  assert.ok(Number.isFinite(early.conformalAlpha));
+  assert.ok(Number.isFinite(late.conformalAlpha));
+  assert.ok(late.conformalAlpha < early.conformalAlpha,
+    'persistent matured miscoverage must lower adaptive alpha and widen the set');
+  assert.equal(audit.currentEvidence, 120);
+  assert.ok(audit.records.every(row => Object.hasOwn(row, 'conformalSet')));
+});
+
 test('insufficient OOS evidence falls back to equal model weights and no conformal set', () => {
   const { rows, oos, currentP } = fixture();
   const short = oos.map(series => series.slice(0, 25));
