@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * QuantTrend event intelligence v11 — PHP 8.1+, one PHP file plus event_catalog.json.
+ * QuantTrend event intelligence v11.3 — PHP 8.1+, one PHP file plus event_catalog.json.
  * POST ?action=analyze: classify a batch of externally acquired headlines, no network I/O.
  * POST ?action=study: chronological, purged event-return diagnostics for supplied REAL bars.
  * POST ?action=matrix: compare exactly the same headlines for 1–8 independent assets.
@@ -280,7 +280,19 @@ final class QTEventEngine {
             // Negation must be local to the event phrase. Global 'no' elsewhere does not negate a title.
             $negated = false;
             foreach ($found as $phrase) {
-                if (str_starts_with($phrase, 'regex:')) continue;
+                if (str_starts_with($phrase, 'regex:')) {
+                    // Resolve the actual matched text, then apply the same local negation window
+                    // used for literal phrases. Skipping regex evidence here caused false positives.
+                    $pattern = substr((string)$phrase, 6);
+                    $regexMatches = [];
+                    if (@preg_match_all('~'.$pattern.'~iu', $text, $regexMatches) === false) continue;
+                    foreach ($regexMatches[0] ?? [] as $matchedText) {
+                        if ($matchedText !== '' && $this->markerNearby($text, (string)$matchedText, $this->language['negations'] ?? [], 5, 2)) {
+                            $negated = true; break 2;
+                        }
+                    }
+                    continue;
+                }
                 if ($this->markerNearby($text, (string)$phrase, $this->language['negations'] ?? [], 5, 2)) { $negated = true; break; }
             }
             $discount = ($uncertain || $conditional) ? max(0, min(1, (float)($this->config['uncertainty_discount'] ?? 0.5))) : 1.0;
@@ -414,6 +426,11 @@ final class QTEventEngine {
         $results=[];$dedup=[];$weight=0.0;$weighted=0.0;$abs=0.0;$recognized=0;$filtered=0;$duplicates=0;$missing=0;$domains=[];$uncertainties=0;$quality=0.0;
         foreach ($items as $i=>$item) {
             if (!is_array($item)) throw new QTEventError('Ungültiges Nachrichtenobjekt #'.$i.'.');
+            $headline = $item['title'] ?? null;
+            $maxHeadlineChars = max(1, min(600, (int)($this->config['max_headline_chars'] ?? 600)));
+            if (!is_string($headline) || trim($headline) === '' || preg_match_all('/./us', $headline, $headlineChars) === false || count($headlineChars[0]) > $maxHeadlineChars) {
+                throw new QTEventError('Schlagzeile fehlt, enthält ungültiges UTF-8 oder überschreitet '.$maxHeadlineChars.' Unicode-Zeichen.');
+            }
             $published=$asOfPublication?$this->parseTime($item['date']??null):null;
             // Live retrieval: record actual first observation, never backdate it to publication.
             if (!isset($item['first_seen_at']) && !$asOfPublication) $item['first_seen_at']=gmdate('c',$now);
@@ -563,19 +580,26 @@ final class QTEventEngine {
             $half=$z*sqrt(($wins*(1-$wins)+$z2/(4*$n))/$n)/(1+$z2/$n);
             $wilson=[max(0,$center-$half),min(1,$center+$half)];
         }
+        $direction = (float)($queryEvent['score'] ?? 0.0);
+        $queryDirection = $direction > 0.05 ? 'bullish' : ($direction < -0.05 ? 'bearish' : 'neutral');
+        $directionSign = $queryDirection === 'bullish' ? 1.0 : ($queryDirection === 'bearish' ? -1.0 : null);
+        $directionalNetReturn = ($n >= $minEvidence && $basisVerified && $directionSign !== null) ? $mean * $directionSign : null;
         $safe=array_map(static fn($r)=>[
             'title'=>$r['title'],'published_at'=>$r['published_at'],'exit_at'=>$r['exit_at'],
             'similarity'=>$r['similarity'],'event_ids'=>$r['event_ids'],
-            'gross_return'=>$basisVerified?$r['gross']:null,'net_return'=>$basisVerified?$r['gross']-$cost:null
+            'gross_return'=>$basisVerified?$r['gross']:null,'net_return'=>$basisVerified?$r['gross']-$cost:null,
+            'directional_net_return'=>($basisVerified && $directionSign !== null)?($r['gross']-$cost)*$directionSign:null
         ],$chosen);
         return ['ok'=>true,'version'=>'quanttrend-events/11.3','asset'=>$asset,'horizon_bars'=>$horizon,
             'catalog_sha256'=>$this->catalog->sha256,'query_decision'=>$queryEvent['decision'],
+            'query_direction'=>$queryDirection,'directional_net_return'=>$directionalNetReturn,
             'query_company'=>$queryEvent['entity']['company'],'query_event_ids'=>$queryIds,
             'eligible'=>count($history),'selected'=>$n,'overlapping_excluded'=>$overlaps,'rejected'=>$rejected,
             'status'=>$n<$minEvidence?'insufficient_history':($basisVerified?'descriptive_only':'unverified_price_basis'),
             'price_basis_verified'=>$basisVerified,'min_usable_cases'=>$minEvidence,'measured_effect'=>($n<$minEvidence||!$basisVerified)?null:[
-                'mean_net_return'=>$mean,'median_net_return'=>$median,'positive_share'=>$wins,'wilson_95'=>$wilson,
-                'note'=>'Retrospektiver Befund; kNN wurde ohne zufälligen OOS-Nachweis ausgewählt. Kein geschätztes Alpha, kein orderfähiges Handelssignal.'],
+                'mean_net_return'=>$mean,'directional_net_return'=>$directionalNetReturn,
+                'median_net_return'=>$median,'positive_share'=>$wins,'wilson_95'=>$wilson,
+                'note'=>'Retrospektiver Befund; kNN wurde ohne zufälligen OOS-Nachweis ausgewählt. Richtungsrendite ist die Nettorendite relativ zur Text-Hypothesenrichtung, keine Prognose. Kein geschätztes Alpha, kein orderfähiges Handelssignal.'],
             'neighbors'=>$safe,'interpretation'=>'Nur zuvor abgeschlossene, nicht überlappende Ereignis/Kurs-Fälle mit identischem Emittenten und gemeinsamen Wirtschaftsereignis. Ähnlichkeit 65 % Ereignistyp, 35 % TF-IDF-Cosinus. Ohne vom Client verifizierte Bereinigungsbasis werden keine Renditekennzahlen ausgegeben. Keine Kursprognose.'];
     }
 

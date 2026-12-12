@@ -58,6 +58,10 @@ jobs:
       - name: PHP syntax checks
         run: |
           php -l state-sync.php
+          php -l events.php
           php -l tests/state_sync_integration.php
+          php -l tests/events-regression.php
+      - name: Event intelligence regression suite
+        run: php tests/events-regression.php
       - name: Authenticated SQLite and JSON recovery integration
         run: php tests/state_sync_integration.php
