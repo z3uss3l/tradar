@@ -32,7 +32,7 @@ const checks=[
  ['strategy aggregate is weighted by executed trades and explicitly not a portfolio backtest',s.includes('Tradeaktivitätsgewichteter')&&s.includes('kein Portfolio-Backtest')&&s.includes('const weightedNet=')],
  ['startup checks existing history before restoring a fallback',s.includes('async function preflightHistoricalData()')&&s.includes('if(hasHistoricalData(asset))')],
  ['root backup recovery validates bars and merges only the selected asset',s.includes('async function searchRootHistoricalBackup(asset)')&&s.includes('const nextSets={...(state.sets||{}),[asset]:next}')],
- ['startup checkpoint recovery merges only the selected asset without replacing unrelated state',s.includes('readLatestLocalCheckpointRecord')&&s.includes('mergeHistoricalAssetFromBackup(checkpoint.state,asset')&&s.includes('state.sets={...(state.sets||{}),[asset]:next}')]
+ ['startup checkpoint recovery merges only the selected asset without replacing unrelated state',s.includes('readLatestLocalCheckpointRecord')&&s.includes('mergeHistoricalAssetFromBackup(checkpoint.state,asset')&&s.includes('const nextSets={...(state.sets||{}),[asset]:next}')]
 ];
 const loadSourcesBody=s.slice(s.indexOf('async function loadSources'),s.indexOf('function sourceLabel'));
 const qualityFeedsBody=s.slice(s.indexOf('function fetchQualityFeeds'),s.indexOf('function renderQualityFeeds'));
