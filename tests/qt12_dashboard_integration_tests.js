@@ -29,7 +29,7 @@ const checks=[
  ['beginner UI has three persistent detail levels',s.includes('id="qtViewControls"')&&s.includes('qt_view_level_v1')&&s.includes('qt_view_open_v1')],
  ['advanced research sections remain present but are grouped in collapsible detail panels',s.includes('const QT_VIEW_SECTIONS=')&&s.includes("id:'robustnessPanel'")&&s.includes("id:'method'")],
  ['strategy detail view exposes all eight strategies and their parameters',s.includes('id="strategyParameterPanel"')&&s.includes('id="deskStrategyDetails"')&&s.includes('const strategySpecs=')&&s.includes('...NAMES.map')],
- ['strategy aggregate is weighted by executed trades and explicitly not a portfolio backtest',s.includes('tradeaktivitätsgewichteter')&&s.includes('kein Portfolio-Backtest')&&s.includes('const weightedNet=')],
+ ['strategy aggregate is weighted by executed trades and explicitly not a portfolio backtest',s.includes('Tradeaktivitätsgewichteter')&&s.includes('kein Portfolio-Backtest')&&s.includes('const weightedNet=')],
  ['startup checks existing history before restoring a fallback',s.includes('async function preflightHistoricalData()')&&s.includes('if(hasHistoricalData(asset))')],
  ['root backup recovery validates bars and merges only the selected asset',s.includes('async function searchRootHistoricalBackup(asset)')&&s.includes('state.sets={...(state.sets||{}),[asset]:next}')],
  ['automatic checkpoint recovery is limited to an empty historical store',s.includes('if(!anyHistory)')&&s.includes('restoreLatestLocalCheckpoint({confirm:false})')]
