@@ -21,7 +21,7 @@ const checks=[
  ['checkpoint snapshots are SHA-256 sealed',s.includes('async function checkpointDigest(payload)')&&s.includes('digest!==record.digest')],
  ['checkpoint writes are transactional and bounded to three versions',s.includes("db.transaction('checkpoints','readwrite')")&&s.includes('history.slice(3)')],
  ['checkpoint retention status matches the three-version policy',s.includes('maximal 3 Versionen lokal gespeichert.')&&!s.includes('maximal 5 Versionen lokal gespeichert.')],
- ['checkpoint restore uses the existing validated backup restore path',s.includes('await restore(JSON.stringify(record.state))')],
+ ['checkpoint restore uses the existing validated backup restore path',s.includes('await restore(JSON.stringify(record.state),options)')],
  ['external market responses are capped at 8 MiB before parsing',s.includes('const maxResponseBytes=8*1024*1024')],
  ['response-size diagnostics report the enforced 8 MiB limit',s.includes('Antwort überschreitet das mobile Sicherheitslimit von 8 MiB')&&!s.includes('Antwort überschreitet das mobile Sicherheitslimit von 20 MiB')],
  ['checkpoint creation is blocked during active operations',s.includes('if(busy||trainingStarting||marketLoading||sourceLoading)throw Error(\'Checkpoint erst')],
