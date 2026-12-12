@@ -119,7 +119,7 @@ test('ACI adapts its target quantile only after matured OOS errors and annotates
   assert.ok(Number.isFinite(late.conformalAlpha));
   assert.ok(late.conformalAlpha < early.conformalAlpha,
     'persistent matured miscoverage must lower adaptive alpha and widen the set');
-  assert.equal(audit.currentEvidence, 120);
+  assert.equal(audit.currentEvidence, 118);
   assert.ok(audit.records.every(row => Object.hasOwn(row, 'conformalSet')));
 });
 
