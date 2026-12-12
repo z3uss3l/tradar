@@ -140,7 +140,7 @@ const server=http.createServer((req,res)=>{
   {
    const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await ctx.newPage();
    page.on('pageerror',e=>failures.push(e.message));
-   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');
+   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');await page.waitForFunction(()=>!document.querySelector('#dataPreflight')?.textContent?.includes('werden geprüft'));
    const metrics=await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,out=[];
     for(const count of [500,2000,10000]){
