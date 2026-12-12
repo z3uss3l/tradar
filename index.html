@@ -142,7 +142,7 @@ SOFTWARE.</pre></details></details>
 
 <section class="panel" id="newsLab"><div class="row between"><h2>Nachrichtenanalyse · experimentelle Ergänzung</h2><div class="row"><label class="inline"><input id="newsEnabled" type="checkbox">Experimentelle Nachrichtenmerkmale im Modell aktivieren</label><button id="newsAnalyze">Nachrichten auswerten</button><button id="newsExport">Analyse exportieren</button></div></div><p class="sub">Standardmäßig ohne Einfluss auf die Modellprognose. Ein nachgewiesener Zusatznutzen liegt noch nicht vor. Deutsch/Englisch · Ereignisregeln, Verneinung, Unsicherheit, Assetbezug und ähnliche Schlagzeilen. Auswertung aller aktivierten Nachrichtengruppen. Reglerwerte fließen nicht in die Textanalyse ein. Eine neue Auswertung überschreibt keine historische Beobachtung. Die Auswahl galt jeweils zum Erfassungszeitpunkt.</p><details><summary>Quellenpriorität und Direktabrufe</summary><p>Primärquellen zuerst. Gewichte 0 bis 1 sind konfigurierbare Annahmen. Ein hoher Quellenwert ersetzt keine Prüfung von Assetbezug, Zeitpunkt und Ereignis. Unbekannte Quellen sind geringer gewichtet. Nahezu gleiche Schlagzeilen zählen einmal; die am höchsten gewichtete Quelle bleibt im Ereigniscluster.</p><div class="fields"><label>Amtliche Primärquelle<input id="newsWeight_official" type="number" min="0" max="1" step="0.05" value="1"></label><label>Agentur<input id="newsWeight_agency" type="number" min="0" max="1" step="0.05" value="0.85"></label><label>Öffentlich-rechtlich<input id="newsWeight_public" type="number" min="0" max="1" step="0.05" value="0.8"></label><label>Etablierte Redaktion<input id="newsWeight_editorial" type="number" min="0" max="1" step="0.05" value="0.7"></label><label>Nicht eingeordnet<input id="newsWeight_unknown" type="number" min="0" max="1" step="0.05" value="0.25"></label></div><button id="qualityFetch">Amtliche und redaktionelle Feeds laden</button><div id="qualityFeedStatus" class="sub"></div><p>Bei blockiertem Direktabruf kann die Original-RSS/Atom-Datei über den Ereignisimport einer Nachrichtengruppe zugeordnet werden. Tagesschau nennt private, nicht-kommerzielle Nutzung für seine RSS-Inhalte. <a href="https://www.tagesschau.de/infoservices/rssfeeds" target="_blank" rel="noopener">Nutzungsbedingungen</a></p></details><div id="newsAnalysis" class="notice"></div>
 <details open id="eventIntelligence"><summary>Event Intelligence v11.3 · Point-in-Time, Graphen, Event-Alpha</summary>
-<p class="sub">Die 32 bestehenden Ereignisregeln liegen vollständig in <code>event_catalog.json</code>; die Klassifikation läuft in <code>events.php</code>. Eine positive/negative Textwirkung ist ausdrücklich keine gemessene Rendite. Externe Textfaktoren beeinflussen Modelle erst nach optionaler Aktivierung und erneutem Training. Der Verlauf sammelt nur tatsächlich ausgewertete Meldungen samt damaliger Katalogversion.</p>
+<p class="sub">Die 32 bestehenden Ereignisregeln liegen vollständig in <code>event_catalog.json</code>; die Klassifikation läuft in <code>events.php</code>. Der Client- und Server-Pre-Check akzeptiert höchstens 600 Unicode-Zeichen je Schlagzeile; längere Meldungen werden vollständig abgewiesen, nie still gekürzt. Eine positive/negative Textwirkung ist ausdrücklich keine gemessene Rendite. Externe Textfaktoren beeinflussen Modelle erst nach optionaler Aktivierung und erneutem Training. Der Verlauf sammelt nur tatsächlich ausgewertete Meldungen samt damaliger Katalogversion.</p>
 <div class="fields">
 <label>Entscheidungen anzeigen<select id="eventViewFilter"><option value="all">Alle Entscheidungen</option><option value="relevant">Nur relevante</option><option value="filtered">Human Interest gefiltert</option><option value="abstain">Ohne belegte Wirkung</option><option value="duplicate">Duplikate</option></select></label>
 <label>Assetvergleich (max. 8, kommagetrennt)<input id="eventMatrixAssets" value="NVDA,QQQ,SPY,BTC" spellcheck="false" placeholder="NVDA,QQQ,SPY,BTC"></label>
@@ -2136,6 +2136,8 @@ async function syncEventsServer(asset=state.asset){
     if(!['http:','https:'].includes(location.protocol))return false;
     const epoch=networkEpoch,report=newsSnapshot(asset),items=report.items;
     if(!items.length)return false;
+    const oversized=items.filter(row=>Array.from(String(row?.title??'')).length>600);
+    if(oversized.length){throw Error(oversized.length+' Schlagzeile(n) überschreiten 600 Unicode-Zeichen. Die Serverklassifikation wurde nicht gestartet; Inhalte werden nicht abgeschnitten.');}
     const chunks=[];
     for(let n=0;n<items.length;n+=100)chunks.push(items.slice(n,n+100));
     const processed=new Array(chunks.length),endpoint=new URL('events.php?action=analyze',location.href);
@@ -2199,6 +2201,7 @@ async function syncEventsServer(asset=state.asset){
                     decision:row.decision,reason:row.reason,score:row.score,claim_status:row.claim_status,
                     relation:row.entity?.relation,company:row.entity?.company,
                     events:(row.evidence||[]).map(e=>({id:e.id,kind:e.kind,score:e.score,negated:e.negated})),
+                    query_direction:row.score>.05?'bullish':row.score<-.05?'bearish':'neutral',
                     source_tier:row.authority?.tier,source_host:row.authority?.host,
                     catalog_version:serverEventCatalogVersion,catalog_sha256:response.catalog_sha256,first_seen_at:row.temporal?.first_seen_at||new Date().toISOString(),
                     analyzed_at:response.at});
@@ -2528,12 +2531,14 @@ async function eventAnalogRun(){
             '</p><p>'+result.eligible+' gleiche, rechtzeitig abgeschlossene Wirtschaftsfälle · '+result.selected+
             ' zeitlich nicht überlappende k-Nachbarn · '+result.overlapping_excluded+' Überschneidungen ausgeschlossen · '+
             (result.rejected?.catalog_mismatch||0)+' Fälle mit anderer Katalogversion ausgeschlossen.</p>'+
+            '<p>Text-Hypothesenrichtung: <strong>'+esc(result.query_direction||'nicht verfügbar')+'</strong> · Nettorendite in Hypothesenrichtung: <strong>'+(Number.isFinite(result.directional_net_return)?pct(result.directional_net_return,2):'nicht verfügbar')+'</strong>. Diese retrospektive Kennzahl ist keine Prognose.</p>'+
             (m?'<p><strong>Retrospektive Kennzahlen (keine Handelsprognose):</strong> Ø Nettorendite '+pct(m.mean_net_return,2)+
+                ' · Ø Nettorendite in Ereignisrichtung '+(Number.isFinite(m.directional_net_return)?pct(m.directional_net_return,2):'nicht verfügbar')+
                 ' · Median '+pct(m.median_net_return,2)+' · Anteil positiver Nettorenditen '+pct(m.positive_share,1)+
                 ' · Wilson 95 % '+pct(m.wilson_95[0],1)+'–'+pct(m.wilson_95[1],1)+'.</p>':
                 '<p><strong>Keine belastbare Renditeschätzung:</strong> '+(basisVerified?'Mindestens '+result.min_usable_cases+' nicht überlappende, passende historische Fälle erforderlich.':'Kursbasis nicht als bereinigt verifiziert; nur Textähnlichkeit sichtbar, alle Renditewerte unterdrückt.')+'</p>')+
-            '<div class="scroll"><table><thead><tr><th>Frühere Meldung</th><th>Veröffentlicht / abgeschlossen</th><th>Textähnlichkeit</th><th>Netto nach Kosten</th><th>Ereignisse</th></tr></thead><tbody>'+result.neighbors.map(row=>
-                '<tr><td>'+esc(row.title)+'</td><td>'+esc(row.published_at)+' / '+esc(row.exit_at)+'</td><td>'+pct(row.similarity,1)+'</td><td>'+pct(row.net_return,2)+'</td><td>'+esc(row.event_ids.join(', '))+'</td></tr>').join('')+
+            '<div class="scroll"><table><thead><tr><th>Frühere Meldung</th><th>Veröffentlicht / abgeschlossen</th><th>Textähnlichkeit</th><th>Netto nach Kosten</th><th>Netto in Abfragerichtung</th><th>Ereignisse</th></tr></thead><tbody>'+result.neighbors.map(row=>
+                '<tr><td>'+esc(row.title)+'</td><td>'+esc(row.published_at)+' / '+esc(row.exit_at)+'</td><td>'+pct(row.similarity,1)+'</td><td>'+pct(row.net_return,2)+'</td><td>'+(Number.isFinite(row.directional_net_return)?pct(row.directional_net_return,2):'nicht verfügbar')+'</td><td>'+esc(row.event_ids.join(', '))+'</td></tr>').join('')+
             '</tbody></table></div><p class="sub">'+esc(result.interpretation||result.reason||'')+
             ' Anzeigemetriken sind explorativ; kein Out-of-sample-Nachweis. Auswahl und Hyperparameter nicht auf diese Ergebnisse optimieren.</p>';
         state.eventAnalogs||={};state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint:state.sets[asset]?.fingerprint,result};
