@@ -40,6 +40,21 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.locator('#qtViewGroup-research').getAttribute('open'),'','expert level retains the other expanded research sections');
    await ctx.close();
   }
+  // A sealed local checkpoint contributes a missing selected asset without replacing other stored assets.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();
+    const bars=Array.from({length:90},(_,i)=>{const close=80+i*.2;return {date:new Date(Date.UTC(2021,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:90000};});
+    s.asset='QQQ';s.sets.QQQ={source:'checkpoint-fixture',basis:'adjusted',bars};await t.save();await t.createLocalCheckpoint();
+    delete s.sets.QQQ;await t.save();
+   });
+   const recovered=await page.evaluate(async()=>window.__QT_STARTUP_TEST__.preflightHistoricalData());
+   assert.equal(recovered.status,'checkpoint','preflight should merge the selected asset from a sealed checkpoint');
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.QQQ.bars.length),90);
+   assert.ok(await page.evaluate(()=>!!window.__QT_PERSISTENCE_TEST__.getState().sets.SPY),'unrelated SPY history must remain intact');
+   await ctx.close();
+  }
   // With no historical data, a valid same-origin root backup is discovered and merged without replacing unrelated state.
   {
    const ctx=await context(),page=await open(ctx);
