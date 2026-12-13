@@ -1955,8 +1955,13 @@ function hasHistoricalData(asset=state.asset,minimum=51){
 }
 async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  const candidate=backup?.sets?.[asset];if(!candidate||!Array.isArray(candidate.bars))return false;
- const validated=validateBars(candidate.bars),existing=state.sets?.[asset]?.bars?.length||0;
+ // Never let a delayed backup/checkpoint overwrite a live dataset or race with training.
+ if(busy||trainingStarting||marketLoading||sessionMarketFetches.has(asset)||state.marketHealth?.[asset]?.mode==='live')return false;
+ const validated=validateBars(candidate.bars),current=state.sets?.[asset],existing=current?.bars?.length||0;
  if(validated.bars.length<51||validated.bars.length<=existing)return false;
+ const candidateLast=validated.bars.at(-1)?.date,currentLast=current?.bars?.at(-1)?.date;
+ // Bar count is not freshness: only accept a backup whose final trading date is strictly newer.
+ if(currentLast&&(!candidateLast||candidateLast<=currentLast))return false;
  const next={...candidate,bars:validated.bars,fingerprint:await hashData(validated.bars)};
  next.source=String(candidate.source||sourceLabel||'Wiederhergestellte Sicherung');next.basis=['adjusted','raw','unknown'].includes(candidate.basis)?candidate.basis:'unknown';
  const previous={sets:state.sets,results:state.results,parents:state.parents};
