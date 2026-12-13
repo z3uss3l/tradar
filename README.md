@@ -9,21 +9,11 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 - Portfolio- und Risikobewertung einschließlich Kostenannahmen, Liquiditätsgrenzen und Drawdown-Kennzahlen.
 - Ereignis- und Nachrichtenanalyse mit expliziter Quellen- und Datenqualitätsdiagnostik.
 - Lokale Persistenz mit versionierten Checkpoints, Integritätsprüfung und Wiederherstellung.
-- Research Lab für isolierte Shadow-Evaluation alternativer Modell- und Pooling-Varianten.
 - Browserbasierte Bedienoberfläche; PHP-Endpunkte ergänzen serverseitige Ereignis-, Relay- und optionale Synchronisierungsfunktionen.
-
-## Research Lab
-
-Nach erfolgreichem Training kann ein separater Web Worker vorhandene OOS-Prognosen gegen bis zu 15 Kandidatenarme auswerten. Berichtet werden unter anderem LogLoss, Brier Score, ECE, Accuracy, Coverage sowie gepaarte Block-Bootstrap-Intervalle und Holm-adjustierte Vergleiche.
-
-Hypothesen werden nach Evidenzklasse geführt: A (direkt falsifizierbar), B (explorativ und operationalisierungsbedürftig) und C (derzeit nicht falsifizierbar). Nicht falsifizierbare Ansätze erhalten keine künstlichen Gütewerte. Research-Ergebnisse verändern weder Produktionswahrscheinlichkeiten noch Handelsfreigaben; es gibt keine automatische Modellpromotion.
-
-Details: [Research-Lab-Dokumentation](docs/research-lab.md).
 
 ## Architektur
 
 - `index.html`: vollständige Browseranwendung einschließlich Modell-Worker und UI.
-- `research-lab.js` / `research-lab-worker.js`: getrennte Shadow-Auswertung.
 - `events.php`: serverseitige Ereignisklassifikation.
 - `relay.php`: kontrollierter Same-Origin-Relay.
 - `state-sync.php`: optionale private JSON-Synchronisierung mit Authentisierung und Revisionsprüfung.
@@ -46,7 +36,6 @@ GitHub Pages veröffentlicht eine separate statische Variante. GitHub Pages füh
 ## Tests
 
 ```bash
-node tests/research-lab.test.js
 node tests/qt12_decision_tests.js
 node tests/qt12_dependency_tests.js
 node tests/qt12_priority_tests.js
