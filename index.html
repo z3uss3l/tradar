@@ -1603,7 +1603,9 @@ function renderPortfolio(){
  portfolioReport=null;$('portfolioExport').disabled=true;tbody.replaceChildren();
  if(available.length<2){targetEl.textContent='Mindestens zwei Assets mit echten Kursdaten und jeweils eigenständig trainierten OOS-Prognosen erforderlich. Vorhanden: '+available.join(', ');return;}
  try{
-  const baseline=backtestSettings(result());const series=[];
+  // Portfolio runs may include trained assets while the currently selected asset has no result.
+  // Use a verified member of the portfolio universe as the UI-parameter baseline, never result().cfg.
+  const baseline=backtestSettings(state.results[available[0]]);const series=[];
   for(const asset of available){
    const r=state.results[asset],set=state.sets[asset],annual=ASSETS[asset][1]==='crypto'?365:252;
    const cfg={...baseline,...r.cfg,annual,capital:10000,allocation:1};
