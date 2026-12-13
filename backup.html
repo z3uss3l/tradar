@@ -102,21 +102,33 @@ async function encodeValue(v,seen=new WeakSet()){
 }
 function getCursorRecords(dbName,storeName,onRecord){
  return new Promise(async(resolve,reject)=>{
-  let db,tx;
+  let db,tx,keepAlive=true,settled=false;
+  const fail=e=>{if(settled)return;settled=true;keepAlive=false;try{tx&&tx.abort()}catch(_){}reject(e)};
   try{
    db=await openDb(dbName);tx=db.transaction(storeName,'readonly');
-   const req=tx.objectStore(storeName).openCursor();
-   req.onerror=()=>reject(req.error||new Error('Cursor-Fehler'));
+   const store=tx.objectStore(storeName);
+   // Keep the readonly transaction active while Blob/ArrayBuffer values are encoded
+   // and streamed. Without this pulse, IndexedDB may auto-commit during an await.
+   const pulse=()=>{
+    if(!keepAlive)return;
+    let r;
+    try{r=store.count()}catch(e){fail(e);return}
+    r.onsuccess=()=>{if(keepAlive)pulse()};
+    r.onerror=()=>fail(r.error||new Error('IndexedDB keep-alive failed'));
+   };
+   pulse();
+   const req=store.openCursor();
+   req.onerror=()=>fail(req.error||new Error('Cursor-Fehler'));
    req.onsuccess=async()=>{
     const cur=req.result;
-    if(!cur)return;
+    if(!cur){keepAlive=false;return}
     try{await onRecord(cur.primaryKey,cur.key,cur.value);cur.continue()}
-    catch(e){try{tx.abort()}catch(_){}reject(e)}
+    catch(e){fail(e)}
    };
-   tx.oncomplete=()=>{db.close();resolve()};
-   tx.onerror=()=>{db.close();reject(tx.error||new Error('Transaktion fehlgeschlagen'))};
-   tx.onabort=()=>{db.close();reject(tx.error||new Error('Transaktion abgebrochen'))};
-  }catch(e){if(db)db.close();reject(e)}
+   tx.oncomplete=()=>{keepAlive=false;if(db)db.close();if(!settled){settled=true;resolve()}};
+   tx.onerror=()=>fail(tx.error||new Error('Transaktion fehlgeschlagen'));
+   tx.onabort=()=>{keepAlive=false;if(db)db.close();if(!settled){settled=true;reject(tx.error||new Error('Transaktion abgebrochen'))}};
+  }catch(e){keepAlive=false;if(db)db.close();fail(e)}
  });
 }
 async function exportBackup(){
