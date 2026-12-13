@@ -819,17 +819,24 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
         if ($method!=='POST') throw new QTEventError('Aktion erfordert POST.',405);
         $type=strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]));
         if ($type!=='application/json') throw new QTEventError('Nur application/json erlaubt.',415);
-        // Browser cross-origin JSON POST triggers preflight; the server does not allow CORS.
+        // Same-origin validation must use the public origin when behind a trusted reverse proxy.
+        // Render terminates TLS at the edge and forwards the request to Apache on internal port 10000.
+        // SERVER_PORT is therefore an internal port and must never be compared with the browser's
+        // public :443/:80 origin port when X-Forwarded-Proto is present.
         $origin=$_SERVER['HTTP_ORIGIN']??'';
         if($origin!==''){
             $requested=parse_url($origin);
-            $host=strtolower((string)($_SERVER['HTTP_HOST']??''));
-            $proto = strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO']??(($_SERVER['HTTPS']??'')==='on'?'https':'http')));
-            $targetPort = (int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
-            $originPort = (int)($requested['port']??(($requested['scheme']??'')==='https'?443:80));
-            if (!$requested || strtolower((string)($requested['host']??''))!==strtolower((string)(parse_url('https://'.$host,PHP_URL_HOST)??''))
-                || ($requested['scheme']??'')!==$proto || ($targetPort!==$originPort && !in_array($targetPort,[80,443],true)))
-                    throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.',403);
+            $hostHeader=(string)($_SERVER['HTTP_HOST']??'');
+            $requestHost=strtolower((string)(parse_url('https://'.$hostHeader,PHP_URL_HOST)??''));
+            $forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']??''))[0]);
+            $proto=$forwardedProto!==''?strtolower($forwardedProto):(($_SERVER['HTTPS']??'')==='on'?'https':'http');
+            $targetPort=$forwardedProto!==''?($proto==='https'?443:80):(int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
+            $originPort=(int)($requested['port']??(($requested['scheme']??'')==='https'?443:80));
+            if(!$requested || !in_array($proto,['http','https'],true)
+                || strtolower((string)($requested['host']??''))!==$requestHost
+                || ($requested['scheme']??'')!==$proto
+                || $targetPort!==$originPort)
+                throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.',403);
         }
         $size=(int)($_SERVER['CONTENT_LENGTH']??0);
         if($size>1024*1024) throw new QTEventError('Maximal 1 MiB JSON.',413);
