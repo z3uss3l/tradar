@@ -44,12 +44,14 @@ jobs:
             throw new Error('index.html has no closing body tag; refusing to publish an incomplete site.');
           }
 
-          const notice = `
+          const style = `
           <style id="qt-pages-static-notice-style">
             #qt-pages-static-notice{position:relative;z-index:2147483647;padding:12px 16px;background:#3b2b13;color:#ffe7bd;border-bottom:1px solid #9a6a2a;font:13px/1.5 system-ui,sans-serif}
             #qt-pages-static-notice strong{color:#fff}
             #qt-pages-static-notice button{float:right;margin-left:12px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:2px 8px;cursor:pointer}
-          </style>
+          </style>`;
+
+          const notice = `
           <aside id="qt-pages-static-notice" role="status" aria-live="polite">
             <button type="button" aria-label="Hinweis schließen" onclick="this.parentElement.remove()">Schließen</button>
             <strong>GitHub-Pages-Ausführung – statischer Modus.</strong>
@@ -60,7 +62,9 @@ jobs:
             Der IONOS-Livebetrieb wird dadurch nicht verändert.
           </aside>`;
 
-          const output = source.replace('</body>', notice + '\n</body>');
+          const output = source
+            .replace('</head>', style + '\n</head>')
+            .replace('</body>', notice + '\n</body>');
           fs.writeFileSync('_site/index.html', output);
           NODE
           touch _site/.nojekyll
