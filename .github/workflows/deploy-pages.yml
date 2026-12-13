@@ -1,0 +1,89 @@
+name: Deploy QuantTrend to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build static QuantTrend site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s index.html
+          mkdir -p _site
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const source = fs.readFileSync('index.html', 'utf8');
+          if (!source.includes('</body>')) {
+            throw new Error('index.html has no closing body tag; refusing to publish an incomplete site.');
+          }
+
+          const style = `
+          <style id="qt-pages-static-notice-style">
+            #qt-pages-static-notice{position:relative;z-index:2147483647;padding:12px 16px;background:#3b2b13;color:#ffe7bd;border-bottom:1px solid #9a6a2a;font:13px/1.5 system-ui,sans-serif}
+            #qt-pages-static-notice strong{color:#fff}
+            #qt-pages-static-notice button{float:right;margin-left:12px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:2px 8px;cursor:pointer}
+          </style>`;
+
+          const notice = `
+          <aside id="qt-pages-static-notice" role="status" aria-live="polite">
+            <button type="button" aria-label="Hinweis schließen" onclick="this.parentElement.remove()">Schließen</button>
+            <strong>GitHub-Pages-Ausführung – statischer Modus.</strong>
+            Diese Bereitstellung führt kein PHP aus. Daher sind die serverseitigen Endpunkte
+            <code>events.php</code>, <code>relay.php</code> und <code>state-sync.php</code>
+            hier nicht verfügbar. Browserlokales Training und lokale Berechnungen bleiben davon getrennt;
+            Event-Serverklassifikation, Relay und serverübergreifende Synchronisierung stehen nicht bereit.
+            Der IONOS-Livebetrieb wird dadurch nicht verändert.
+          </aside>`;
+
+          const output = source
+            .replace('</head>', style + '\n</head>')
+            .replace('</body>', notice + '\n</body>');
+          fs.writeFileSync('_site/index.html', output);
+          NODE
+          touch _site/.nojekyll
+          cat > _site/DEPLOYMENT-MODE.txt <<'EOF'
+          QuantTrend GitHub Pages deployment
+
+          This is a static frontend deployment. GitHub Pages does not execute PHP.
+          events.php, relay.php and state-sync.php are intentionally not published.
+          Browser-local calculations and IndexedDB remain browser-side; server-backed
+          event classification, relay and state synchronization are unavailable here.
+
+          This deployment does not modify or replace the IONOS-hosted domain.
+          EOF
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
