@@ -23,6 +23,9 @@ const context={
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
   marketSymbol:(asset,p,override='')=>override||asset,
+  yahooBars:()=>[],
+  csv:()=>[],
+  alphaBars:()=>[],
   log:()=>{},
   encodeURIComponent,
   URL
