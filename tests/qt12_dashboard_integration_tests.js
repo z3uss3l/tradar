@@ -23,6 +23,8 @@ const checks=[
  ['checkpoint retention status matches the three-version policy',s.includes('maximal 3 Versionen lokal gespeichert.')&&!s.includes('maximal 5 Versionen lokal gespeichert.')],
  ['checkpoint restore uses the existing validated backup restore path',s.includes('await restore(JSON.stringify(record.state),options)')],
  ['external market responses are capped at 8 MiB before parsing',s.includes('const maxResponseBytes=8*1024*1024')],
+ ['static hosting without PHP relay falls back to direct provider requests',s.includes('[404,405,501].includes(r.status)')&&s.includes('target=url;attempt--;continue')],
+ ['market failure reports every attempted provider and its actual error',s.includes("h.attempts.map(a=>a.provider+': '+a.status)")],
  ['response-size diagnostics report the enforced 8 MiB limit',s.includes('Antwort überschreitet das mobile Sicherheitslimit von 8 MiB')&&!s.includes('Antwort überschreitet das mobile Sicherheitslimit von 20 MiB')],
  ['checkpoint creation is blocked during active operations',s.includes('if(busy||trainingStarting||marketLoading||sourceLoading)throw Error(\'Checkpoint erst')],
  ['missing optional API keys do not imply Yahoo/Stooq are unavailable',s.includes('Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.')],
