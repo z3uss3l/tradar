@@ -38,9 +38,9 @@ assert.equal(alpha.length,2,'Alpha Vantage full/compact routes are available for
 assert.equal(twelve.length,1,'Twelve Data route is available for German ETF');
 assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX'),
   'Alpha Vantage receives its documented XETRA suffix');
-assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
-  'Twelve Data receives the canonical ETF ticker');
-assert.equal(new URL(twelve[0].url).searchParams.get('exchange'),'XETR',
-  'Twelve Data receives XETRA as a separate exchange parameter');
+assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL:XETR',
+  'Twelve Data receives the previously working exchange-qualified XETRA ticker');
+assert.equal(new URL(twelve[0].url).searchParams.has('exchange'),false,
+  'Twelve Data uses the exchange-qualified ticker rather than a separate exchange parameter');
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
 console.log('Market provider routing: German ETF API fallbacks passed');
