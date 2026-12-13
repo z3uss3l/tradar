@@ -133,14 +133,24 @@ function getCursorRecords(dbName,storeName,onRecord){
 }
 async function exportBackup(){
  $('export').disabled=true;$('scan').disabled=true;$('log').textContent='';
- if(!('showSaveFilePicker'in window)||!('CompressionStream'in window)){
-  setStatus('Dieser Browser unterstützt den sicheren Streaming-Export nicht. Bitte aktuellen Chrome auf Desktop verwenden.');$('export').disabled=false;$('scan').disabled=false;return;
+ if(!('CompressionStream'in window)){
+  setStatus('Dieser Browser unterstützt gzip-Streaming nicht. Bitte aktuellen Chrome verwenden.');$('export').disabled=false;$('scan').disabled=false;return;
  }
  try{
-  const handle=await showSaveFilePicker({suggestedName:'quanttrend-browser-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.ndjson.gz',types:[{description:'Gzip-komprimiertes QuantTrend-Backup',accept:{'application/gzip':['.gz']}}]});
-  const file=await handle.createWritable();
+  const filename='quanttrend-browser-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.ndjson.gz';
+  let file=null,chunks=null;
+  if('showSaveFilePicker'in window){
+   const handle=await showSaveFilePicker({suggestedName:filename,types:[{description:'Gzip-komprimiertes QuantTrend-Backup',accept:{'application/gzip':['.gz']}}]});
+   file=await handle.createWritable();
+  }else{
+   chunks=[];
+   setStatus('Export läuft; komprimierte Daten werden für den Download zwischengespeichert.');
+  }
   const gzip=new CompressionStream('gzip');
-  const pipe=gzip.readable.pipeTo(file);
+  const pipe=file?gzip.readable.pipeTo(file):(async()=>{
+   const reader=gzip.readable.getReader();
+   while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value)}
+  })();
   const writer=gzip.writable.getWriter();
   const enc=new TextEncoder();
   const write=async obj=>writer.write(enc.encode(JSON.stringify(obj)+'\n'));
@@ -163,7 +173,12 @@ async function exportBackup(){
   }
   await write({type:'end',records:count,completedAt:new Date().toISOString()});
   await writer.close();await pipe;
-  $('progress').value=1;setStatus('Export abgeschlossen: '+count.toLocaleString('de-DE')+' IndexedDB-Datensätze. Datei wurde gespeichert.');
+  if(chunks){
+   const blob=new Blob(chunks,{type:'application/gzip'}),url=URL.createObjectURL(blob);
+   const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  $('progress').value=1;setStatus('Export abgeschlossen: '+count.toLocaleString('de-DE')+' IndexedDB-Datensätze. Datei wurde zum Download bereitgestellt.');
   log('Fertig. Datensätze: '+count);
  }catch(e){setStatus('Export nicht abgeschlossen: '+(e&&e.message?e.message:String(e)));log('FEHLER: '+(e&&e.stack?e.stack:String(e)))}
  finally{$('export').disabled=false;$('scan').disabled=false}
