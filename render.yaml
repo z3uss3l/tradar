@@ -7,4 +7,4 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /events.php?action=health
-    autoDeploy: true
+    autoDeployTrigger: commit
