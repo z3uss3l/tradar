@@ -38,6 +38,8 @@ jobs:
         run: node tests/qt12_dashboard_integration_tests.js
       - name: Decision model tests
         run: node tests/qt12_decision_tests.js
+      - name: Market provider routing tests
+        run: node tests/market-provider-routing.test.js
       - name: Dependency diagnostics tests
         run: node tests/qt12_dependency_tests.js
       - name: Priority diagnostics tests
