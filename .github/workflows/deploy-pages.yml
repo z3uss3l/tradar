@@ -60,7 +60,7 @@ jobs:
             Der IONOS-Livebetrieb wird dadurch nicht verändert.
           </aside>`;
 
-          const output = source.replace('</body>', notice + '\\n</body>');
+          const output = source.replace('</body>', notice + '\n</body>');
           fs.writeFileSync('_site/index.html', output);
           NODE
           touch _site/.nojekyll
