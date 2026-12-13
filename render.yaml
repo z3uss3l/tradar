@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: quanttrend-tradar-preview
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /events.php?action=health
+    autoDeploy: true
