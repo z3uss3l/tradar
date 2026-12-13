@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantTrend – Browser-Daten sichern</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#10151d;color:#e8edf5}
+body{max-width:900px;margin:0 auto;padding:28px 18px}
+main{background:#18212d;border:1px solid #334155;border-radius:14px;padding:24px}
+h1{font-size:1.55rem;margin:0 0 8px}p{color:#bac6d6}
+button{background:#4b83e6;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:650;font-size:1rem;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d131b;padding:14px;border-radius:8px;max-height:360px;overflow:auto}
+label{display:flex;gap:10px;align-items:flex-start;margin:14px 0;color:#d4deeb}
+small{color:#9eafc4}.warn{border-left:3px solid #e0a33b;padding:8px 12px;background:#29251d}
+#status{font-weight:600}progress{width:100%;height:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>QuantTrend – Browser-Daten sichern</h1>
+<p>Diese Seite liest die Browser-Datenbanken der aktuellen QuantTrend-Domain aus. Es werden keine Daten an einen Server übertragen. Die Sicherung wird direkt in deinem Browser erzeugt.</p>
+<div class="warn"><strong>Wichtig:</strong> Bitte diese Seite direkt auf derselben Domain öffnen, auf der du QuantTrend benutzt. Eine lokal geöffnete HTML-Datei kann nicht auf den Speicher einer anderen Website zugreifen. Cookies und Zugangsdaten werden bewusst nicht exportiert.</div>
+<h2>1. Erkannte Datenquellen</h2>
+<button id="scan">Speicher untersuchen</button>
+<pre id="inventory">Noch nicht untersucht.</pre>
+<label><input id="includeWebStorage" type="checkbox"> Local Storage und Session Storage einbeziehen. Diese können Einstellungen, aber je nach App auch sensible Sitzungstoken enthalten.</label>
+<h2>2. Vollständigen Export erstellen</h2>
+<p>Der Export enthält alle erkannten IndexedDB-Datenbanken, Object Stores, Schlüssel und Werte. Er wird als gzip-komprimiertes NDJSON gestreamt, damit nicht die gesamte Sicherung gleichzeitig im Arbeitsspeicher liegen muss.</p>
+<button id="export" disabled>Komprimiertes Backup exportieren</button>
+<p id="status">Bitte zuerst den Speicher untersuchen.</p>
+<progress id="progress" max="1" value="0"></progress>
+<pre id="log"></pre>
+<small>Format: eine JSON-Zeile je Metadaten- oder Datensatz-Eintrag, gzip-komprimiert. Die Datei ist ein Rohdaten-Export zur Analyse; kein automatischer Restore.</small>
+</main>
+<script>
+(()=> {
+'use strict';
+const $=id=>document.getElementById(id);
+let dbList=[];
+const log=(s)=>{$('log').textContent+=s+'\n';$('log').scrollTop=$('log').scrollHeight};
+const setStatus=s=>$('status').textContent=s;
+const openDb=name=>new Promise((resolve,reject)=>{
+ const req=indexedDB.open(name);
+ req.onsuccess=()=>resolve(req.result);
+ req.onerror=()=>reject(req.error||new Error('IndexedDB open failed'));
+ req.onblocked=()=>reject(new Error('Datenbanköffnung blockiert: '+name));
+});
+const readStoreMeta=(db,storeName)=>new Promise((resolve,reject)=>{
+ try{
+  const tx=db.transaction(storeName,'readonly'),st=tx.objectStore(storeName);
+  const out={name:storeName,keyPath:st.keyPath,autoIncrement:st.autoIncrement,indexes:[]};
+  for(const n of st.indexNames){const ix=st.index(n);out.indexes.push({name:n,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry})}
+  const req=st.count();req.onsuccess=()=>{out.count=req.result;resolve(out)};req.onerror=()=>reject(req.error);
+ }catch(e){reject(e)}
+});
+async function scan(){
+ $('scan').disabled=true;$('export').disabled=true;dbList=[];$('inventory').textContent='';
+ try{
+  if(!indexedDB.databases)throw new Error('Dieser Chrome-Build unterstützt indexedDB.databases() nicht.');
+  const infos=await indexedDB.databases();
+  for(const info of infos){
+   if(!info.name)continue;
+   const db=await openDb(info.name);
+   const stores=[];
+   for(const name of Array.from(db.objectStoreNames))stores.push(await readStoreMeta(db,name));
+   dbList.push({name:info.name,version:db.version,stores});
+   db.close();
+  }
+  $('inventory').textContent=JSON.stringify({origin:location.origin,indexedDB:dbList,localStorageKeys:Object.keys(localStorage),sessionStorageKeys:Object.keys(sessionStorage)},null,2);
+  $('export').disabled=dbList.length===0;
+  setStatus(dbList.length+' Datenbank(en) erkannt.');
+ }catch(e){$('inventory').textContent='Fehler: '+e.message;setStatus('Untersuchung fehlgeschlagen.')}
+ finally{$('scan').disabled=false}
+}
+function bytesToBase64(buf){
+ const u=new Uint8Array(buf);let s='';
+ for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode(...u.subarray(i,Math.min(i+0x8000,u.length)));
+ return btoa(s);
+}
+async function encodeValue(v,seen=new WeakSet()){
+ if(v===null||typeof v==='string'||typeof v==='number'||typeof v==='boolean')return v;
+ if(typeof v==='undefined')return {$type:'Undefined'};
+ if(typeof v==='bigint')return {$type:'BigInt',value:String(v)};
+ if(typeof v==='function'||typeof v==='symbol')return {$type:typeof v,value:String(v)};
+ if(v instanceof Date)return {$type:'Date',value:v.toISOString()};
+ if(v instanceof Blob)return {$type:'Blob',mime:v.type,size:v.size,base64:bytesToBase64(await v.arrayBuffer())};
+ if(v instanceof ArrayBuffer)return {$type:'ArrayBuffer',base64:bytesToBase64(v)};
+ if(ArrayBuffer.isView(v))return {$type:v.constructor.name,base64:bytesToBase64(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength))};
+ if(typeof v==='object'){
+  if(seen.has(v))return {$type:'CircularReference'};
+  seen.add(v);
+  let out;
+  if(Array.isArray(v)){out=[];for(const x of v)out.push(await encodeValue(x,seen))}
+  else if(v instanceof Map){out={$type:'Map',entries:[]};for(const [k,val] of v)out.entries.push([await encodeValue(k,seen),await encodeValue(val,seen)])}
+  else if(v instanceof Set){out={$type:'Set',values:[]};for(const x of v)out.values.push(await encodeValue(x,seen))}
+  else{out={};for(const k of Object.keys(v))out[k]=await encodeValue(v[k],seen)}
+  seen.delete(v);return out;
+ }
+ return String(v);
+}
+function getCursorRecords(dbName,storeName,onRecord){
+ return new Promise(async(resolve,reject)=>{
+  let db,tx;
+  try{
+   db=await openDb(dbName);tx=db.transaction(storeName,'readonly');
+   const req=tx.objectStore(storeName).openCursor();
+   req.onerror=()=>reject(req.error||new Error('Cursor-Fehler'));
+   req.onsuccess=async()=>{
+    const cur=req.result;
+    if(!cur)return;
+    try{await onRecord(cur.primaryKey,cur.key,cur.value);cur.continue()}
+    catch(e){try{tx.abort()}catch(_){}reject(e)}
+   };
+   tx.oncomplete=()=>{db.close();resolve()};
+   tx.onerror=()=>{db.close();reject(tx.error||new Error('Transaktion fehlgeschlagen'))};
+   tx.onabort=()=>{db.close();reject(tx.error||new Error('Transaktion abgebrochen'))};
+  }catch(e){if(db)db.close();reject(e)}
+ });
+}
+async function exportBackup(){
+ $('export').disabled=true;$('scan').disabled=true;$('log').textContent='';
+ if(!('showSaveFilePicker'in window)||!('CompressionStream'in window)){
+  setStatus('Dieser Browser unterstützt den sicheren Streaming-Export nicht. Bitte aktuellen Chrome auf Desktop verwenden.');$('export').disabled=false;$('scan').disabled=false;return;
+ }
+ try{
+  const handle=await showSaveFilePicker({suggestedName:'quanttrend-browser-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.ndjson.gz',types:[{description:'Gzip-komprimiertes QuantTrend-Backup',accept:{'application/gzip':['.gz']}}]});
+  const file=await handle.createWritable();
+  const gzip=new CompressionStream('gzip');
+  const pipe=gzip.readable.pipeTo(file);
+  const writer=gzip.writable.getWriter();
+  const enc=new TextEncoder();
+  const write=async obj=>writer.write(enc.encode(JSON.stringify(obj)+'\n'));
+  let count=0,total=dbList.reduce((n,d)=>n+d.stores.reduce((m,s)=>m+s.count,0),0);
+  await write({type:'quanttrend-browser-backup',format:1,createdAt:new Date().toISOString(),origin:location.origin,userAgent:navigator.userAgent,databaseCount:dbList.length});
+  for(const meta of dbList){
+   await write({type:'database',name:meta.name,version:meta.version,stores:meta.stores});
+   for(const store of meta.stores){
+    await write({type:'store',database:meta.name,name:store.name,count:store.count,keyPath:store.keyPath});
+    await getCursorRecords(meta.name,store.name,async(primaryKey,key,value)=>{
+     await write({type:'record',database:meta.name,store:store.name,primaryKey:await encodeValue(primaryKey),key:await encodeValue(key),value:await encodeValue(value)});
+     count++;if(count%100===0){$('progress').value=total?count/total:0;setStatus('Export: '+count.toLocaleString('de-DE')+' / '+total.toLocaleString('de-DE')+' Datensätze');}
+    });
+    log(meta.name+' / '+store.name+': '+store.count+' Datensätze');
+   }
+  }
+  if($('includeWebStorage').checked){
+   const dump=s=>{const o={};for(let i=0;i<s.length;i++){const k=s.key(i);o[k]=s.getItem(k)}return o};
+   await write({type:'webStorage',localStorage:dump(localStorage),sessionStorage:dump(sessionStorage)});
+  }
+  await write({type:'end',records:count,completedAt:new Date().toISOString()});
+  await writer.close();await pipe;
+  $('progress').value=1;setStatus('Export abgeschlossen: '+count.toLocaleString('de-DE')+' IndexedDB-Datensätze. Datei wurde gespeichert.');
+  log('Fertig. Datensätze: '+count);
+ }catch(e){setStatus('Export nicht abgeschlossen: '+(e&&e.message?e.message:String(e)));log('FEHLER: '+(e&&e.stack?e.stack:String(e)))}
+ finally{$('export').disabled=false;$('scan').disabled=false}
+}
+$('scan').addEventListener('click',scan);
+$('export').addEventListener('click',exportBackup);
+scan();
+})();
+</script>
+</body>
+</html>
