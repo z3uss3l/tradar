@@ -40,6 +40,8 @@ jobs:
         run: node tests/qt12_decision_tests.js
       - name: Market provider routing tests
         run: node tests/market-provider-routing.test.js
+      - name: Historical backup freshness tests
+        run: node tests/market-backup-freshness.test.js
       - name: Dependency diagnostics tests
         run: node tests/qt12_dependency_tests.js
       - name: Priority diagnostics tests
