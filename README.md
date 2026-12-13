@@ -1,60 +1,54 @@
-# QuantTrend
+# QuantTrend 12.4.2
 
-Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoentscheidung und Ausführung. Die Anwendung führt keine Broker-Orders aus.
+Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-## Funktionsumfang
+## Kernfunktionen
 
-- Fünf lokale Modellfamilien mit zeitlich geordnetem Training und Out-of-sample-Auswertung.
-- Regimeanalyse, probabilistische Kalibrierung, Conformal Prediction und alternative Ensemble-Arme.
-- Portfolio- und Risikobewertung einschließlich Kostenannahmen, Liquiditätsgrenzen und Drawdown-Kennzahlen.
-- Ereignis- und Nachrichtenanalyse mit expliziter Quellen- und Datenqualitätsdiagnostik.
+- Fünf lokale Basismodelle mit Walk-Forward-Validierung und kalibrierten Wahrscheinlichkeiten.
+- Regimeadaptive Modellkombination, Conformal-/Unsicherheitsdiagnostik und kausale Marktmerkmale.
+- ETF-Dashboard, Portfolio- und Risikobewertung sowie konservativer Backtest.
+- Ereignis- und Nachrichtenanalyse mit Quellen- und Datenqualitätsdiagnostik.
 - Lokale Persistenz mit versionierten Checkpoints, Integritätsprüfung und Wiederherstellung.
-- Browserbasierte Bedienoberfläche; PHP-Endpunkte ergänzen serverseitige Ereignis-, Relay- und optionale Synchronisierungsfunktionen.
+- Optionale private JSON-Synchronisierung über PHP; standardmässig deaktiviert.
 
-## Architektur
+## Repository-Struktur
 
-- `index.html`: vollständige Browseranwendung einschließlich Modell-Worker und UI.
-- `events.php`: serverseitige Ereignisklassifikation.
-- `relay.php`: kontrollierter Same-Origin-Relay.
-- `state-sync.php`: optionale private JSON-Synchronisierung mit Authentisierung und Revisionsprüfung.
-- `quanttrend_bridge.py`: optionale lokale Marktdaten-Bridge.
-- `event_catalog.json`: versionierter Ereigniskatalog.
+| Pfad | Verantwortung |
+|---|---|
+| `index.html` | Browseranwendung und produktiver Modell-/Entscheidungsfluss |
+| `events.php`, `event_catalog.json` | Ereignisintelligenz |
+| `relay.php` | kontrollierter Same-Origin-Relay |
+| `state-sync.php` | optionale private State-Synchronisierung |
+| `quanttrend_bridge.py` | lokaler Daten-/Markt-Bridge-Prozess |
+| `backup.html` | browserseitiger Export und Wiederherstellung |
+| `.github/workflows/` | Regressionstests und Deployment |
+| `tests/` | automatisierte Engine-, UI-, Persistenz- und PHP-Tests |
+| `docs/` | Architektur, Betrieb, Testberichte und archivierte Entwicklungsunterlagen |
 
-## Start und Deployment
-
-Die statische Oberfläche kann über einen lokalen HTTP-Server oder einen Webserver bereitgestellt werden. Für serverseitige Funktionen ist PHP 8.3+ mit cURL erforderlich.
-
-Docker:
-
-```bash
-docker build -t quanttrend .
-docker run --rm -p 8080:80 quanttrend
-```
-
-GitHub Pages veröffentlicht eine separate statische Variante. GitHub Pages führt kein PHP aus; `events.php`, `relay.php` und `state-sync.php` stehen dort nicht zur Verfügung. Der Pages-Workflow weist darauf hin und veröffentlicht nur die dafür vorgesehenen Frontend-Dateien. Die PHP-basierte Hosting-Instanz bleibt davon getrennt.
-
-## Tests
+## Entwicklung und Tests
 
 ```bash
+for file in tests/*.js; do node --check "$file"; done
 node tests/qt12_decision_tests.js
 node tests/qt12_dependency_tests.js
 node tests/qt12_priority_tests.js
 node tests/qt12_dashboard_integration_tests.js
 node tests/quanttrend-adaptive.test.js
+php -l events.php && php -l relay.php && php -l state-sync.php
 php tests/events-regression.php
 php tests/state_sync_integration.php
 ```
 
-Der CI-Workflow führt die vorgesehenen JavaScript- und PHP-Regressionstests aus.
+Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein grüner Testlauf belegt technische Eigenschaften, nicht die Profitabilität einer Strategie.
 
-## Daten- und Evidenzgrenzen
+## Sicherheits- und Entscheidungsgrenze
 
-- Prognosegüte ist nur anhand realer, korrekt zeitgestempelter und unangetasteter OOS-Daten zu beurteilen.
-- Synthetische Fixtures dienen Funktionstests, nicht dem Nachweis von Rendite oder Prognosevorteilen.
-- Fehlende oder unvollständige Kursdaten werden nicht durch erfundene Werte ersetzt.
-- Research-Kandidaten bleiben experimentell, bis eine getrennte prospektive Shadow-Periode und eine explizite Freigabe vorliegen.
-- Keine automatische Orderausführung und keine Garantie zukünftiger Ergebnisse.
+QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keine Orderausführung. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert.
 
-## Lizenz und Nutzung
+## Dokumentation
 
-Dieses Repository ist ein technisches Research-Projekt. Vor produktiver Nutzung sind Datenanbieterbedingungen, Hosting-Sicherheit, Zugangsdatenverwaltung und die jeweils geltenden regulatorischen Anforderungen eigenständig zu prüfen.
+- [Architektur](docs/architecture.md)
+- [Aktive Roadmap](docs/roadmap.md)
+- [Dokumentationsindex](docs/README.md)
+- [Deployment mit GitHub Pages](docs/github-pages-deployment.md)
+- [Archivierte Entwicklungsstände](docs/archive/)
