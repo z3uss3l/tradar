@@ -44,6 +44,8 @@ jobs:
         run: node tests/qt12_priority_tests.js
       - name: Adaptive engine tests
         run: node tests/quanttrend-adaptive.test.js
+      - name: Research Lab shadow evaluation tests
+        run: node tests/research-lab.test.js
 
   server-persistence:
     runs-on: ubuntu-latest
