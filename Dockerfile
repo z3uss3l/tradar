@@ -12,8 +12,8 @@ RUN sed -i 's/^Listen 80$/Listen 10000/' /etc/apache2/ports.conf \
 
 WORKDIR /var/www/html
 
-# Publish only the files required by the existing application.
-COPY --chown=www-data:www-data index.html events.php event_catalog.json relay.php state-sync.php ./
+# Application and same-origin browser backup utility.
+COPY --chown=www-data:www-data index.html events.php event_catalog.json relay.php state-sync.php backup.html ./
 
 ENV PORT=10000
 EXPOSE 10000
