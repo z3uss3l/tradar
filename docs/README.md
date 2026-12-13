@@ -1,5 +1,6 @@
 # Dokumentation
 
+- [Research Lab](research-lab.md)
 - [Architektur und Laufzeitgrenzen](architecture.md)
 - [Aktive technische Roadmap](roadmap.md)
 - [GitHub-Pages-Deployment](github-pages-deployment.md)

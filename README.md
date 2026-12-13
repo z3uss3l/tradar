@@ -47,6 +47,7 @@ QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keine Orderausf√
 
 ## Dokumentation
 
+- [Research Lab](docs/research-lab.md)
 - [Architektur](docs/architecture.md)
 - [Aktive Roadmap](docs/roadmap.md)
 - [Dokumentationsindex](docs/README.md)
