@@ -24,7 +24,7 @@ const server=http.createServer((req,res)=>{
  const browser=await chromium.launch({headless:true});
  const failures=[];
  async function context(){return browser.newContext();}
- async function open(ctx){const page=await ctx.newPage();page.on('pageerror',e=>failures.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');await page.waitForFunction(()=>!document.querySelector('#dataPreflight')?.textContent?.includes('werden geprüft'));return page;}
+ async function open(ctx){const page=await ctx.newPage();page.on('pageerror',e=>failures.push(e.message));await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__&&!!window.__QT_BOOT_READY__);await page.evaluate(()=>window.__QT_BOOT_READY__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');return page;}
  try{
   // First-run UI defaults to beginner mode; level and manually expanded sections survive reload.
   {
@@ -143,7 +143,7 @@ const server=http.createServer((req,res)=>{
   {
    const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await ctx.newPage();
    page.on('pageerror',e=>failures.push(e.message));
-   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');await page.waitForFunction(()=>!document.querySelector('#dataPreflight')?.textContent?.includes('werden geprüft'));
+   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__&&!!window.__QT_BOOT_READY__);await page.evaluate(()=>window.__QT_BOOT_READY__);await page.waitForFunction(()=>document.querySelector('#storage')?.textContent!=='Speicher wird geprüft …');
    const metrics=await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,out=[];
     for(const count of [500,2000,10000]){
