@@ -20,7 +20,7 @@ assert.match(html, /etfs:\[\.\.\.ETF_PRIORITY,\.\.\.Object\.entries\(ASSETS\)/, 
 const assetRegistry = html.match(/ASSETS=\{([\s\S]*?)\};/)?.[1] || '';
 const etfCount = [...assetRegistry.matchAll(/(?:'([^']+)'|([A-Z][A-Z0-9.]*)):\[[^\]]*?'etf'/g)].length;
 assert.equal(etfCount, 16, 'the complete ETF universe contains exactly 16 ETFs');
-const registryOrder = [...assetRegistry.matchAll(/(?:'([^']+)'|([A-Z][A-Z0-9.]*)):\\[[^\\]]*?'etf'/g)].map(x => x[1] || x[2]);
+const registryOrder = [...assetRegistry.matchAll(/(?:'([^']+)'|([A-Z][A-Z0-9.]*)):\[[^\]]*?'etf'/g)].map(x => x[1] || x[2]);
 assert.equal(new Set(registryOrder).size, 16, 'ETF registry contains no duplicate symbols');
 assert.deepEqual(
   [...expected, ...registryOrder.filter(asset => !expected.includes(asset))],
