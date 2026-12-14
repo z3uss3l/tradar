@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{
    await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,fixture=structuredClone(t.getState());
     const bars=Array.from({length:90},(_,i)=>{const close=80+i*.2;return {date:new Date(Date.UTC(2021,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:90000};});
-    fixture.asset='EUNL.DE';fixture.sets={...fixture.sets,'EUNL.DE':{source:'checkpoint-fixture',basis:'adjusted',bars}};
+    fixture.asset='EUNL.DE';fixture.sets={...fixture.sets,SPY:{source:'unrelated-fixture',basis:'adjusted',bars:bars.map((bar,i)=>({...bar,open:bar.open+20,high:bar.high+20,low:bar.low+20,close:bar.close+20}))},'EUNL.DE':{source:'checkpoint-fixture',basis:'adjusted',bars}};
     t.setState(fixture);await t.save();await t.createLocalCheckpoint();
     const missing=structuredClone(t.getState());missing.asset='EUNL.DE';delete missing.sets['EUNL.DE'];t.setState(missing);await t.save();
    });
