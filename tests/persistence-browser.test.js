@@ -63,16 +63,16 @@ const server=http.createServer((req,res)=>{
    const payload=await page.evaluate(()=>{
     const t=window.__QT_PERSISTENCE_TEST__,s=structuredClone(t.getState());
     const bars=Array.from({length:90},(_,i)=>{const close=100+i*.1;return {date:new Date(Date.UTC(2020,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
-    s.sets={SPY:{source:'root-backup-fixture',basis:'adjusted',bars}};s.results={};s.asset='SPY';return JSON.stringify(s);
+    s.sets={'EUNL.DE':{source:'root-backup-fixture',basis:'adjusted',bars}};s.results={};s.asset='EUNL.DE';return JSON.stringify(s);
    });
    await page.route('**/quanttrend-backup-manifest.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({files:['QuantTrend-Backup-2026-12-11.json']})}));
    await page.route('**/QuantTrend-Backup-2026-12-11.json',route=>route.fulfill({status:200,contentType:'application/json',body:payload}));
-   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();s.sets={};s.results={};s.asset='SPY';await t.save();});
+   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();s.sets={};s.results={};s.asset='EUNL.DE';await t.save();});
    const diagnostic=await page.evaluate(async()=>{const t=window.__QT_STARTUP_TEST__,p=await t.preflightHistoricalData();return {result:p,log:window.__QT_PERSISTENCE_TEST__.getState().log.slice(-30),preflight:document.querySelector('#dataPreflight')?.textContent};});
    const recovered=diagnostic.result;
    assert.equal(recovered.status,'root-backup','startup preflight should find the root backup; diagnostic='+JSON.stringify(diagnostic));
-   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),90);
-   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.source),'root-backup-fixture');
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets['EUNL.DE'].bars.length),90);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets['EUNL.DE'].source),'root-backup-fixture');
    assert.match(await page.locator('#dataPreflight').innerText(),/Root-Sicherung/);
    await ctx.close();
   }
