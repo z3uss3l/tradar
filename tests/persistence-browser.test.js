@@ -68,8 +68,9 @@ const server=http.createServer((req,res)=>{
    await page.route('**/quanttrend-backup-manifest.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({files:['QuantTrend-Backup-2026-12-11.json']})}));
    await page.route('**/QuantTrend-Backup-2026-12-11.json',route=>route.fulfill({status:200,contentType:'application/json',body:payload}));
    await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();s.sets={};s.results={};s.asset='SPY';await t.save();});
-   const recovered=await page.evaluate(async()=>{const t=window.__QT_STARTUP_TEST__;return await t.preflightHistoricalData();});
-   assert.equal(recovered.status,'root-backup','startup preflight should find the root backup');
+   const diagnostic=await page.evaluate(async()=>{const t=window.__QT_STARTUP_TEST__,p=await t.preflightHistoricalData();return {result:p,log:window.__QT_PERSISTENCE_TEST__.getState().log.slice(-30),preflight:document.querySelector('#dataPreflight')?.textContent};});
+   const recovered=diagnostic.result;
+   assert.equal(recovered.status,'root-backup','startup preflight should find the root backup; diagnostic='+JSON.stringify(diagnostic));
    assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),90);
    assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.source),'root-backup-fixture');
    assert.match(await page.locator('#dataPreflight').innerText(),/Root-Sicherung/);
