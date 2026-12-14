@@ -47,12 +47,12 @@ const server=http.createServer((req,res)=>{
    await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();
     const bars=Array.from({length:90},(_,i)=>{const close=80+i*.2;return {date:new Date(Date.UTC(2021,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:90000};});
-    s.asset='QQQ';s.sets.QQQ={source:'checkpoint-fixture',basis:'adjusted',bars};await t.save();await t.createLocalCheckpoint();
-    delete s.sets.QQQ;await t.save();
+    s.asset='EUNL.DE';s.sets['EUNL.DE']={source:'checkpoint-fixture',basis:'adjusted',bars};await t.save();await t.createLocalCheckpoint();
+    delete s.sets['EUNL.DE'];await t.save();
    });
    const recovered=await page.evaluate(async()=>window.__QT_STARTUP_TEST__.preflightHistoricalData());
    assert.equal(recovered.status,'checkpoint','preflight should merge the selected asset from a sealed checkpoint');
-   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.QQQ.bars.length),90);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets['EUNL.DE'].bars.length),90);
    assert.ok(await page.evaluate(()=>!!window.__QT_PERSISTENCE_TEST__.getState().sets.SPY),'unrelated SPY history must remain intact');
    await ctx.close();
   }
