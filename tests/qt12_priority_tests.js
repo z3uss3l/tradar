@@ -17,6 +17,9 @@ for (const [asset, isin, wkn, symbol] of [
   assert.ok(bridge.includes(`"${asset}": {"yahoo": "${symbol}"`), `${asset} exists in local bridge`);
 }
 assert.match(html, /etfs:\[\.\.\.ETF_PRIORITY,\.\.\.Object\.entries\(ASSETS\)/, 'all other ETFs remain after priority group');
+const assetRegistry = html.match(/ASSETS=\{([\s\S]*?)\};/)?.[1] || '';
+const etfCount = [...assetRegistry.matchAll(/(?:'([^']+)'|([A-Z][A-Z0-9.]*)):\[[^\]]*?'etf'/g)].length;
+assert.equal(etfCount, 16, 'the complete ETF universe contains exactly 16 ETFs');
 assert.match(html, /regularRows=rows\.filter\(x=>!ETF_PRIORITY\.includes\(x\.asset\)\)/, 'regular ETF table remains');
 assert.match(html, /QT12\.etfs\.map\(a=>/, 'CSV export consumes full ordered ETF universe');
 assert.match(html, /async function loadSources\(retryOnly=false,options=\{\}\)/, 'source loader accepts portfolio-scoped options');
