@@ -1066,7 +1066,7 @@ if(typeof self!=='undefined'&&typeof document==='undefined')self.onmessage=e=>{t
 <script>
 'use strict';
 const $=id=>document.getElementById(id),E=new Function($('engine').textContent+';return {alphalens,monteCarlo,RESULT_VERSION,factorAt,indicators,labelAt,dataset,metrics,backtest,dsr,run,wilson,defaults,pav,calibrate,trainSplit,researchVolatility,researchRisk,researchSkill,researchCausality,researchBootstrap,cscvPBO,regimeAdaptiveEnsemble,conformalPredictionAudit,shrinkageCovariance,equalRiskContribution,purgeSamples,fractionalWeights,fractionalLogPrice,changePointCUSUM,metaLabels,fitDissimilarityGate,orderImpact,priorDollarVolume};')();
-const APP_VERSION = '12.5.2';
+const APP_VERSION = '12.5.3';
 const STORAGE_SCHEMA = 9;
 const compatibleResults = ['10.0','10.1.1','10.1.2','10.1.3','10.1.4','10.1.5','10.1.6','10.2.0','10.3.0','10.4.0','11.1.0','12.3.0','12.3.1','12.3.2','12.4.0','12.4.1',E.RESULT_VERSION];
 document.querySelectorAll('[data-app-version]').forEach(el => el.textContent = APP_VERSION);
@@ -3427,7 +3427,7 @@ ${x.up===null?`<div class="qt12-inline-diagnostic">${esc(x.reason||'Keine aktuel
  async waitForPrerequisites(asset){const deadline=Date.now()+180000;while(sourceLoading||busy||marketLoading||trainingStarting){if(this.stop)throw Error('Gesamtlauf vom Nutzer gestoppt.');if(Date.now()>deadline)throw Error('Zeitlimit beim Warten auf laufende Operation vor '+asset+' · sourceLoading='+sourceLoading+' · busy='+busy+' · marketLoading='+marketLoading+' · trainingStarting='+trainingStarting);$('qt12Status').textContent='ETF '+asset+' · warte auf vorherigen Abruf/Trainingszustand …';await this.delay(250);}return true;},
  async run(){if(this.running||trainingStarting||busy||marketLoading||sourceLoading){const reason=this.running?'Der ETF-Gesamtlauf läuft bereits.':trainingStarting?'Das Training wird gerade vorbereitet.':busy?'Ein Modelltraining läuft bereits.':marketLoading?'Ein Kursdatenabruf läuft bereits.':'Ein Quellenabruf läuft bereits.';return toast(reason)}this.running=true;this.stop=false;const original=state.asset;const results={...(state.qt12Recommendations||{})};let globalSourcesLoaded=false;const button=$('qt12Run'),stop=$('qt12Stop');button.disabled=true;stop.disabled=false;let done=0,failed=0,processed=0;
   try{for(const asset of this.etfs){if(this.stop)break;processed++;state.asset=asset;$('asset').value=asset;render();$('qt12Status').textContent=`ETF ${processed}/${this.etfs.length}: ${asset} · Kursdaten werden aktualisiert …`;
-    let set=state.sets?.[asset];const oldResult=state.results?.[asset];
+    let set=state.sets?.[asset];
     let marketRefreshError=null;
     try{await loadMarket({portfolioRun:true});}
     catch(marketError){marketRefreshError=cleanError(marketError);log('warn','QuantTrend '+asset+': Live-Aktualisierung fehlgeschlagen; vorhandene Kursreihe bleibt für die Modellbewertung erhalten: '+marketRefreshError);}
