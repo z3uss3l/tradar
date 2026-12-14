@@ -18,8 +18,8 @@ const elements={
   alphaKey:{value:'test-alpha-key'}
 };
 const context={
-  ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR']},
-  ETF_META:{'EUNL.DE':{exchangeSymbol:'EUNL'}},
+  ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
+  ETF_META:{'EUNL.DE':{exchangeSymbol:'EUNL'},'XMAW.DE':{exchangeSymbol:'XMAW'},'IQQE.DE':{exchangeSymbol:'IQQE'}},
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
   marketSymbol:(asset,p,override='')=>override||asset,
@@ -38,9 +38,17 @@ assert.equal(alpha.length,2,'Alpha Vantage full/compact routes are available for
 assert.equal(twelve.length,1,'Twelve Data route is available for German ETF');
 assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX'),
   'Alpha Vantage receives its documented XETRA suffix');
-assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL:XETR',
-  'Twelve Data receives the previously working exchange-qualified XETRA ticker');
-assert.equal(new URL(twelve[0].url).searchParams.has('exchange'),false,
-  'Twelve Data uses the exchange-qualified ticker rather than a separate exchange parameter');
+assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
+  'Twelve Data receives the plain XETRA instrument ticker');
+assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
+  'Twelve Data receives XETRA as the documented MIC code');
+assert.match(twelve[0].source,/XETRA/,'Provider diagnostics identify the XETRA listing');
+for(const [asset,symbol] of [['EUNL.DE','EUNL'],['XMAW.DE','XMAW'],['IQQE.DE','IQQE']]){
+  vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
+  const route=context.__routes.find(r=>r.p==='twelve');
+  assert.ok(route,'Twelve Data route exists for '+asset);
+  assert.equal(new URL(route.url).searchParams.get('symbol'),symbol,asset+' uses its exchange ticker');
+  assert.equal(new URL(route.url).searchParams.get('mic_code'),'XETR',asset+' targets the XETRA MIC');
+}
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
-console.log('Market provider routing: German ETF API fallbacks passed');
+console.log('Market provider routing: EUNL, XMAW and IQQE XETRA routes passed');
