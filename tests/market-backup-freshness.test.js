@@ -12,7 +12,7 @@ const source=html.slice(start,end);
 const bars=(last,n=80)=>Array.from({length:n},(_,i)=>({date:new Date(Date.parse(last+'T00:00:00Z')-(n-1-i)*864e5).toISOString().slice(0,10),open:100,high:101,low:99,close:100,volume:1000}));
 const makeContext=({current,last,live=false,busy=false}={})=>{
  const state={sets:{SPY:{bars:current||bars(last||'2026-12-10'),source:'Twelve Data SPY',basis:'raw'}},results:{SPY:{fingerprint:'keep'}},parents:{SPY:{keep:true}},marketHealth:{SPY:{mode:live?'live':'cache'}}};
- const context={state,STORAGE_SCHEMA:1,busy,trainingStarting:false,marketLoading:false,sessionMarketFetches:new Map(live?[['SPY','live-fingerprint']]:[]),validateBars:x=>({bars:x,excluded:0}),hashData:async()=> 'backup-fingerprint',save:async()=>{},render:()=>{}};
+ const context={state,STORAGE_SCHEMA:1,busy,trainingStarting:false,marketLoading:false,log:()=>{},sessionMarketFetches:new Map(live?[['SPY','live-fingerprint']]:[]),validateBars:x=>({bars:x,excluded:0}),hashData:async()=> 'backup-fingerprint',save:async()=>{},render:()=>{}};
  vm.createContext(context);vm.runInContext(source+'\nthis.merge=mergeHistoricalAssetFromBackup;',context);return context;
 };
 (async()=>{
