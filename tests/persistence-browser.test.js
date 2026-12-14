@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{
     t.setState(fixture);await t.save();await t.createLocalCheckpoint();
     const missing=structuredClone(t.getState());missing.asset='EUNL.DE';delete missing.sets['EUNL.DE'];t.setState(missing);await t.save();
    });
-   const recovered=await page.evaluate(async()=>window.__QT_STARTUP_TEST__.preflightHistoricalData());
+   const recovered=await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__,s=t.getState();s.asset='EUNL.DE';delete s.sets['EUNL.DE'];t.setState(s);return window.__QT_STARTUP_TEST__.preflightHistoricalData();});
    assert.equal(recovered.status,'checkpoint','preflight should merge the selected asset from a sealed checkpoint');
    assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets['EUNL.DE'].bars.length),90);
    assert.ok(await page.evaluate(()=>!!window.__QT_PERSISTENCE_TEST__.getState().sets.SPY),'unrelated SPY history must remain intact');
