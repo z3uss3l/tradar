@@ -2087,6 +2087,7 @@ async function searchRootHistoricalBackup(asset){
    if(!response.ok)continue;
    const raw=await response.text();if(new TextEncoder().encode(raw).byteLength>1024*1024)continue;
    const manifest=JSON.parse(raw),files=Array.isArray(manifest)?manifest:(Array.isArray(manifest.files)?manifest.files:Array.isArray(manifest.backups)?manifest.backups:[]);
+   log('info','Backup-Manifest '+manifestPath+': '+files.length+' Einträge geprüft.');
    for(const item of files)addCandidate(typeof item==='string'?item:item?.path);
   }catch(error){if(error?.name!=='AbortError')log('info','Backup-Manifest '+manifestPath+': '+String(error?.message||error).slice(0,120));}
  }
@@ -2110,8 +2111,11 @@ async function searchRootHistoricalBackup(asset){
    if(!response.ok)continue;
    const declared=Number(response.headers.get('content-length')||0);if(declared>60*1024*1024)continue;
    const raw=await response.text();if(new TextEncoder().encode(raw).byteLength>60*1024*1024)continue;
-   const backup=JSON.parse(raw);if(backup?.version!==STORAGE_SCHEMA||!backup.sets||typeof backup.sets!=='object')continue;
+   const backup=JSON.parse(raw);
+   if(backup?.version!==STORAGE_SCHEMA||!backup.sets||typeof backup.sets!=='object'){log('info','Root-Backup '+path+': Schema oder Datenstruktur inkompatibel.');continue;}
+   if(!backup.sets[asset]){log('info','Root-Backup '+path+': kein Datensatz für '+asset+'.');continue;}
    if(await mergeHistoricalAssetFromBackup(backup,asset,'Root-Backup: '+path))return {path,bars:state.sets[asset].bars.length,last:state.sets[asset].bars.at(-1).date};
+   log('info','Root-Backup '+path+': Datensatz für '+asset+' nicht übernommen (Datenalter, Mindesthistorie oder laufende Operation).');
   }catch(error){if(error?.name!=='AbortError')log('info','Root-Backup '+path+': '+String(error?.message||error).slice(0,160));}
  }
  return null;
@@ -2131,7 +2135,9 @@ async function preflightHistoricalData(){
  if(!state.sets?.[asset]&&SNAPSHOTS?.[asset]?.bars?.length>=51){
   const snapshot=SNAPSHOTS[asset],previous={sets:state.sets,results:state.results,parents:state.parents};
   try{
-   await install(snapshot.bars,snapshot.source,snapshot.basis);active().snapshotRetrievedAt=snapshot.retrieved_at;renderMarketHealth();await save();
+   await install(snapshot.bars,snapshot.source,snapshot.basis);
+   const installed=state.sets?.[asset];if(!installed)throw Error('Snapshot-Installation lieferte keinen Datensatz für '+asset+'.');
+   installed.snapshotRetrievedAt=snapshot.retrieved_at||null;renderMarketHealth();await save();
    if(preflight)preflight.textContent='● '+asset+': '+active().bars.length+' Bars aus eingebettetem historischen Snapshot · '+active().bars.at(-1).date+'.';
    message('Echte mitgelieferte '+asset+'-Historie bis '+active().bars.at(-1).date+' geladen. „Trainieren & prüfen“ startet die lokale Berechnung.','ok');return {status:'snapshot',bars:active().bars.length};
   }catch(error){
