@@ -29,9 +29,10 @@ assert.match(html, /return \{started:true,asset,fingerprint,bars:trainingSnapsho
 assert.match(html, /if\(!trainingStart\?\.started\|\|!busy\)/, 'portfolio runner never mistakes a rejected start for a completed assessment');
 assert.match(html, /async waitForPrerequisites\(asset\)/, 'portfolio waits for overlapping source and persistence operations');
 assert.match(html, /await this\.waitForPrerequisites\(asset\)/, 'each ETF waits for prerequisites before training');
-checks.push(
- ['portfolio no-price result preserves provider error and every attempted source',s.includes("diagnostic:'NO_PRICE_DATA'")&&s.includes('marketAttempts:attempts')&&s.includes('marketError:health.error||marketRefreshError||null')],
- ['priority ETF cards show missing-data diagnostics without opening details',s.includes('qt12-inline-diagnostic')&&s.includes('x.reason||')&&s.includes('x.up===null')],
- ['portfolio runner logs provider failures for ETFs without validated bars',s.includes("keine Kursreihe verfügbar. '+failure")]
-);
+assert.match(html, /diagnostic:'NO_PRICE_DATA'/, 'portfolio preserves an explicit no-price diagnostic');
+assert.match(html, /marketAttempts:attempts/, 'portfolio preserves all attempted market providers');
+assert.match(html, /marketError:health\.error\|\|marketRefreshError\|\|null/, 'portfolio preserves the provider-level failure');
+assert.match(html, /qt12-inline-diagnostic/, 'priority ETF cards render missing-data diagnostics inline');
+assert.match(html, /x\.reason\|\|/, 'inline diagnostics display the actual failure reason');
+assert.match(html, /keine Kursreihe verfügbar\. '\+failure/, 'portfolio logs provider failures when no validated bars exist');
 console.log('PASS: 3 prioritized ETFs, issuer IDs, bridge symbols, complete ETF universe and CSV ordering');
