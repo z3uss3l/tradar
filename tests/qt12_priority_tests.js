@@ -54,4 +54,18 @@ assert.match(html, /marketError:health\.error\|\|marketRefreshError\|\|null/, 'p
 assert.match(html, /qt12-inline-diagnostic/, 'priority ETF cards render missing-data diagnostics inline');
 assert.match(html, /x\.reason\|\|/, 'inline diagnostics display the actual failure reason');
 assert.match(html, /keine Kursreihe verfügbar\. '\+failure/, 'portfolio logs provider failures when no validated bars exist');
+
+for (const [asset, isin] of [
+  ['EUNL.DE', 'IE00B4L5Y983'],
+  ['XMAW.DE', 'IE00BGHQ0G80'],
+  ['IQQE.DE', 'IE00B0M63177'],
+]) {
+  assert.ok(html.includes(`isin:'${isin}'`), `${asset} has an ISIN for provider resolution`);
+}
+assert.match(html, /twelveInstrument='symbol='\+encodeURIComponent\(sym\)/, 'Twelve Data keeps normal ticker lookup for non-ISIN assets');
+assert.match(html, /twelveInstrument='isin='\+encodeURIComponent\(meta\.isin\)/, 'German priority ETFs resolve Twelve Data by their unique ISIN');
+assert.match(html, /time_series\?'+twelveInstrument\+exchange\+'&interval=1day&outputsize=2000/, 'Twelve Data requests the resolved ETF ISIN with XETRA MIC');
+assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=full/, 'Alpha Vantage uses the full-history endpoint only for a model-eligible dataset');
+assert.doesNotMatch(html, /return \['full','compact'\]\.map\(size=>\(\{p,sym,source:'Alpha Vantage'/, 'Alpha Vantage does not burn a second free-tier request after a premium-only full request');
+
 console.log('PASS: all 16 ETFs, deterministic priority order, per-ETF refresh/training/assessment, diagnostics and CSV ordering');
