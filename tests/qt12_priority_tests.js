@@ -24,4 +24,7 @@ assert.match(html, /if\(!options\.assetOnly\)await fetchQualityFeeds\(asset,epoc
 assert.match(html, /!options\.assetOnly\|\|assetKeys\.includes\(k\)/, 'subsequent ETF passes still fetch asset-specific news categories');
 assert.match(html, /assetOnly:globalSourcesLoaded/, 'portfolio runner switches to asset-only source refresh after the first ETF');
 assert.match(html, /onProgress:progress=>/, 'portfolio runner exposes granular source progress');
+assert.match(html, /const rejectStart=reason=>\{if\(portfolioRun\)throw Error\(reason\)/, 'portfolio training start failures are propagated');
+assert.match(html, /return \{started:true,asset,fingerprint,bars:trainingSnapshot\.bars\.length,runId:recoveryRunId\}/, 'training worker startup returns an explicit acknowledgement');
+assert.match(html, /if\(!trainingStart\?\.started\|\|!busy\)/, 'portfolio runner never mistakes a rejected start for a completed assessment');
 console.log('PASS: 3 prioritized ETFs, issuer IDs, bridge symbols, complete ETF universe and CSV ordering');
