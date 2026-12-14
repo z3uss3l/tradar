@@ -28,14 +28,14 @@ assert.deepEqual(
   'the exact 16-ETF processing order is deterministic'
 );
 const runner = html.slice(html.indexOf('async run(){if(this.running||trainingStarting'), html.indexOf("$('qt12RefreshData').addEventListener"));
-assert.match(runner, /for\\(const asset of this\\.etfs\\)/, 'portfolio iterates every ETF in the registry');
-assert.match(runner, /await loadMarket\\(\\{portfolioRun:true\\}\\)/, 'each ETF refreshes its own market data');
-assert.match(runner, /await this\\.waitForPrerequisites\\(asset\\)/, 'each ETF waits for its own prerequisites');
-assert.match(runner, /startTrain\\(\\{portfolioRun:true\\}\\)/, 'each ETF starts a fresh model training run');
-assert.match(runner, /trainingStart\\.asset!==asset/, 'training acknowledgement must match the ETF currently processed');
-assert.match(runner, /await this\\.waitForTraining\\(asset,before\\)/, 'each ETF waits for its own training result');
-assert.match(runner, /const recommendation=this\\.assess\\(asset\\)/, 'each completed ETF is assessed individually');
-assert.match(runner, /rows:this\\.etfs\\.map\\(a=>/, 'final monitor contains a row for every ETF, including failures');
+assert.match(runner, /for\(const asset of this\.etfs\)/, 'portfolio iterates every ETF in the registry');
+assert.match(runner, /await loadMarket\(\{portfolioRun:true\}\)/, 'each ETF refreshes its own market data');
+assert.match(runner, /await this\.waitForPrerequisites\(asset\)/, 'each ETF waits for its own prerequisites');
+assert.match(runner, /startTrain\(\{portfolioRun:true\}\)/, 'each ETF starts a fresh model training run');
+assert.match(runner, /trainingStart\.asset!==asset/, 'training acknowledgement must match the ETF currently processed');
+assert.match(runner, /await this\.waitForTraining\(asset,before\)/, 'each ETF waits for its own training result');
+assert.match(runner, /const recommendation=this\.assess\(asset\)/, 'each completed ETF is assessed individually');
+assert.match(runner, /rows:this\.etfs\.map\(a=>/, 'final monitor contains a row for every ETF, including failures');
 assert.match(html, /regularRows=rows\.filter\(x=>!ETF_PRIORITY\.includes\(x\.asset\)\)/, 'regular ETF table remains');
 assert.match(html, /QT12\.etfs\.map\(a=>/, 'CSV export consumes full ordered ETF universe');
 assert.match(html, /async function loadSources\(retryOnly=false,options=\{\}\)/, 'source loader accepts portfolio-scoped options');
