@@ -27,4 +27,6 @@ assert.match(html, /onProgress:progress=>/, 'portfolio runner exposes granular s
 assert.match(html, /const rejectStart=reason=>\{if\(portfolioRun\)throw Error\(reason\)/, 'portfolio training start failures are propagated');
 assert.match(html, /return \{started:true,asset,fingerprint,bars:trainingSnapshot\.bars\.length,runId:recoveryRunId\}/, 'training worker startup returns an explicit acknowledgement');
 assert.match(html, /if\(!trainingStart\?\.started\|\|!busy\)/, 'portfolio runner never mistakes a rejected start for a completed assessment');
+assert.match(html, /async waitForPrerequisites\(asset\)/, 'portfolio waits for overlapping source and persistence operations');
+assert.match(html, /await this\.waitForPrerequisites\(asset\)/, 'each ETF waits for prerequisites before training');
 console.log('PASS: 3 prioritized ETFs, issuer IDs, bridge symbols, complete ETF universe and CSV ordering');
