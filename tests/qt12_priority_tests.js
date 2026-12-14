@@ -20,6 +20,22 @@ assert.match(html, /etfs:\[\.\.\.ETF_PRIORITY,\.\.\.Object\.entries\(ASSETS\)/, 
 const assetRegistry = html.match(/ASSETS=\{([\s\S]*?)\};/)?.[1] || '';
 const etfCount = [...assetRegistry.matchAll(/(?:'([^']+)'|([A-Z][A-Z0-9.]*)):\[[^\]]*?'etf'/g)].length;
 assert.equal(etfCount, 16, 'the complete ETF universe contains exactly 16 ETFs');
+const registryOrder = [...assetRegistry.matchAll(/(?:'([^']+)'|([A-Z][A-Z0-9.]*)):\\[[^\\]]*?'etf'/g)].map(x => x[1] || x[2]);
+assert.equal(new Set(registryOrder).size, 16, 'ETF registry contains no duplicate symbols');
+assert.deepEqual(
+  [...expected, ...registryOrder.filter(asset => !expected.includes(asset))],
+  ['EUNL.DE', 'XMAW.DE', 'IQQE.DE', 'SPY', 'QQQ', 'IWM', 'DIA', 'VTI', 'VOO', 'ARKK', 'XLF', 'XLK', 'XLE', 'GLD', 'TLT', 'VWCE.DE'],
+  'the exact 16-ETF processing order is deterministic'
+);
+const runner = html.slice(html.indexOf('async run(){if(this.running||trainingStarting'), html.indexOf("$('qt12RefreshData').addEventListener"));
+assert.match(runner, /for\\(const asset of this\\.etfs\\)/, 'portfolio iterates every ETF in the registry');
+assert.match(runner, /await loadMarket\\(\\{portfolioRun:true\\}\\)/, 'each ETF refreshes its own market data');
+assert.match(runner, /await this\\.waitForPrerequisites\\(asset\\)/, 'each ETF waits for its own prerequisites');
+assert.match(runner, /startTrain\\(\\{portfolioRun:true\\}\\)/, 'each ETF starts a fresh model training run');
+assert.match(runner, /trainingStart\\.asset!==asset/, 'training acknowledgement must match the ETF currently processed');
+assert.match(runner, /await this\\.waitForTraining\\(asset,before\\)/, 'each ETF waits for its own training result');
+assert.match(runner, /const recommendation=this\\.assess\\(asset\\)/, 'each completed ETF is assessed individually');
+assert.match(runner, /rows:this\\.etfs\\.map\\(a=>/, 'final monitor contains a row for every ETF, including failures');
 assert.match(html, /regularRows=rows\.filter\(x=>!ETF_PRIORITY\.includes\(x\.asset\)\)/, 'regular ETF table remains');
 assert.match(html, /QT12\.etfs\.map\(a=>/, 'CSV export consumes full ordered ETF universe');
 assert.match(html, /async function loadSources\(retryOnly=false,options=\{\}\)/, 'source loader accepts portfolio-scoped options');
@@ -38,4 +54,4 @@ assert.match(html, /marketError:health\.error\|\|marketRefreshError\|\|null/, 'p
 assert.match(html, /qt12-inline-diagnostic/, 'priority ETF cards render missing-data diagnostics inline');
 assert.match(html, /x\.reason\|\|/, 'inline diagnostics display the actual failure reason');
 assert.match(html, /keine Kursreihe verfügbar\. '\+failure/, 'portfolio logs provider failures when no validated bars exist');
-console.log('PASS: 3 prioritized ETFs, issuer IDs, bridge symbols, complete ETF universe and CSV ordering');
+console.log('PASS: all 16 ETFs, deterministic priority order, per-ETF refresh/training/assessment, diagnostics and CSV ordering');
