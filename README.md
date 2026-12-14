@@ -1,4 +1,4 @@
-# QuantTrend 12.4.9
+# QuantTrend 12.5.0
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
