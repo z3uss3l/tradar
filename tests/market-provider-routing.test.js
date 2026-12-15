@@ -19,7 +19,7 @@ const elements={
 };
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
-  ETF_META:{'EUNL.DE':{exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{exchangeSymbol:'XMAW',twelveMic:'XHAM'},'IQQE.DE':{exchangeSymbol:'IQQE',twelveMic:'XETR'}},
+  ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XHAM'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR'}},
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
   marketSymbol:(asset,p,override='')=>override||asset,
@@ -40,8 +40,8 @@ assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX')
   'Alpha Vantage receives its XETRA suffix');
 assert.equal(new URL(alpha[0].url).searchParams.get('outputsize'),'compact',
   'Alpha Vantage never requests premium-only full history on the free route');
-assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
-  'Twelve Data receives the actual exchange ticker, not an ISIN query');
+assert.equal(new URL(twelve[0].url).searchParams.get('isin'),'IE00B4L5Y983',
+  'Twelve Data resolves the German ETF by its unique ISIN');
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
   'Twelve Data receives the documented XETRA MIC code');
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
@@ -49,7 +49,7 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XH
   vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
   const route=context.__routes.find(r=>r.p==='twelve');
   assert.ok(route,'Twelve Data route exists for '+asset);
-  assert.equal(new URL(route.url).searchParams.get('symbol'),symbol,asset+' uses its exchange ticker');
+  assert.equal(new URL(route.url).searchParams.get('isin'),context.ETF_META[asset].isin,asset+' resolves through its unique ISIN');
   assert.equal(new URL(route.url).searchParams.get('mic_code'),mic,asset+' uses its verified provider MIC');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
