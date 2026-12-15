@@ -19,6 +19,7 @@ const elements={
 };
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
+  ETF_PRIORITY:['EUNL.DE','XMAW.DE','IQQE.DE'],
   ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XHAM'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR'}},
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
