@@ -3351,7 +3351,7 @@ function bindV113(){
 <script>
 'use strict';
 /* QuantTrend 12 recommendation layer. Uses the existing causal, per-asset model pipeline. */
-const QT12={version:'12.5.12',signalEdgeThreshold:.05,signalMinDirectionalProbability:.40,running:false,stop:false,priority:ETF_PRIORITY.slice(),etfs:[...ETF_PRIORITY,...Object.entries(ASSETS).filter(([k,v])=>v[1]==='etf'&&!ETF_PRIORITY.includes(k)).map(([k])=>k)],
+const QT12={version:'12.5.13',signalEdgeThreshold:.05,signalMinDirectionalProbability:.40,running:false,stop:false,priority:ETF_PRIORITY.slice(),etfs:[...ETF_PRIORITY,...Object.entries(ASSETS).filter(([k,v])=>v[1]==='etf'&&!ETF_PRIORITY.includes(k)).map(([k])=>k)],
  delay:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
  forecastSignal(up,down){if(!Number.isFinite(up)||!Number.isFinite(down))return 'NO_SIGNAL';const edge=up-down;if(up>=this.signalMinDirectionalProbability&&edge>=this.signalEdgeThreshold)return 'BUY';if(down>=this.signalMinDirectionalProbability&&edge<=-this.signalEdgeThreshold)return 'SELL';return 'HOLD';},
  currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];const validP=p=>Array.isArray(p)&&p.length===3&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&Math.abs(p.reduce((a,b)=>a+b,0)-1)<=1e-5;return r&&set&&r.version===E.RESULT_VERSION&&r.fingerprint===set.fingerprint&&r.source===set.source&&r.basis===set.basis&&Array.isArray(r.oos)&&r.oos.length===5&&Array.isArray(r.currentP)&&r.currentP.length===5&&r.currentP.every(validP)&&validP(r.p)&&Array.isArray(r.ensemble)?r:null;},
