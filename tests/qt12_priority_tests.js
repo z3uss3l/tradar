@@ -73,6 +73,9 @@ assert.ok(html.includes("twelveInstrument='isin='+encodeURIComponent(meta.isin)"
 assert.ok(html.includes("&interval=1day&outputsize=2000"), 'Twelve Data requests a 2000-bar daily history');
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&checked\.bars\.length<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
 assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=compact/, 'Alpha Vantage free-tier route is explicitly limited to compact history');
-assert.match(html, /Historie unzureichend für ETF-Training/, 'short Alpha Vantage history is reported as insufficient rather than accepted as a training dataset');
+assert.match(html, /Historie unzureichend für Prioritäts-ETF/, 'short Alpha Vantage history is rejected before installation and the next provider is tried');
+assert.match(html, /await loadMarket\(\);const currentSet=state\.sets\?\.\[asset\]/, 'manual priority refresh evaluates the returned data after the shared validation gate');
+assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get\(asset\)===currentSet\.fingerprint/, 'priority refresh success requires at least 500 current live bars');
+assert.match(html, /Live aktualisiert · trainingsfähig/, 'priority status distinguishes model-eligible live data from short cached history');
 
 console.log('PASS: all 16 ETFs, deterministic priority order, per-ETF refresh/training/assessment, diagnostics and CSV ordering');
