@@ -19,7 +19,7 @@ const elements={
 };
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
-  ETF_META:{'EUNL.DE':{exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{exchangeSymbol:'XMAW',twelveMic:'XHAM'},'IQQE.DE':{exchangeSymbol:'IQQE',twelveMic:'XETR'}},
+  ETF_META:{'EUNL.DE':{exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{exchangeSymbol:'XMAW',twelveMic:'XHAM'},'IQQE.DE':{exchangeSymbol:'IQQE',twelveMic:'XHAM'}},
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
   marketSymbol:(asset,p,override='')=>override||asset,
@@ -45,7 +45,7 @@ assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
   'Twelve Data receives the documented XETRA MIC code');
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
-for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XHAM'],['IQQE.DE','IQQE','XETR']]){
+for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XHAM'],['IQQE.DE','IQQE','XHAM']]){
   vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
   const route=context.__routes.find(r=>r.p==='twelve');
   assert.ok(route,'Twelve Data route exists for '+asset);
