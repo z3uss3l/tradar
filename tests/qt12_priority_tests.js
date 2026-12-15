@@ -34,6 +34,8 @@ assert.deepEqual(
 const runner = html.slice(html.indexOf('async run(){if(this.running||trainingStarting'), html.indexOf("$('qt12RefreshData').addEventListener"));
 assert.match(runner, /for\(const asset of this\.etfs\)/, 'portfolio iterates every ETF in the registry');
 assert.match(runner, /await loadMarket\(\{portfolioRun:true\}\)/, 'each ETF refreshes its own market data');
+assert.match(html, /await loadMarket\(\);const currentSet=state\.sets\?\.\[asset\]/, 'priority refresh counts only the validated current market result');
+assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get\(asset\)===currentSet\.fingerprint/, 'priority refresh success requires at least 500 current live bars');
 assert.match(runner, /await this\.waitForPrerequisites\(asset\)/, 'each ETF waits for its own prerequisites');
 assert.match(runner, /startTrain\(\{portfolioRun:true\}\)/, 'each ETF starts a fresh model training run');
 assert.match(runner, /trainingStart\.asset!==asset/, 'training acknowledgement must match the ETF currently processed');
