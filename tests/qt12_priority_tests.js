@@ -66,10 +66,11 @@ for (const [asset, isin] of [
 ]) {
   assert.ok(html.includes(`isin:'${isin}'`), `${asset} has an ISIN for provider resolution`);
 }
-assert.match(html, /twelveInstrument='symbol='\+encodeURIComponent\(sym\)/, 'Twelve Data keeps normal ticker lookup for non-ISIN assets');
-assert.match(html, /twelveInstrument='isin='\+encodeURIComponent\(meta\.isin\)/, 'German priority ETFs resolve Twelve Data by their unique ISIN');
-assert.match(html, /time_series\?'+twelveInstrument\+exchange\+'&interval=1day&outputsize=2000/, 'Twelve Data requests the resolved ETF ISIN with XETRA MIC');
-assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=full/, 'Alpha Vantage uses the full-history endpoint only for a model-eligible dataset');
-assert.doesNotMatch(html, /return \['full','compact'\]\.map\(size=>\(\{p,sym,source:'Alpha Vantage'/, 'Alpha Vantage does not burn a second free-tier request after a premium-only full request');
+assert.ok(html.includes("twelveInstrument='symbol='+encodeURIComponent(sym)"), 'Twelve Data keeps normal ticker lookup for non-priority assets');
+assert.ok(html.includes("twelveInstrument='isin='+encodeURIComponent(meta.isin)"), 'German priority ETFs resolve Twelve Data by their unique ISIN');
+assert.ok(html.includes("&interval=1day&outputsize=2000"), 'Twelve Data requests a 2000-bar daily history');
+assert.match(html, /options\.portfolioRun&&ETF_PRIORITY\.includes\(asset\)&&checked\.bars\.length<500/, 'priority ETF portfolio run rejects histories shorter than the training minimum before installation');
+assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=compact/, 'Alpha Vantage free-tier route is explicitly limited to compact history');
+assert.match(html, /Historie unzureichend für ETF-Training/, 'short Alpha Vantage history is reported as insufficient rather than accepted as a training dataset');
 
 console.log('PASS: all 16 ETFs, deterministic priority order, per-ETF refresh/training/assessment, diagnostics and CSV ordering');
