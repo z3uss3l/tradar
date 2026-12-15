@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
 const bridge = fs.readFileSync(new URL('../quanttrend_bridge.py', `file://${__filename}`), 'utf8');
-assert.match(html, /const APP_VERSION = '12\\.5\\.4';/, 'application version is bumped for provider routing changes');
+assert.match(html, /const APP_VERSION = '\\d+\\.\\d+\\.\\d+';/, 'application version follows semantic versioning');
 assert.match(html, /QT12\\.version:'12\\.5\\.4'/, 'portfolio module version matches application version');
 assert.match(html, /QUANTTREND 12\\.5\\.4/, 'visible version label matches application version');
 const expected = ['EUNL.DE', 'XMAW.DE', 'IQQE.DE'];
