@@ -78,7 +78,7 @@ assert.match(html, /await loadMarket\(\);const currentSet=state\.sets\?\.\[asset
 assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get\(asset\)===currentSet\.fingerprint/, 'priority refresh success requires at least 500 current live bars');
 assert.match(html, /Live aktualisiert · trainingsfähig/, 'priority status distinguishes model-eligible live data from short cached history');
 
-assert.match(html, /selected==='auto'&&ETF_PRIORITY\.includes\(asset\)\)list=\[\.\.\.\(keyFor\('twelve'\)\?\['twelve'\]:\[\]\)/, 'automatic priority ETF refresh tries Twelve Data before rate-limited Yahoo');
+assert.match(html, /selected==='auto'&&ETF_PRIORITY\.includes\(asset\)\)\{list=\[\.\.\.\(keyFor\('twelve'\)\?\['twelve'\]:\[\]\)/, 'automatic priority ETF refresh tries Twelve Data before rate-limited Yahoo');
 assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.isin)"), 'ISIN resolution is not incorrectly restricted by a possibly mismatched MIC code');
 assert.match(html, /diagnostic:'INSUFFICIENT_HISTORY'/, 'portfolio run explicitly marks retained short histories as insufficient');
 assert.match(html, /if\(set\.bars\.length<minimumBars\)[\s\S]*?continue;/, 'portfolio run skips training when retained history is below the exact training requirement');
