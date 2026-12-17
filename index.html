@@ -1170,11 +1170,12 @@ async function storageInit(){
  }
 }
 async function writeIndexedState(copy){
+ copy=structuredClone(copy);for(const set of Object.values(copy.sets||{}))if(Array.isArray(set.bars)&&set.bars.length&&!set.fingerprint)set.fingerprint=await hashData(set.bars);
  await new Promise((resolve,reject)=>{
   let tx;
   try{tx=db.transaction(['state','marketData'],'readwrite');}catch(error){reject(error);return;}
   const store=tx.objectStore('state'),marketStore=tx.objectStore('marketData'),metaRequest=store.get('__qt_meta__'),pendingFingerprints={};
-  const persisted=structuredClone(copy);
+  const persisted=copy;
   for(const [asset,set] of Object.entries(persisted.sets||{})){
    if(!Array.isArray(set.bars)||!set.bars.length)continue;
    if(marketDataFingerprints[asset]!==set.fingerprint){

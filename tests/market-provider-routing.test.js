@@ -70,4 +70,21 @@ for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yahoo','stooq'].filter((p,i,a)=>a.indexOf(p)===i),
   'Without API keys, Yahoo Finance and Stooq remain the automatic ETF routes');
-console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
+// Incremental refreshes request only the last seven days plus an overlap, not the full five-year history.
+{
+ const source=html.slice(html.indexOf('function marketDataFresh('),html.indexOf('\nasync function loadMarket',html.indexOf('function marketDataFresh(')));
+ const context={dateNow:()=> '2026-12-17',URL,Date};
+ vm.runInNewContext(source+'\nthis.__incremental=incrementalMarketRoute;',context);
+ const last='2026-12-10';
+ const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
+ assert.equal(yahoo.incremental,true);
+ assert.equal(new URL(yahoo.url).searchParams.has('range'),false);
+ assert.equal(Number(new URL(yahoo.url).searchParams.get('period1')),Math.floor(Date.parse('2026-12-03T00:00:00Z')/1000));
+ const stooq=context.__incremental({p:'stooq',url:'https://stooq.com/q/d/l/?s=eunl.de&i=d'},last);
+ assert.equal(new URL(stooq.url).searchParams.get('d1'),'20261203');
+ assert.equal(new URL(stooq.url).searchParams.get('d2'),'20261217');
+ const twelve=context.__incremental({p:'twelve',url:'https://api.twelvedata.com/time_series?interval=1day&outputsize=5000&symbol=EUNL'},last);
+ assert.equal(new URL(twelve.url).searchParams.get('start_date'),'2026-12-03');
+ assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
+}
+\nconsole.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
