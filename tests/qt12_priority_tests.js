@@ -69,7 +69,7 @@ for (const [asset, isin] of [
   assert.ok(html.includes(`isin:'${isin}'`), `${asset} has an ISIN for provider resolution`);
 }
 assert.ok(html.includes("url:base+'&symbol='+enc"), 'Twelve Data keeps normal ticker lookup for non-priority assets');
-assert.ok(html.includes("twelveInstrument='isin='+encodeURIComponent(meta.isin)"), 'German priority ETFs resolve Twelve Data by their unique ISIN');
+assert.ok(html.includes("url:base+'&isin='+encodeURIComponent(meta.isin)"), 'German priority ETFs resolve Twelve Data by their unique ISIN');
 assert.ok(html.includes("&interval=1day&outputsize=2000"), 'Twelve Data requests a 2000-bar daily history');
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&checked\.bars\.length<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
 assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=compact/, 'Alpha Vantage free-tier route is explicitly limited to compact history');
