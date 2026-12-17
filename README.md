@@ -1,8 +1,8 @@
-# QuantTrend 12.5.19
+# QuantTrend 12.5.20
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.19  
+**Aktueller Main-Stand:** 12.5.20  
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -13,6 +13,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 - ETF-Dashboard mit priorisierter Asset-Auswertung, Portfolio- und Risikobewertung sowie konservativem Backtest.
 - Ereignis- und Nachrichtenanalyse mit Quellen- und Datenqualitätsdiagnostik.
 - Lokale Persistenz mit versionierten Checkpoints, Integritätsprüfung und Wiederherstellung.
+- Separater IndexedDB-Marktdatenbestand: historische OHLCV-Reihen werden einmalig übernommen und danach inkrementell fortgeschrieben; Analysen lesen den lokalen Bestand ohne erneuten Vollabruf.
 - Research Lab zur isolierten Shadow-Evaluation vorhandener Out-of-sample-Prognosen; keine automatische Modellpromotion.
 - Optionale lokale Market-Data-Bridge sowie kontrollierter PHP-Relay für freigegebene öffentliche HTTPS-Datenquellen.
 - Optionale private JSON-Synchronisierung über PHP; standardmässig deaktiviert.
