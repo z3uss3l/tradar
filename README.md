@@ -1,14 +1,20 @@
-# QuantTrend 12.5.2
+# QuantTrend 12.5.16
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
+
+**Aktueller Main-Stand:** 12.5.16  
+**Produktiver Einstiegspunkt:** `index.html`  
+**Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
 ## Kernfunktionen
 
 - Fünf lokale Basismodelle mit Walk-Forward-Validierung und kalibrierten Wahrscheinlichkeiten.
 - Regimeadaptive Modellkombination, Conformal-/Unsicherheitsdiagnostik und kausale Marktmerkmale.
-- ETF-Dashboard, Portfolio- und Risikobewertung sowie konservativer Backtest.
+- ETF-Dashboard mit priorisierter Asset-Auswertung, Portfolio- und Risikobewertung sowie konservativem Backtest.
 - Ereignis- und Nachrichtenanalyse mit Quellen- und Datenqualitätsdiagnostik.
 - Lokale Persistenz mit versionierten Checkpoints, Integritätsprüfung und Wiederherstellung.
+- Research Lab zur isolierten Shadow-Evaluation vorhandener Out-of-sample-Prognosen; keine automatische Modellpromotion.
+- Optionale lokale Market-Data-Bridge sowie kontrollierter PHP-Relay für freigegebene öffentliche HTTPS-Datenquellen.
 - Optionale private JSON-Synchronisierung über PHP; standardmässig deaktiviert.
 
 ## Repository-Struktur
@@ -16,16 +22,20 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 | Pfad | Verantwortung |
 |---|---|
 | `index.html` | Browseranwendung und produktiver Modell-/Entscheidungsfluss |
-| `events.php`, `event_catalog.json` | Ereignisintelligenz |
-| `relay.php` | kontrollierter Same-Origin-Relay |
+| `research-lab.js`, `research-lab-worker.js` | isolierte Shadow-Evaluation im Web Worker |
+| `events.php`, `event_catalog.json` | Ereignisintelligenz und validierter Ereigniskatalog |
+| `relay.php` | kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele |
 | `state-sync.php` | optionale private State-Synchronisierung |
-| `quanttrend_bridge.py` | lokaler Daten-/Markt-Bridge-Prozess |
+| `quanttrend_bridge.py` | lokale, read-only Daten-/Markt-Bridge |
+| `start_quanttrend_bridge.sh`, `start_quanttrend_bridge.bat` | Startskripte für Linux/macOS-Shell und Windows |
 | `backup.html` | browserseitiger Export und Wiederherstellung |
 | `.github/workflows/` | Regressionstests und Deployment |
-| `tests/` | automatisierte Engine-, UI-, Persistenz- und PHP-Tests |
+| `tests/` | automatisierte Engine-, UI-, Datenrouting-, Persistenz- und PHP-Tests |
 | `docs/` | Architektur, Betrieb, Testberichte und archivierte Entwicklungsunterlagen |
 
 ## Entwicklung und Tests
+
+Voraussetzungen: Node.js für JavaScript-Tests, PHP 8.1+ für PHP-Syntax- und Integrationstests. Der Browser-Persistenztest benötigt die in der CI installierten Playwright-Abhängigkeiten.
 
 ```bash
 for file in tests/*.js; do node --check "$file"; done
@@ -34,16 +44,19 @@ node tests/qt12_dependency_tests.js
 node tests/qt12_priority_tests.js
 node tests/qt12_dashboard_integration_tests.js
 node tests/quanttrend-adaptive.test.js
+node tests/market-provider-routing.test.js
+node tests/market-backup-freshness.test.js
+node tests/research-lab.test.js
 php -l events.php && php -l relay.php && php -l state-sync.php
 php tests/events-regression.php
 php tests/state_sync_integration.php
 ```
 
-Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein grüner Testlauf belegt technische Eigenschaften, nicht die Profitabilität einer Strategie.
+Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein grüner Testlauf belegt technische Eigenschaften, nicht die Profitabilität einer Strategie. Live-Datenverfügbarkeit, Provider-Limits, API-Zugangsdaten und produktive Hosting-Konfiguration müssen separat in der jeweiligen Laufzeitumgebung geprüft werden.
 
 ## Sicherheits- und Entscheidungsgrenze
 
-QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keine Orderausführung. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert.
+QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
 
 ## Dokumentation
 
@@ -53,3 +66,5 @@ QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keine Orderausf�
 - [Dokumentationsindex](docs/README.md)
 - [Deployment mit GitHub Pages](docs/github-pages-deployment.md)
 - [Archivierte Entwicklungsstände](docs/archive/)
+
+Archivierte Release-Notizen, Audits und Testberichte dokumentieren historische Stände. Ihre Versionsnummern werden nicht auf die aktuelle Produktversion umgeschrieben.
