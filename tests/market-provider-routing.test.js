@@ -20,7 +20,7 @@ const elements={
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
   ETF_PRIORITY:['EUNL.DE','XMAW.DE','IQQE.DE'],
-  ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XHAM'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR'}},
+  ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XETR'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR'}},
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
   marketSymbol:(asset,p,override='')=>override||asset,
@@ -54,4 +54,9 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XE
   assert.equal(new URL(route.url).searchParams.get('mic_code'),mic,asset+' uses its verified provider MIC');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
+// No API keys: the two keyless public providers must remain routable.
+for(const id of ['twelveKey','alphaKey'])elements[id].value='';
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
+assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yahoo','stooq'].filter((p,i,a)=>a.indexOf(p)===i),
+  'Without API keys, Yahoo Finance and Stooq remain the automatic ETF routes');
 console.log('Market provider routing: EUNL/XETR, XMAW/XHAM and IQQE/XETR routes passed');
