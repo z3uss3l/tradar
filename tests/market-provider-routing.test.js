@@ -87,4 +87,4 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(new URL(twelve.url).searchParams.get('start_date'),'2026-12-03');
  assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
 }
-\nconsole.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
+console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
