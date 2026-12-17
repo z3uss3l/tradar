@@ -121,6 +121,31 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(migrated,{inline:0,external:600},'legacy migration must leave a compact state record and complete market store');
    await ctx.close();
   }
+  // A failed IndexedDB write must not close the database or fall back to an oversized localStorage copy.
+  {
+   const ctx=await context(),page=await open(ctx);
+   const result=await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,prototype=IDBObjectStore.prototype,original=prototype.put;
+    const close=100+Math.random();t.getState().sets.SPY={bars:[{date:'2026-01-01',open:close,high:close+1,low:close-1,close,volume:1000}],source:'failure-fixture',basis:'raw',fingerprint:'forced-failure-'+Date.now()};
+    prototype.put=function(...args){
+     if(this.name==='marketData')throw new DOMException('simulated quota exhaustion','QuotaExceededError');
+     return original.apply(this,args);
+    };
+    let rejected=false,errorName='';
+    try{await t.save();}catch(error){rejected=true;errorName=error.name;}
+    const retained=t.hasDatabase();
+    const status=document.querySelector('#storage')?.textContent||'';
+    prototype.put=original;
+    await t.save();
+    return {rejected,errorName,retained,status,healthyAfterRetry:t.hasDatabase()};
+   });
+   assert.equal(result.rejected,true,'failed IndexedDB transaction must reject');
+   assert.equal(result.errorName,'QuotaExceededError','original storage error must remain visible');
+   assert.equal(result.retained,true,'failed transaction must not close IndexedDB');
+   assert.match(result.status,/IndexedDB-Schreibfehler/,'UI must identify the actual primary-store failure');
+   assert.equal(result.healthyAfterRetry,true,'database remains available for a later successful retry');
+   await ctx.close();
+  }
   // Checkpoint retention, integrity failure, and restore without mutating state on failure.
   {
    const ctx=await context(),page=await open(ctx);
