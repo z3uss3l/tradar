@@ -46,7 +46,7 @@ assert.equal(new URL(twelve[0].url).searchParams.get('isin'),'IE00B4L5Y983',
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
   'Twelve Data receives the documented XETRA MIC code');
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
-for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XHAM'],['IQQE.DE','IQQE','XETR']]){
+for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XETR'],['IQQE.DE','IQQE','XETR']]){
   vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
   const route=context.__routes.find(r=>r.p==='twelve');
   assert.ok(route,'Twelve Data route exists for '+asset);
