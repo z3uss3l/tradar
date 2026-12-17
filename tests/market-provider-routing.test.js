@@ -36,13 +36,15 @@ const routes=context.__routes;
 const alpha=routes.filter(r=>r.p==='alpha');
 const twelve=routes.filter(r=>r.p==='twelve');
 assert.equal(alpha.length,1,'Alpha Vantage uses one free-tier compact-history route');
-assert.equal(twelve.length,1,'Twelve Data route is available for German ETF');
+assert.equal(twelve.length,2,'Twelve Data tries both exchange symbol and ISIN for German ETF');
 assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX'),
   'Alpha Vantage receives its XETRA suffix');
 assert.equal(new URL(alpha[0].url).searchParams.get('outputsize'),'compact',
   'Alpha Vantage never requests premium-only full history on the free route');
-assert.equal(new URL(twelve[0].url).searchParams.get('isin'),'IE00B4L5Y983',
-  'Twelve Data resolves the German ETF by its unique ISIN');
+assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
+  'Twelve Data first tries the exchange symbol');
+assert.equal(new URL(twelve[1].url).searchParams.get('isin'),'IE00B4L5Y983',
+  'Twelve Data then resolves the German ETF by its unique ISIN');
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
   'Twelve Data receives the documented XETRA MIC code');
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
@@ -59,4 +61,4 @@ for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yahoo','stooq'].filter((p,i,a)=>a.indexOf(p)===i),
   'Without API keys, Yahoo Finance and Stooq remain the automatic ETF routes');
-console.log('Market provider routing: EUNL/XETR, XMAW/XHAM and IQQE/XETR routes passed');
+console.log('Market provider routing: keyless Yahoo/Stooq plus EUNL/XETR, XMAW/XETR and IQQE/XETR routes passed');
