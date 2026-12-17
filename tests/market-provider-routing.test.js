@@ -55,7 +55,7 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XE
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('symbol'),symbol,asset+' first uses its exchange symbol');
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
   assert.equal(new URL(twelveRoutes[1].url).searchParams.get('isin'),context.ETF_META[asset].isin,asset+' second route resolves through its unique ISIN');
-  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('mic_code'),mic,asset+' ISIN route uses its provider MIC');
+  assert.equal(new URL(twelveRoutes[1].url).searchParams.has('mic_code'),false,asset+' ISIN route remains unconstrained by a potentially mismatched MIC');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
 // No API keys: the two keyless public providers must remain routable.
@@ -63,4 +63,4 @@ for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yahoo','stooq'].filter((p,i,a)=>a.indexOf(p)===i),
   'Without API keys, Yahoo Finance and Stooq remain the automatic ETF routes');
-console.log('Market provider routing: keyless Yahoo/Stooq plus EUNL/XETR, XMAW/XETR and IQQE/XETR routes passed');
+console.log('Market provider routing: keyless Yahoo/Stooq plus MIC-constrained symbol routes and unconstrained ISIN fallback routes passed');
