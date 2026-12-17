@@ -39,8 +39,8 @@ assert.equal(alpha.length,1,'Alpha Vantage uses one free-tier compact-history ro
 assert.equal(twelve.length,2,'Twelve Data tries both exchange symbol and ISIN for German ETF');
 assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX'),
   'Alpha Vantage receives its XETRA suffix');
-assert.equal(new URL(alpha[0].url).searchParams.get('outputsize'),'full',
-  'Alpha Vantage requests full daily history so eligible premium keys can supply 500+ bars');
+assert.equal(new URL(alpha[0].url).searchParams.get('outputsize'),'compact',
+  'Alpha Vantage stays within the free-tier compact history limit');
 assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
   'Twelve Data first tries the exchange symbol');
 assert.equal(new URL(twelve[1].url).searchParams.get('isin'),'IE00B4L5Y983',
