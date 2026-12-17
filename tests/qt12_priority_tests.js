@@ -69,7 +69,7 @@ for (const [asset, isin] of [
   assert.ok(html.includes(`isin:'${isin}'`), `${asset} has an ISIN for provider resolution`);
 }
 assert.ok(html.includes("url:base+'&symbol='+enc"), 'Twelve Data keeps normal ticker lookup for non-priority assets');
-assert.ok(html.includes("url:base+'&isin='+encodeURIComponent(meta.isin)"), 'German priority ETFs resolve Twelve Data by their unique ISIN');
+assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.isin)"), 'German priority ETFs resolve Twelve Data by their unique ISIN');
 assert.ok(html.includes("outputsize=5000"), 'Twelve Data requests up to 5000 daily bars for priority ETF history');
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&checked\.bars\.length<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
 assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=compact/, 'Alpha Vantage free-tier route is explicitly limited to compact history');
@@ -79,7 +79,7 @@ assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get
 assert.match(html, /Live aktualisiert · trainingsfähig/, 'priority status distinguishes model-eligible live data from short cached history');
 
 assert.match(html, /selected==='auto'&&ETF_PRIORITY\.includes\(asset\)\)list=\[\.\.\.\(keyFor\('twelve'\)\?\['twelve'\]:\[\]\)/, 'automatic priority ETF refresh tries Twelve Data before rate-limited Yahoo');
-assert.ok(html.includes("url:base+'&isin='+encodeURIComponent(meta.isin)"), 'ISIN resolution is not incorrectly restricted by a possibly mismatched MIC code');
+assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.isin)"), 'ISIN resolution is not incorrectly restricted by a possibly mismatched MIC code');
 assert.match(html, /diagnostic:'INSUFFICIENT_HISTORY'/, 'portfolio run explicitly marks retained short histories as insufficient');
 assert.match(html, /if\(set\.bars\.length<minimumBars\)[\s\S]*?continue;/, 'portfolio run skips training when retained history is below the exact training requirement');
 assert.ok(html.includes('Unzureichende Historie: '), 'short-history diagnostic reports the actual bar count and required minimum');
