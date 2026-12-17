@@ -27,7 +27,8 @@ const context={
   yahooBars:()=>[],
   csv:()=>[],
   alphaBars:()=>[],
-  log:()=>{},
+  logs:[],
+  log:(level,message)=>context.logs.push(message),
   encodeURIComponent,
   URL
 };
@@ -35,16 +36,22 @@ vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',contex
 const routes=context.__routes;
 const alpha=routes.filter(r=>r.p==='alpha');
 const twelve=routes.filter(r=>r.p==='twelve');
-assert.equal(alpha.length,1,'Alpha Vantage uses one free-tier compact-history route');
+assert.equal(alpha.length,0,'Alpha Vantage compact history is excluded from automatic priority-ETF routing because 100 bars cannot satisfy the 500-bar gate');
+assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
 assert.equal(twelve.length,2,'Twelve Data tries both exchange symbol and ISIN for German ETF');
-assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX'),
-  'Alpha Vantage receives its XETRA suffix');
-assert.equal(new URL(alpha[0].url).searchParams.get('outputsize'),'compact',
-  'Alpha Vantage stays within the free-tier compact history limit');
+elements.provider.value='alpha';
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
+const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
+assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available when explicitly selected');
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
+elements.provider.value='auto';
 assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
   'Twelve Data first tries the exchange symbol');
-assert.equal(new URL(twelve[1].url).searchParams.get('isin'),'IE00B4L5Y983',
-  'Twelve Data then resolves the German ETF by its unique ISIN');
+assert.equal(new URL(twelve[1].url).searchParams.get('symbol'),'IE00B4L5Y983',
+  'Twelve Data uses the documented symbol parameter for the optional ISIN-access fallback');
+assert.equal(new URL(twelve[1].url).searchParams.has('isin'),false,
+  'Twelve Data does not send an unsupported standalone isin query parameter');
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
   'Twelve Data receives the documented XETRA MIC code');
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
@@ -54,7 +61,7 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XE
   assert.equal(twelveRoutes.length,2,'Twelve Data has symbol and ISIN fallback routes for '+asset);
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('symbol'),symbol,asset+' first uses its exchange symbol');
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
-  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('isin'),context.ETF_META[asset].isin,asset+' second route resolves through its unique ISIN');
+  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('symbol'),context.ETF_META[asset].isin,asset+' second route uses the symbol parameter for the ISIN-access fallback');
   assert.equal(new URL(twelveRoutes[1].url).searchParams.has('mic_code'),false,asset+' ISIN route remains unconstrained by a potentially mismatched MIC');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
@@ -63,4 +70,21 @@ for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yahoo','stooq'].filter((p,i,a)=>a.indexOf(p)===i),
   'Without API keys, Yahoo Finance and Stooq remain the automatic ETF routes');
-console.log('Market provider routing: keyless Yahoo/Stooq plus MIC-constrained symbol routes and unconstrained ISIN fallback routes passed');
+// Incremental refreshes request only the last seven days plus an overlap, not the full five-year history.
+{
+ const source=html.slice(html.indexOf('function marketDataFresh('),html.indexOf('\nasync function loadMarket',html.indexOf('function marketDataFresh(')));
+ const context={dateNow:()=> '2026-12-17',URL,Date};
+ vm.runInNewContext(source+'\nthis.__incremental=incrementalMarketRoute;',context);
+ const last='2026-12-10';
+ const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
+ assert.equal(yahoo.incremental,true);
+ assert.equal(new URL(yahoo.url).searchParams.has('range'),false);
+ assert.equal(Number(new URL(yahoo.url).searchParams.get('period1')),Math.floor(Date.parse('2026-12-03T00:00:00Z')/1000));
+ const stooq=context.__incremental({p:'stooq',url:'https://stooq.com/q/d/l/?s=eunl.de&i=d'},last);
+ assert.equal(new URL(stooq.url).searchParams.get('d1'),'20261203');
+ assert.equal(new URL(stooq.url).searchParams.get('d2'),'20261217');
+ const twelve=context.__incremental({p:'twelve',url:'https://api.twelvedata.com/time_series?interval=1day&outputsize=5000&symbol=EUNL'},last);
+ assert.equal(new URL(twelve.url).searchParams.get('start_date'),'2026-12-03');
+ assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
+}
+console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');

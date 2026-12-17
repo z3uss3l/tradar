@@ -6,6 +6,8 @@
 
 `index.html` enthält die UI, das produktive Modellensemble, die Risiko- und Entscheidungslogik sowie die browserseitige Persistenz. Trainingsarbeit wird in Web Workern ausgeführt. Die Anwendung ist ohne Build-Schritt auslieferbar.
 
+Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`marketData`), getrennt vom häufig gespeicherten Arbeitszustand. Der Arbeitszustand enthält nur Metadaten; beim Start werden Kursreihen lokal hydratisiert. Eine einmalige Migration übernimmt vorhandene `state.sets[*].bars`. Änderungen werden nur bei geändertem Fingerprint in den Marktdatenbestand geschrieben. Browser-Speicher bleibt geräte- und originbezogen; `navigator.storage.persist()` wird angefragt, ist aber keine geräteübergreifende Serverreplikation.
+
 ### PHP-Endpunkte
 
 - `events.php`: stateless Ereignisklassifikation mit Katalogvalidierung und Origin-Prüfung.
@@ -28,7 +30,9 @@ Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datens
 
 ## Persistenz
 
-Browser-State und optionale Server-Synchronisierung sind getrennte Ebenen. Serverwrites verwenden versionierte JSON-Envelopes und Compare-and-Swap. Ein SQLite-zu-JSON-Migrationspfad ist im aktuellen Repository nicht enthalten; falls frühere Deployments SQLite-Daten angelegt haben, muss deren Bestand vor einer Umstellung separat gesichert und migriert werden.
+Browser-State, lokaler Marktdatenbestand und optionale Server-Synchronisierung sind getrennte Ebenen. Der Browser-Arbeitszustand wird revisionsgesichert gespeichert; OHLCV-Daten liegen separat und werden nicht bei jedem UI-/Trainings-Save serialisiert. Der Datenbestand wird pro Asset nur bei geändertem Fingerprint aktualisiert. Der lokale Cache wird bei frischen Daten ohne Provider-Aufruf verwendet; bei Aktualisierung wird mit einem siebentägigen Überlappungsfenster ab dem letzten gespeicherten Datum nachgeladen und anhand des Datums zusammengeführt. Providerwechsel dürfen keine unvollständigen Reihen mit bestehender Historie vermischen. Browserdaten sind an Gerät und Origin gebunden. `navigator.storage.persist()` wird angefragt, die Browserentscheidung kann aber Best-Effort bleiben.
+
+Die optionale PHP-Synchronisierung speichert weiterhin den vollständigen Arbeitszustand als versionierte JSON-Envelopes mit Compare-and-Swap. Sie ist kein geeigneter Primärspeicher für den Marktdatenbestand: das Payload-Limit liegt bei 32 MiB und das Hosting-Dateisystem kann ephemer sein. Ein serverseitiger, geräteübergreifender Marktdatenbestand benötigt einen nachweislich persistenten Datenspeicher und wird hier nicht vorgetäuscht.
 
 ## Testgrenzen
 

@@ -86,6 +86,41 @@ const server=http.createServer((req,res)=>{
    assert.equal(actual,expected,'IndexedDB state must survive reload');
    await ctx.close();
   }
+  // Market history is stored separately and is not rewritten on ordinary state saves.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,s=t.getState(),bars=Array.from({length:600},(_,i)=>{const close=100+i*.01;return {date:new Date(Date.UTC(2020,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
+    s.sets.SPY={bars,source:'persistence-market-test',basis:'raw',fingerprint:'market-fingerprint-600',fetchedAt:'2026-12-17T00:00:00.000Z',currency:'USD',interval:'1d'};await t.save();
+   });
+   const first=await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('quanttrend_research_v9',2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    return await new Promise((resolve,reject)=>{const tx=db.transaction(['state','marketData'],'readonly'),stateReq=tx.objectStore('state').get('main'),dataReq=tx.objectStore('marketData').get('SPY');let a,b;stateReq.onsuccess=()=>{a=stateReq.result;};dataReq.onsuccess=()=>{b=dataReq.result;};tx.oncomplete=()=>{db.close();resolve({stateBars:a.sets.SPY.bars.length,storedBars:b.bars.length,storedFingerprint:b.fingerprint,storedAt:b.fetchedAt});};tx.onerror=()=>reject(tx.error);});
+   });
+   assert.equal(first.stateBars,0,'working-state record must not duplicate OHLCV bars');
+   assert.equal(first.storedBars,600,'dedicated marketData store must contain the complete real bar series');
+   await page.evaluate(async()=>{const t=window.__QT_PERSISTENCE_TEST__;t.getState().settings.ordinarySave='without-market-rewrite';await t.save();});
+   const after=await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('quanttrend_research_v9',2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    return await new Promise((resolve,reject)=>{const tx=db.transaction('marketData','readonly'),r=tx.objectStore('marketData').get('SPY');r.onsuccess=()=>resolve({count:r.result.bars.length,fingerprint:r.result.fingerprint,fetchedAt:r.result.fetchedAt});tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});
+   });
+   assert.deepEqual(after,{count:600,fingerprint:first.storedFingerprint,fetchedAt:first.storedAt},'ordinary application saves must not rewrite unchanged market history');
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),600,'market history must hydrate from the dedicated store after reload');
+   // Simulate a pre-migration IndexedDB record and verify one-time migration.
+   await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('quanttrend_research_v9',2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    await new Promise((resolve,reject)=>{const tx=db.transaction(['state','marketData'],'readwrite'),stateStore=tx.objectStore('state'),market=tx.objectStore('marketData'),r=stateStore.get('main');r.onsuccess=()=>{const legacy=r.result,record=market.get('SPY');record.onsuccess=()=>{legacy.sets.SPY.bars=record.result.bars;delete legacy.sets.SPY.marketDataStored;delete legacy.sets.SPY.barCount;delete legacy.sets.SPY.lastDate;stateStore.put(legacy,'main');market.delete('SPY');};};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);});
+   });
+   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__);
+   assert.equal(await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length),600,'legacy embedded history must migrate without loss');
+   const migrated=await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('quanttrend_research_v9',2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    return await new Promise((resolve,reject)=>{const tx=db.transaction(['state','marketData'],'readonly'),s=tx.objectStore('state').get('main'),m=tx.objectStore('marketData').get('SPY');tx.oncomplete=()=>{db.close();resolve({inline:s.result.sets.SPY.bars.length,external:m.result.bars.length});};tx.onerror=()=>reject(tx.error);});
+   });
+   assert.deepEqual(migrated,{inline:0,external:600},'legacy migration must leave a compact state record and complete market store');
+   await ctx.close();
+  }
   // Checkpoint retention, integrity failure, and restore without mutating state on failure.
   {
    const ctx=await context(),page=await open(ctx);
