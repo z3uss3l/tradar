@@ -126,6 +126,7 @@ const server=http.createServer((req,res)=>{
    const ctx=await context(),page=await open(ctx);
    const result=await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,prototype=IDBObjectStore.prototype,original=prototype.put;
+    const close=100+Math.random();t.getState().sets.SPY={bars:[{date:'2026-01-01',open:close,high:close+1,low:close-1,close,volume:1000}],source:'failure-fixture',basis:'raw',fingerprint:'forced-failure-'+Date.now()};
     prototype.put=function(...args){
      if(this.name==='marketData')throw new DOMException('simulated quota exhaustion','QuotaExceededError');
      return original.apply(this,args);
