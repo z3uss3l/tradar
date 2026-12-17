@@ -73,7 +73,7 @@ assert.ok(html.includes("url:base+'&isin='+encodeURIComponent(meta.isin)"), 'Ger
 assert.ok(html.includes("outputsize=5000"), 'Twelve Data requests up to 5000 daily bars for priority ETF history');
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&checked\.bars\.length<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
 assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=compact/, 'Alpha Vantage free-tier route is explicitly limited to compact history');
-assert.match(html, /Historie unzureichend für Prioritäts-ETF/, 'short Alpha Vantage history is rejected before installation and the next provider is tried');
+assert.match(html, /Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; Quelle lieferte nur/, 'short Alpha Vantage history is rejected before installation and the next provider is tried');
 assert.match(html, /await loadMarket\(\);const currentSet=state\.sets\?\.\[asset\]/, 'manual priority refresh evaluates the returned data after the shared validation gate');
 assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get\(asset\)===currentSet\.fingerprint/, 'priority refresh success requires at least 500 current live bars');
 assert.match(html, /Live aktualisiert · trainingsfähig/, 'priority status distinguishes model-eligible live data from short cached history');
