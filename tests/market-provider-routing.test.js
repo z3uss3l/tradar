@@ -20,7 +20,7 @@ const elements={
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
   ETF_PRIORITY:['EUNL.DE','XMAW.DE','IQQE.DE'],
-  ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',twelveMic:'XETR'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XETR'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR'}},
+  ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',yahoo:'EUNL.DE'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XETR',yahoo:'XMAW.DE'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR',yahoo:'IQQE.DE'}},
   $:id=>elements[id],
   keyFor:p=>elements[p==='alpha'?'alphaKey':'twelveKey'].value,
   marketSymbol:(asset,p,override='')=>override||asset,
@@ -50,10 +50,12 @@ assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
 for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XETR'],['IQQE.DE','IQQE','XETR']]){
   vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
-  const route=context.__routes.find(r=>r.p==='twelve');
-  assert.ok(route,'Twelve Data route exists for '+asset);
-  assert.equal(new URL(route.url).searchParams.get('isin'),context.ETF_META[asset].isin,asset+' resolves through its unique ISIN');
-  assert.equal(new URL(route.url).searchParams.get('mic_code'),mic,asset+' uses its verified provider MIC');
+  const twelveRoutes=context.__routes.filter(r=>r.p==='twelve');
+  assert.equal(twelveRoutes.length,2,'Twelve Data has symbol and ISIN fallback routes for '+asset);
+  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('symbol'),symbol,asset+' first uses its exchange symbol');
+  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
+  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('isin'),context.ETF_META[asset].isin,asset+' second route resolves through its unique ISIN');
+  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('mic_code'),mic,asset+' ISIN route uses its provider MIC');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
 // No API keys: the two keyless public providers must remain routable.
