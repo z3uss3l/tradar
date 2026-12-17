@@ -79,7 +79,7 @@ assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get
 assert.match(html, /Live aktualisiert · trainingsfähig/, 'priority status distinguishes model-eligible live data from short cached history');
 
 assert.match(html, /selected==='auto'&&ETF_PRIORITY\.includes\(asset\)\)list=\[\.\.\.\(keyFor\('twelve'\)\?\['twelve'\]:\[\]\)/, 'automatic priority ETF refresh tries Twelve Data before rate-limited Yahoo');
-assert.ok(html.includes("twelveInstrument='isin='+encodeURIComponent(meta.isin);exchange=''"), 'ISIN resolution is not incorrectly restricted by a possibly mismatched MIC code');
+assert.ok(html.includes("url:base+'&isin='+encodeURIComponent(meta.isin)"), 'ISIN resolution is not incorrectly restricted by a possibly mismatched MIC code');
 assert.match(html, /diagnostic:'INSUFFICIENT_HISTORY'/, 'portfolio run explicitly marks retained short histories as insufficient');
 assert.match(html, /if\(set\.bars\.length<minimumBars\)[\s\S]*?continue;/, 'portfolio run skips training when retained history is below the exact training requirement');
 assert.ok(html.includes('Unzureichende Historie: '), 'short-history diagnostic reports the actual bar count and required minimum');
