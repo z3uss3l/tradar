@@ -37,12 +37,15 @@ const routes=context.__routes;
 const alpha=routes.filter(r=>r.p==='alpha');
 const twelve=routes.filter(r=>r.p==='twelve');
 assert.equal(alpha.length,0,'Alpha Vantage compact history is excluded from automatic priority-ETF routing because 100 bars cannot satisfy the 500-bar gate');
-assert.ok(logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
+assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
 assert.equal(twelve.length,2,'Twelve Data tries both exchange symbol and ISIN for German ETF');
-assert.ok(alpha.every(r=>new URL(r.url).searchParams.get('symbol')==='EUNL.DEX'),
-  'Alpha Vantage receives its XETRA suffix');
-assert.equal(new URL(alpha[0].url).searchParams.get('outputsize'),'compact',
-  'Alpha Vantage stays within the free-tier compact history limit');
+elements.provider.value='alpha';
+vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes("EUNL.DE");',context);
+const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
+assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available when explicitly selected');
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
+elements.provider.value='auto';
 assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
   'Twelve Data first tries the exchange symbol');
 assert.equal(new URL(twelve[1].url).searchParams.get('symbol'),'IE00B4L5Y983',
