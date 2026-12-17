@@ -40,7 +40,7 @@ assert.equal(alpha.length,0,'Alpha Vantage compact history is excluded from auto
 assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
 assert.equal(twelve.length,2,'Twelve Data tries both exchange symbol and ISIN for German ETF');
 elements.provider.value='alpha';
-vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes("EUNL.DE");',context);
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
 assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available when explicitly selected');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
