@@ -10,6 +10,7 @@
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
   const VERSION="0.1.0";
+  // Portfolio position, drawdown and turnover limits are reserved until those inputs are wired; they are not active gates in this core.
   const DEFAULTS=Object.freeze({
     broker:"ing",
     orderBaseFeeEUR:4.90,
