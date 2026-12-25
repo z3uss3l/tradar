@@ -14,7 +14,7 @@ Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`market
 - `relay.php`: kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele.
 - `state-sync.php`: optionale private JSON-Persistenz mit Authentisierung, exklusivem Lock, CAS-Revisionen, atomarem Austausch und Integritätsprüfung.
 
-Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datenspeicher muss ausserhalb des Webroots liegen und persistent sein.
+Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datenspeicher muss ausserhalb des Webroots liegen und persistent sein. Bei TLS-Terminierung am Hosting-Proxy werden `X-Forwarded-Proto` und `X-Forwarded-Port` zur Same-Origin-Prüfung verwendet; der Proxy muss diese Header überschreiben und vertrauenswürdig setzen.
 
 ### Lokale Bridge
 
