@@ -36,3 +36,7 @@ test('Produktionsimage und UI-Auslieferung enthalten alle Tactical-Module',()=>{
 test('Tactical UI discloses portfolio and turnover controls that are not assessed',()=>{
  assert.match(ui,/Portfolio-Positionslimit, Drawdown-Grenze und Mindest-Tagesumsatz werden mangels Portfolio-\/ADV-Eingaben nicht geprüft/);
 });
+
+test('Tactical UI labels venue charges as assumptions rather than live ING data',()=>{
+ assert.match(ui,/Hinterlegte Handelsplatzannahmen: Xetra 2,90 € \/ sonstige Börsenplätze 1,90 € je Seite; nicht live von ING abgerufen/);
+});
