@@ -18,6 +18,24 @@ class BridgeSecurityTests(unittest.TestCase):
         self.assertFalse(bridge.allowed_origin("https://evil.example"))
         self.assertFalse(bridge.allowed_origin("http://127.0.0.1:99999"))
 
+    def test_provider_fetch_is_https_and_host_allowlisted(self):
+        for url in (
+            "http://query1.finance.yahoo.com/v8/finance/chart/SPY",
+            "https://evil.example/data",
+            "https://user@stooq.com/q/d/l/?s=spy.us&i=d",
+            "https://stooq.com:444/q/d/l/?s=spy.us&i=d",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(bridge.BridgeError):
+                    bridge.fetch_url(url)
+
+    def test_provider_redirects_are_never_followed(self):
+        handler = bridge.NoRedirectHandler()
+        request = bridge.urllib.request.Request("https://query1.finance.yahoo.com/data")
+        self.assertIsNone(handler.redirect_request(
+            request, None, 302, "Found", {}, "https://127.0.0.1/admin"
+        ))
+
     def test_host_header_is_bound_to_loopback_names_and_configured_port(self):
         self.assertTrue(bridge.allowed_host("127.0.0.1:8765", 8765))
         self.assertTrue(bridge.allowed_host("localhost:8765", 8765))
