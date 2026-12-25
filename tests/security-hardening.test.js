@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const relay=fs.readFileSync('relay.php','utf8');
+const events=fs.readFileSync('events.php','utf8');
 const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
 const html=fs.readFileSync('index.html','utf8');
 const docker=fs.readFileSync('Dockerfile','utf8');
@@ -65,7 +66,8 @@ test('IndexedDB refuses market-data records with invalid structure or fingerprin
 
 test('Event-study API receives benchmark-basis verification independently',()=>{
  assert.match(html,/benchmark_basis_verified:benchmarkBasisVerified/);
- assert.match(relay,/Yahoo-Abfrageparameter sind nicht freigegeben/);
+ assert.match(events,/\$benchmark = \$benchmarkBasisVerified\?\(\$case\['benchmark_return'\]\?\?null\):null/);
+ assert.match(events,/benchmark_basis_verified/);
 });
 test('Audit worker Blob URL is revoked only after load or termination',()=>{
  assert.match(html,/let auditWorker=null,auditWorkerUrl=null,auditTrial=null/);
