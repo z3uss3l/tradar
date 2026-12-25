@@ -64,3 +64,10 @@ test('Opportunity-Scoring blockiert Kandidaten ohne echte Quote und gibt keine O
  const bad=T.scoreOpportunity({...input,quote:{...quote(),realQuote:false}});
  assert.equal(bad.eligible,false);
 });
+
+test('Opportunity-Gate verwendet die instrumentabhängige Mindesthistorie',()=>{
+ const input={instrument:{...instrument,type:'government_bond'},bars:bars(20),quote:quote(),capitalEUR:1000,signals:{expectedReturnPct:5,forecastConfidence:.8,riskScore:.2,momentumScore:.7,fundamentalScore:.6,liquidityScore:.8}};
+ const r=T.scoreOpportunity(input,{minBarsBond:20});
+ assert.equal(r.dataQuality.minBars,20);
+ assert.equal(r.dataQuality.barCount,20);
+});
