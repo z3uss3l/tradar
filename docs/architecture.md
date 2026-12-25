@@ -11,14 +11,14 @@ Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`market
 ### PHP-Endpunkte
 
 - `events.php`: stateless Ereignisklassifikation mit Katalogvalidierung und Origin-Prüfung.
-- `relay.php`: kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele.
+- `relay.php`: kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele. Identische URLs werden dedupliziert; Yahoo-429-Backoff wird hostübergreifend für `query1`/`query2` und alle Symbole geteilt, während unterschiedliche Symbolabrufe getrennte Fetch-Locks behalten.
 - `state-sync.php`: optionale private JSON-Persistenz mit Authentisierung, exklusivem Lock, CAS-Revisionen, atomarem Austausch und Integritätsprüfung.
 
 Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datenspeicher muss ausserhalb des Webroots liegen und persistent sein.
 
 ### Lokale Bridge
 
-`quanttrend_bridge.py` stellt optionale lokale Datenfunktionen bereit. Die Startskripte sind plattformspezifische Einstiegspunkte.
+`quanttrend_bridge.py` stellt optionale lokale Datenfunktionen bereit. Der ausgehende Abruf akzeptiert ausschließlich HTTPS zu den fest definierten Yahoo-/Stooq-Hosts und folgt keinen HTTP-Redirects. Die Startskripte sind plattformspezifische Einstiegspunkte.
 
 ## Daten- und Entscheidungsgrenzen
 
@@ -36,4 +36,4 @@ Die optionale PHP-Synchronisierung speichert weiterhin den vollständigen Arbeit
 
 ## Testgrenzen
 
-Die CI deckt JavaScript-Regressionen, Browser-Persistenz, PHP-Syntax und Server-Persistenzintegration ab. Ein vollständiger Live-Datenlauf, ein unberührter prospektiver OOS-Test und eine produktive Hosting-Konfiguration sind dadurch nicht belegt.
+Die CI deckt JavaScript-Regressionen, Browser-Persistenz, PHP-Syntax und Server-Persistenzintegration ab. Research-Lab-Tests sichern den zentrierten Bootstrap-Nulltest und fail-closed Holdout-Grenzen; Tactical Opportunity-Scoring benötigt eine validierte Instrumentenidentität. Ein vollständiger Live-Datenlauf, ein unberührter prospektiver OOS-Test und eine produktive Hosting-Konfiguration sind dadurch nicht belegt.
