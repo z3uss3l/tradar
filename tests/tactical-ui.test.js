@@ -32,3 +32,7 @@ test('Produktionsimage und UI-Auslieferung enthalten alle Tactical-Module',()=>{
  assert.match(ui,/FX-Umrechnung inklusive ING-Devisenkosten/);
  assert.match(ui,/instrumentType,instrument/);
 });
+
+test('Tactical UI discloses portfolio and turnover controls that are not assessed',()=>{
+ assert.match(ui,/Portfolio-Positionslimit, Drawdown-Grenze und Mindest-Tagesumsatz werden mangels Portfolio-\/ADV-Eingaben nicht geprüft/);
+});
