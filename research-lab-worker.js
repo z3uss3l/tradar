@@ -23,7 +23,7 @@ function metrics(rows,t){if(!rows.length)return {n:0,logloss:null,brier:null,ece
 function transform(rows,fn){return rows.map(r=>({i:r.i,y:r.y,p:norm(fn(r.p)),regimeState:r.regimeState})).filter(r=>r.p);}
 function combine(models,method){
  const maps=models.map(clean),by=maps.map(m=>new Map(m.map(r=>[r.i,r])));
- const common=maps[0].filter(r=>maps.every(m=>m.has(r.i))).map(r=>r.i);
+ const common=maps[0].filter(r=>by.every(m=>m.has(r.i))).map(r=>r.i);
  return common.map(i=>{
   const rs=by.map(m=>m.get(i));
   if(rs.some(r=>r.y!==rs[0].y))throw Error('Research Lab: widersprüchliche Zielklassen bei OOS-Index '+i+'.');
