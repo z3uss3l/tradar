@@ -66,6 +66,15 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 
 QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, erlaubt nur fest definierte HTTPS-Provider-Hosts und folgt keinen Provider-Redirects; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
 
+### Optionale serverseitige JSON-Synchronisierung
+
+`state-sync.php` ist standardmässig deaktiviert. Für die Aktivierung müssen serverseitig beide Variablen gesetzt sein:
+
+- `QUANTTREND_SYNC_USERS`: JSON-Objekt mit Benutzernamen und SHA-256-Hash des jeweiligen mindestens 32 Zeichen langen Tokens, z. B. `{"default":"<64-stelliger-lowercase-sha256-hash>"}.
+- `QUANTTREND_SYNC_DIR`: absoluter Pfad zu einem dedizierten privaten Speicherverzeichnis ausserhalb des DocumentRoot, z. B. `/var/data/quanttrend-sync`. Gemeinsame Systemverzeichnisse wie `/tmp`, `/var` oder das DocumentRoot werden abgelehnt.
+
+Bei TLS-Terminierung am Render-Edge muss der vertrauenswürdige Proxy `X-Forwarded-Proto` selbst setzen und eingehende Clientwerte überschreiben. Der Endpoint liest PUT-Anfragen grössenbegrenzt und verwendet Compare-and-Swap-Revisionen. Ohne beide Umgebungsvariablen bleibt die Synchronisierung deaktiviert.
+
 ### Relay-Diagnose
 
 Der Endpunkt `relay.php?diagnostics=1` ist standardmässig deaktiviert. Für einen zeitlich begrenzten administrativen Diagnosezugriff muss serverseitig die Umgebungsvariable `QT_DIAGNOSTICS_TOKEN` mit mindestens 32 zufälligen Zeichen gesetzt werden. Der Token wird ausschliesslich als HTTP-Header `X-QuantTrend-Diagnostics-Token` übertragen, niemals als URL-Parameter. Der Endpunkt begrenzt erfolgreiche Diagnosezugriffe auf sechs Aufrufe pro Client und Minute. Ohne gesetzten Token antwortet der Endpunkt mit HTTP 404.
