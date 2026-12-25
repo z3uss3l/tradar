@@ -237,6 +237,18 @@ const server=http.createServer((req,res)=>{
    console.log('Mobile persistence profile: '+JSON.stringify(metrics));
    await ctx.close();
   }
+  // Training recovery never executes an engine source imported from an untrusted backup.
+  {
+   const ctx=await context(),page=await open(ctx);
+   const validation=await page.evaluate(()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,trusted=document.querySelector('#engine').textContent;
+    let rejected=false;try{t.validateTrainingEngineSource('self.postMessage({type:"result",result:{}})')}catch(error){rejected=/nicht vertrauenswürdigen Engine-Quelltext/.test(error.message);}
+    return {rejected,accepted:t.validateTrainingEngineSource(trusted)===trusted};
+   });
+   assert.equal(validation.rejected,true,'arbitrary imported worker source must be rejected');
+   assert.equal(validation.accepted,true,'the exact embedded engine source remains replayable');
+   await ctx.close();
+  }
   // An interrupted training job keeps the exact input snapshot needed for deterministic replay.
   {
    const ctx=await context(),page=await open(ctx);
