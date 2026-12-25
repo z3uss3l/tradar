@@ -517,8 +517,9 @@ final class QTEventEngine {
             $eventAt=$this->parseTime($row['published_at']??null);
             $firstSeen=$this->parseTime($row['first_seen_at']??null);
             $entryAt=$this->parseTime($row['entry_at']??null);$exitAt=$this->parseTime($row['exit_at']??null);
-            $entry=$row['entry_close']??null;$exit=$row['exit_close']??null;
-            if($eventAt===null||$entryAt===null||$exitAt===null||!is_numeric($entry)||!is_numeric($exit)||
+            $entry=$row['entry_open']??null;$exit=$row['exit_close']??null;
+            if(($row['execution_model']??null)!=='first_eligible_next_session_open'||
+                $eventAt===null||$entryAt===null||$exitAt===null||!is_numeric($entry)||!is_numeric($exit)||
                 !is_finite((float)$entry)||!is_finite((float)$exit)||(float)$entry<=0||(float)$exit<=0||
                 $eventAt>$entryAt||$entryAt>=$exitAt||$firstSeen===null||$firstSeen>$entryAt){$rejected['invalid']++;continue;}
             if($exitAt>=$queryAt||$exitAt>time()){$rejected['unmatured']++;continue;}
@@ -676,9 +677,11 @@ final class QTEventEngine {
             $firstSeen=$this->parseTime($case['first_seen_at']??null);
             $entryAt=$this->parseTime($case['entry_at']??null);
             $exitAt=$this->parseTime($case['exit_at']??null);
-            $entry=$case['entry_close']??null;$exit=$case['exit_close']??null;
+            $entry=$case['entry_open']??null;$exit=$case['exit_close']??null;
             $asset=strtoupper((string)($case['asset']??''));
-            if (!preg_match('/^[A-Z0-9.=-]{1,20}$/D',$asset)||!is_numeric($entry)||!is_numeric($exit)||!is_finite((float)$entry)||!is_finite((float)$exit)||$entry<=0||$exit<=0||$eventAt===null||$entryAt===null||$exitAt===null||$eventAt>$entryAt||$entryAt >= $exitAt||$firstSeen===null||$firstSeen>$entryAt){$rejected['invalid']++;continue;}
+            if (!preg_match('/^[A-Z0-9.=-]{1,20}$/D',$asset)||($case['execution_model']??null)!=='first_eligible_next_session_open'||
+                !is_numeric($entry)||!is_numeric($exit)||!is_finite((float)$entry)||!is_finite((float)$exit)||$entry<=0||$exit<=0||
+                $eventAt===null||$entryAt===null||$exitAt===null||$eventAt>$entryAt||$entryAt >= $exitAt||$firstSeen===null||$firstSeen>$entryAt){$rejected['invalid']++;continue;}
             if ($exitAt>time()||$entryAt>time()||$eventAt>time()){$rejected['future_or_unmatured']++;continue;}
             $event=$this->classify(['title'=>$case['title']??'','date'=>$case['published_at'],'first_seen_at'=>$case['first_seen_at']??null,'url'=>$case['url']??null], $asset, max($eventAt,$firstSeen??$eventAt));
             // classify at publication time to avoid rejecting mature old historical headlines.
