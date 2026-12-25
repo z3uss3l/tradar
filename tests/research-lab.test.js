@@ -48,6 +48,8 @@ test('Research Lab preregisters the actual candidate set and verifies worker out
  assert.match(lab,/protocol:'qt-research-shadow\/1\.1'/);
  assert.match(lab,/candidateCount:prereg\.candidateIds\.length/);
  assert.match(lab,/result\.candidateCount!==rec\.prereg\?\.candidateIds\?\.length/);
+ assert.match(lab,/JSON\.stringify\(result\.candidateIds\)!==JSON\.stringify\(rec\.prereg\?\.candidateIds\)/);
+
  assert.match(lab,/result\.holdout\?\.firstIndex!==expected\.firstIndex/);
  assert.doesNotMatch(lab,/holdout:r\.holdoutBlock\|\|\{\}/);
 });
