@@ -50,6 +50,12 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
 });
 
+test('Imported training recovery cannot execute a modified engine source',()=>{
+ assert.match(html,/engineSource:validateTrainingEngineSource\(resumeSnapshot\.engineSource\)/);
+ assert.match(html,/function validateTrainingEngineSource\(source\)/);
+ assert.doesNotMatch(html,/engineSource:String\(resumeSnapshot\.engineSource/);
+});
+
 test('Apache production image emits baseline security headers and hides server details',()=>{
  assert.match(docker,/ServerTokens Prod/);
  assert.match(docker,/ServerSignature Off/);
