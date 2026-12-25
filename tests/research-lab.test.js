@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'..','research-lab-worker.js'),'utf8');
+const uiSource=fs.readFileSync(path.join(__dirname,'..','research-lab.js'),'utf8');
 function execute(data){const messages=[],self={postMessage:x=>messages.push(x)};vm.runInNewContext(source,{self,Math,Number,Array,Object,String,Map,Set});self.onmessage({data});return messages.at(-1);}
 function fixture(){const models=Array.from({length:5},(_,m)=>Array.from({length:180},(_,i)=>{const y=i%3,p=[.12,.12,.12];p[y]=m===0&&i%2===0?.76:m===1&&i%2===1?.76:.48;const rest=1-p[y];for(let k=0;k<3;k++)if(k!==y)p[k]=rest/2;return {i,y,p,regimeState:i%2};}));const ensemble=models[0].map((r,i)=>({i,y:r.y,p:[0,1,2].map(k=>models.reduce((s,m)=>s+m[i].p[k],0)/5),regimeState:r.regimeState}));return {asset:'TEST',models,ensemble,adaptive:ensemble,holdout:{firstIndex:120,lastIndex:179},horizon:5,threshold:.65};}
 test('15 Shadow-Kandidaten und Wahrscheinlichkeitsmetriken',()=>{const r=execute(fixture());assert.equal(r.type,'result',r.message);assert.equal(r.result.candidateCount,15);const b=r.result.results.find(x=>x.id==='ensemble');assert.equal(b.holdout.n,60);assert.ok(Number.isFinite(b.holdout.logloss));assert.ok(Number.isFinite(b.holdout.brier));assert.ok(Number.isFinite(b.holdout.ece));});
@@ -13,3 +14,12 @@ test('Index, Docker und Pages liefern Worker und Runtime aus',()=>{const root=pa
 test('fehlender Holdout wird fail-closed abgelehnt',()=>{const d=fixture();delete d.holdout;const r=execute(d);assert.equal(r.type,'error');assert.match(r.message,/expliziten.*Holdout-Block/);});
 test('widersprüchliche Zielklassen zwischen Modellen werden abgelehnt',()=>{const d=fixture();d.models[1][120].y=(d.models[1][120].y+1)%3;const r=execute(d);assert.equal(r.type,'error');assert.match(r.message,/Zielklassen/);});
 test('doppelte OOS-Indizes werden abgelehnt',()=>{const d=fixture();d.models[0].push({...d.models[0][120]});const r=execute(d);assert.equal(r.type,'error');assert.match(r.message,/doppelter OOS-Index/);});
+
+test('Research protocol is versioned and persisted results render untrusted values safely',()=>{
+ assert.match(uiSource,/const PROTOCOL='qt-research-shadow\/1\.1'/);
+ assert.match(uiSource,/protocol:PROTOCOL/);
+ assert.match(uiSource,/Number\.isSafeInteger\(r\.candidateCount\)/);
+ assert.match(uiSource,/Number\.isSafeInteger\(h\.n\)/);
+ assert.match(uiSource,/esc\(count\)/);
+ assert.doesNotMatch(uiSource,/<td>'\+r\.holdout\.n/);
+});
