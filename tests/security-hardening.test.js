@@ -63,6 +63,10 @@ test('IndexedDB refuses market-data records with invalid structure or fingerprin
  assert.match(html,/keine Kursreihe geladen/);
 });
 
+test('Event-study API receives benchmark-basis verification independently',()=>{
+ assert.match(html,/benchmark_basis_verified:benchmarkBasisVerified/);
+ assert.match(relay,/Yahoo-Abfrageparameter sind nicht freigegeben/);
+});
 test('Audit worker Blob URL is revoked only after load or termination',()=>{
  assert.match(html,/let auditWorker=null,auditWorkerUrl=null,auditTrial=null/);
  assert.match(html,/auditWorker=new Worker\(auditWorkerUrl\)/);
