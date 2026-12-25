@@ -6,7 +6,7 @@ Das Research Lab ist eine isolierte Shadow-Evaluation. Es verwendet vorhandene O
 
 ## Kandidaten
 
-Das Protokoll `qt-research-shadow/1.0` präregistriert Asset, Engine-Version, Daten-Fingerprint, OOS-Holdout und Kandidatenliste. Es vergleicht fünf Basismodelle, statisches und regimeadaptives Ensemble, Log-Opinion-Pool, Median-Pool, entropiegewichteten Pool, uniforme Baseline, zwei Shrinkage-Varianten und zwei feste Temperaturtransformationen.
+Das Protokoll `qt-research-shadow/1.1` präregistriert Asset, Engine-Version, Daten-Fingerprint, OOS-Holdout und Kandidatenliste. Es vergleicht fünf Basismodelle, statisches und regimeadaptives Ensemble, Log-Opinion-Pool, Median-Pool, entropiegewichteten Pool, uniforme Baseline, zwei Shrinkage-Varianten und zwei feste Temperaturtransformationen.
 
 Metriken: LogLoss, Brier Score, ECE, Accuracy, Coverage, Selective Accuracy sowie Regime-Aufschlüsselung. Gepaarte Vergleiche gegen das statische Ensemble nutzen einen zirkulären Block-Bootstrap mit 95-%-Perzentilintervall. Der zweiseitige p-Wert wird aus der um den beobachteten Effekt zentrierten Bootstrap-Fehlerverteilung gegen H0: Δ LogLoss = 0 berechnet; die Holm-Korrektur umfasst alle auswertbaren Kandidatenvergleiche.
 
