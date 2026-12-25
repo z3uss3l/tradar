@@ -6,6 +6,7 @@ const relay=fs.readFileSync('relay.php','utf8');
 const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
 const html=fs.readFileSync('index.html','utf8');
 const docker=fs.readFileSync('Dockerfile','utf8');
+const readme=fs.readFileSync('README.md','utf8');
 
 test('Relay diagnostics are disabled without a server-side high-entropy token',()=>{
  assert.match(relay,/getenv\('QT_DIAGNOSTICS_TOKEN'\)/);
@@ -50,6 +51,13 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
 });
 
+test('IndexedDB refuses market-data records with invalid structure or fingerprint',()=>{
+ assert.match(html,/await verifyMarketDataFingerprint\(record\.bars,record\.fingerprint\)/);
+ assert.match(html,/record\.schema===1/);
+ assert.match(html,/QT_MARKET_DATA_INTEGRITY/);
+ assert.match(html,/keine Kursreihe geladen/);
+});
+
 test('Imported training recovery cannot execute a modified engine source',()=>{
  assert.match(html,/engineSource:validateTrainingEngineSource\(resumeSnapshot\.engineSource\)/);
  assert.match(html,/function validateTrainingEngineSource\(source\)/);
@@ -66,8 +74,9 @@ test('Apache production image emits baseline security headers and hides server d
  assert.match(docker,/Header always set Permissions-Policy/);
 });
 
-test('Dashboard, relay and bridge use the same release candidate version',()=>{
+test('Dashboard, relay, bridge and documentation use the same release version',()=>{
  assert.match(html,/12\.5\.26/);
  assert.match(relay,/QuantTrend\/12\.5\.26/);
  assert.match(bridge,/12\.5\.26/);
+ assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.26/);
 });
