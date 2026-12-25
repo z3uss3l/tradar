@@ -34,6 +34,9 @@ jobs:
       - name: Syntax-check regression suites
         run: |
           for file in tests/*.js; do node --check "$file"; done
+          node --test tests/dashboard-script-syntax.test.js
+      - name: Build production container image
+        run: docker build --tag quanttrend-audit .
       - name: Dashboard integration sentinels
         run: node tests/qt12_dashboard_integration_tests.js
       - name: Decision model tests
