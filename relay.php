@@ -138,8 +138,7 @@ if(!is_dir($dir)&&!@mkdir($dir,0700,true)&&!is_dir($dir)) reply(503,'Cache-Verze
 if(is_link($dir))reply(503,'Cache-Verzeichnis darf kein symbolischer Link sein.');
 $resolvedCacheDir=realpath($dir);
 if($resolvedCacheDir===false||!is_dir($resolvedCacheDir))reply(503,'Cache-Verzeichnis ist nicht verfügbar.');
-@chmod($resolvedCacheDir,0700);
-if(!is_writable($resolvedCacheDir))reply(503,'Cache-Verzeichnis ist nicht privat beschreibbar.');
+if(!@chmod($resolvedCacheDir,0700)||(fileperms($resolvedCacheDir)&0777)!==0700||!is_writable($resolvedCacheDir))reply(503,'Cache-Verzeichnis ist nicht privat beschreibbar.');
 $dir=$resolvedCacheDir;
 // Yahoo rate limits apply across symbols and both chart hosts. Keep this provider-wide
 // backoff state separate from per-URL fetch locks so unrelated requests remain concurrent.
