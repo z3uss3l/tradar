@@ -120,5 +120,5 @@ test('Ungültige Unsicherheits- und Wechselhürdenparameter werden nicht stillsc
  const scored=T.scoreOpportunity({instrument,bars:bars(),quote:quote(),capitalEUR:300,roundTripCostEUR:NaN,signals:{expectedReturnPct:8,forecastConfidence:.8,riskScore:.2,momentumScore:1.2,fundamentalScore:.6,liquidityScore:.8}});
  assert.equal(scored.eligible,false);
  assert.ok(scored.vetoReasons.some(x=>x.includes('momentumScore')));
- assert.ok(scored.vetoReasons.some(x=>x.includes('Kostenannahmen')));
+ assert.ok(scored.vetoReasons.some(x=>x.includes('Kosten- oder Hürdenannahmen')));
 });
