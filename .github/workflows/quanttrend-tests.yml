@@ -52,6 +52,8 @@ jobs:
         run: node tests/research-lab.test.js
       - name: Tactical cost and opportunity core tests
         run: node --test tests/tactical-core.test.js
+      - name: Tactical UI integration tests
+        run: node --test tests/tactical-ui.test.js
 
   server-persistence:
     runs-on: ubuntu-latest
