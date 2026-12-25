@@ -57,7 +57,9 @@ function qt_config(): array {
         qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis liegt innerhalb des öffentlich erreichbaren DocumentRoot.']);
     }
     if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) qt_reply(503, ['ok'=>false,'error'=>'Privates JSON-Speicherverzeichnis kann nicht angelegt werden.']);
-    @chmod($dir, 0700);
+    if (!@chmod($dir, 0700) || (fileperms($dir) & 0777) !== 0700 || !is_writable($dir)) {
+        qt_reply(503, ['ok'=>false,'error'=>'Privates JSON-Speicherverzeichnis muss mit Modus 0700 beschreibbar sein.']);
+    }
     $resolved = realpath($dir);
     if ($resolved === false || qt_storage_dir_is_unsafe($resolved, $docRoot)) {
         qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis ist nicht sicher außerhalb des DocumentRoot.']);
