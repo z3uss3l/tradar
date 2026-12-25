@@ -20,7 +20,7 @@ Metriken: LogLoss, Brier Score, ECE, Accuracy, Coverage, Selective Accuracy sowi
 
 ## Persistenz und Integrität
 
-Hypothesen, abgeschlossene/abgebrochene Läufe und Prüfsummen werden im versionierten lokalen Anwendungszustand gespeichert. SHA-256-Prüfsummen belegen lokale Konsistenz, aber keine Manipulationssicherheit gegenüber Geräteinhabern oder einen externen Zeitstempel.
+Hypothesen, abgeschlossene/abgebrochene Läufe und Prüfsummen werden im versionierten lokalen Anwendungszustand gespeichert. `inputDigest` bindet die exakte an den Worker übergebene OOS-Eingabe; `preregDigest` bindet Protokollversion, Asset, Daten-Fingerprint, Engine-Kompatibilitätsversion, Holdout-Grenzen und Kandidatenliste. `resultDigest` bindet das Ergebnis; `recordDigest` verbindet diese Prüfsummen mit dem Laufstatus. SHA-256-Prüfsummen belegen lokale Konsistenz, aber keine Manipulationssicherheit gegenüber Geräteinhabern oder einen externen Zeitstempel.
 
 ## Ressourcen
 
