@@ -68,7 +68,7 @@ function evaluate(input){
  const h=input.holdout;
  if(!h||!Number.isSafeInteger(h.firstIndex)||!Number.isSafeInteger(h.lastIndex)||h.firstIndex>h.lastIndex)
   throw Error('Research Lab benötigt einen expliziten, gültigen chronologischen Holdout-Block. Eine Auswertung aller OOS-Zeilen als Holdout ist nicht zulässig.');
- const threshold=input.threshold===undefined?.65:input.threshold;
+ const threshold=input.threshold===undefined ? 0.65 : input.threshold;
  if(!Number.isFinite(threshold)||threshold<0||threshold>1)throw Error('Research Lab: Konfidenzschwelle muss zwischen 0 und 1 liegen.');
  const horizon=input.horizon===undefined?5:input.horizon;
  if(!Number.isSafeInteger(horizon)||horizon<1)throw Error('Research Lab: ungültiger Prognosehorizont.');
