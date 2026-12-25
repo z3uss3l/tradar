@@ -1,6 +1,7 @@
 (()=>{
 'use strict';
-const PROTOCOL='qt-research-shadow/1.1';\nconst $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PROTOCOL='qt-research-shadow/1.1';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let worker=null,active=null,pending=null;
 function lab(){state.researchLab||={version:1,autoRun:true,hypotheses:[],runs:[],lastAutoRun:{}};const x=state.researchLab;x.hypotheses||=[];x.runs||=[];x.lastAutoRun||={};return x;}
 function status(t,k){$('qtResearchStatus').textContent=t;$('qtResearchStatus').className='notice'+(k==='error'?' red':k==='ok'?' green':'');}
