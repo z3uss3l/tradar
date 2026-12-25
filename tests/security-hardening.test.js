@@ -33,6 +33,12 @@ test('Research reports ambiguous-label coverage and suppresses an unsupported DS
  assert.match(html,/metricCard\('DSR','nicht belastbar'/);
 });
 
+test('Backtest no longer performs redundant candidate backtests or describes a fictitious DSR',()=>{
+ assert.doesNotMatch(html,/let others=r\.oos\.map\(p=>\{try\{return E\.backtest/);
+ assert.match(html,/DSR wird nicht ausgewiesen: Die vollständigen OOS-Renditereihen aller getesteten Kandidaten/);
+ assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
+});
+
 test('Dashboard, relay and bridge use the same release candidate version',()=>{
  assert.match(html,/12\.5\.25/);
  assert.match(relay,/QuantTrend\/12\.5\.25/);
