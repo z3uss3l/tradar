@@ -3,14 +3,25 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const relay=fs.readFileSync('relay.php','utf8');
+const events=fs.readFileSync('events.php','utf8');
 const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
 const html=fs.readFileSync('index.html','utf8');
+const docker=fs.readFileSync('Dockerfile','utf8');
+const readme=fs.readFileSync('README.md','utf8');
 
 test('Relay diagnostics are disabled without a server-side high-entropy token',()=>{
  assert.match(relay,/getenv\('QT_DIAGNOSTICS_TOKEN'\)/);
  assert.match(relay,/strlen\(\$diagnosticsToken\)<32/);
  assert.match(relay,/hash_equals\(\$diagnosticsToken,\$providedToken\)/);
  assert.match(relay,/\(int\)\$rate\['count'\]>=6/);
+});
+
+test('Relay decodes and validates Yahoo symbols before allowing the request',()=>{
+ assert.match(relay,/\$symbol=rawurldecode\(\$encodedSymbol\)/);
+ assert.match(relay,/str_contains\(\$symbol,'\.\.'/);
+ assert.match(relay,/Yahoo-Abfrageparameter sind nicht freigegeben/);
+ assert.match(relay,/Stooq-Abfrageparameter sind nicht freigegeben/);
+ assert.match(relay,/Binance-Abfrageparameter sind nicht freigegeben/);
 });
 
 test('Relay request locks do not serialize unrelated Yahoo symbols',()=>{
@@ -41,8 +52,64 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
 });
 
-test('Dashboard, relay and bridge use the same release candidate version',()=>{
- assert.match(html,/12\.5\.25/);
- assert.match(relay,/QuantTrend\/12\.5\.25/);
- assert.match(bridge,/12\.5\.25/);
+test('Research Lab exposes paired holdout coverage in the results table',()=>{
+ assert.match(html,/<th>Paarabdeckung<\/th>/);
+ assert.match(html,/colspan="12">Noch keine Ergebnisse/);
+ assert.match(fs.readFileSync('research-lab.js','utf8'),/pct\(r\.pairedCoverage\)/);
+});
+
+test('Dataset rolling 252-bar window does not copy every historical prefix',()=>{
+ assert.match(html,/w252=b\.slice\(Math\.max\(0,i-251\),i\+1\)/);
+ assert.doesNotMatch(html,/hist=b\.slice\(0,i\+1\),w252=hist\.slice\(-252\)/);
+});
+
+test('IndexedDB reinitialization clears stale in-memory market fingerprints',()=>{
+ assert.match(html,/async function storageInit\(\)\{\s*for\(const asset of Object\.keys\(marketDataFingerprints\)\)delete marketDataFingerprints\[asset\]/);
+});
+
+test('IndexedDB refuses market-data records with invalid structure or fingerprint',()=>{
+ assert.match(html,/await verifyMarketDataFingerprint\(record\.bars,record\.fingerprint\)/);
+ assert.match(html,/record\.schema===1/);
+ assert.match(html,/QT_MARKET_DATA_INTEGRITY/);
+ assert.match(html,/keine Kursreihe geladen/);
+});
+
+test('Event API same-origin guard honors the reverse proxy public port',()=>{
+ assert.match(events,/HTTP_X_FORWARDED_PORT/);
+ assert.match(events,/\$targetPort=\$forwardedProto!==''/);
+});
+
+test('Event-study API receives benchmark-basis verification independently',()=>{
+ assert.match(html,/benchmark_basis_verified:benchmarkBasisVerified/);
+ assert.match(events,/\$benchmark = \$benchmarkBasisVerified\?\(\$case\['benchmark_return'\]\?\?null\):null/);
+ assert.match(events,/benchmark_basis_verified/);
+});
+test('Audit worker Blob URL is revoked only after load or termination',()=>{
+ assert.match(html,/let auditWorker=null,auditWorkerUrl=null,auditTrial=null/);
+ assert.match(html,/auditWorker=new Worker\(auditWorkerUrl\)/);
+ assert.match(html,/function releaseAuditWorkerUrl\(\)/);
+ assert.doesNotMatch(html,/try\{auditWorker=new Worker\(url\);\}finally\{URL\.revokeObjectURL\(url\);\}/);
+});
+
+test('Imported training recovery cannot execute a modified engine source',()=>{
+ assert.match(html,/engineSource:validateTrainingEngineSource\(resumeSnapshot\.engineSource\)/);
+ assert.match(html,/function validateTrainingEngineSource\(source\)/);
+ assert.doesNotMatch(html,/engineSource:String\(resumeSnapshot\.engineSource/);
+});
+
+test('Apache production image emits baseline security headers and hides server details',()=>{
+ assert.match(docker,/ServerTokens Prod/);
+ assert.match(docker,/ServerSignature Off/);
+ assert.match(docker,/TraceEnable Off/);
+ assert.match(docker,/Header always set X-Content-Type-Options/);
+ assert.match(docker,/Header always set X-Frame-Options/);
+ assert.match(docker,/Header always set Referrer-Policy/);
+ assert.match(docker,/Header always set Permissions-Policy/);
+});
+
+test('Dashboard, relay, bridge and documentation use the same release version',()=>{
+ assert.match(html,/12\.5\.26/);
+ assert.match(relay,/QuantTrend\/12\.5\.26/);
+ assert.match(bridge,/12\.5\.26/);
+ assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.26/);
 });

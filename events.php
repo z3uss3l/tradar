@@ -517,8 +517,9 @@ final class QTEventEngine {
             $eventAt=$this->parseTime($row['published_at']??null);
             $firstSeen=$this->parseTime($row['first_seen_at']??null);
             $entryAt=$this->parseTime($row['entry_at']??null);$exitAt=$this->parseTime($row['exit_at']??null);
-            $entry=$row['entry_close']??null;$exit=$row['exit_close']??null;
-            if($eventAt===null||$entryAt===null||$exitAt===null||!is_numeric($entry)||!is_numeric($exit)||
+            $entry=$row['entry_open']??null;$exit=$row['exit_close']??null;
+            if(($row['execution_model']??null)!=='first_eligible_next_session_open'||
+                $eventAt===null||$entryAt===null||$exitAt===null||!is_numeric($entry)||!is_numeric($exit)||
                 !is_finite((float)$entry)||!is_finite((float)$exit)||(float)$entry<=0||(float)$exit<=0||
                 $eventAt>$entryAt||$entryAt>=$exitAt||$firstSeen===null||$firstSeen>$entryAt){$rejected['invalid']++;continue;}
             if($exitAt>=$queryAt||$exitAt>time()){$rejected['unmatured']++;continue;}
@@ -669,6 +670,7 @@ final class QTEventEngine {
         if (!is_array($cases)||!array_is_list($cases)||count($cases)>2500) throw new QTEventError('cases muss eine Liste mit maximal 2500 historischen Fällen sein.');
         $costBps=(float)($input['cost_bps']??0.0);
         if(!is_finite($costBps)||$costBps<0||$costBps>100)throw new QTEventError('cost_bps zwischen 0 und 100 erwartet.');
+        $benchmarkBasisVerified=($input['benchmark_basis_verified']??false)===true;
         $rows=[];$rejected=['invalid'=>0,'future_or_unmatured'=>0,'no_event'=>0,'duplicate'=>0];$seen=[];
         foreach ($cases as $case) {
             if (!is_array($case)){$rejected['invalid']++;continue;}
@@ -676,9 +678,11 @@ final class QTEventEngine {
             $firstSeen=$this->parseTime($case['first_seen_at']??null);
             $entryAt=$this->parseTime($case['entry_at']??null);
             $exitAt=$this->parseTime($case['exit_at']??null);
-            $entry=$case['entry_close']??null;$exit=$case['exit_close']??null;
+            $entry=$case['entry_open']??null;$exit=$case['exit_close']??null;
             $asset=strtoupper((string)($case['asset']??''));
-            if (!preg_match('/^[A-Z0-9.=-]{1,20}$/D',$asset)||!is_numeric($entry)||!is_numeric($exit)||!is_finite((float)$entry)||!is_finite((float)$exit)||$entry<=0||$exit<=0||$eventAt===null||$entryAt===null||$exitAt===null||$eventAt>$entryAt||$entryAt >= $exitAt||$firstSeen===null||$firstSeen>$entryAt){$rejected['invalid']++;continue;}
+            if (!preg_match('/^[A-Z0-9.=-]{1,20}$/D',$asset)||($case['execution_model']??null)!=='first_eligible_next_session_open'||
+                !is_numeric($entry)||!is_numeric($exit)||!is_finite((float)$entry)||!is_finite((float)$exit)||$entry<=0||$exit<=0||
+                $eventAt===null||$entryAt===null||$exitAt===null||$eventAt>$entryAt||$entryAt >= $exitAt||$firstSeen===null||$firstSeen>$entryAt){$rejected['invalid']++;continue;}
             if ($exitAt>time()||$entryAt>time()||$eventAt>time()){$rejected['future_or_unmatured']++;continue;}
             $event=$this->classify(['title'=>$case['title']??'','date'=>$case['published_at'],'first_seen_at'=>$case['first_seen_at']??null,'url'=>$case['url']??null], $asset, max($eventAt,$firstSeen??$eventAt));
             // classify at publication time to avoid rejecting mature old historical headlines.
@@ -690,7 +694,7 @@ final class QTEventEngine {
             $ret=(float)$exit/(float)$entry-1;
             // Data integrity; extreme split/revision signals are not silently winsorized.
             if(!is_finite($ret)||abs($ret)>0.80){$rejected['invalid']++;continue;}
-            $benchmark = $case['benchmark_return']??null;
+            $benchmark = $benchmarkBasisVerified?($case['benchmark_return']??null):null;
             if($benchmark!==null && (!is_numeric($benchmark)||!is_finite((float)$benchmark)||abs((float)$benchmark)>0.8)){
                 $rejected['invalid']++;continue;
             }
@@ -767,7 +771,9 @@ final class QTEventEngine {
         $ordered=[];
         foreach($output as $key=>$row){
             $pv=$row['untouched_test']['block_bootstrap']['p_two_sided']??null;
-            if(is_float($pv)||is_int($pv))$ordered[$key]=(float)$pv;
+            // Keep every inspected rule/asset/horizon in the family. An unavailable
+            // p-value is not evidence and receives the conservative value 1.
+            $ordered[$key]=(is_numeric($pv)&&is_finite((float)$pv))?(float)$pv:1.0;
         }
         asort($ordered,SORT_NUMERIC);
         $m=count($ordered);$rank=0;$running=0.0;
@@ -778,7 +784,7 @@ final class QTEventEngine {
                 ($output[$key]['untouched_test']['block_bootstrap']['ci_95'][0]??0)>0);
         }
         return ['ok'=>true,'catalog_version'=>$this->catalog->data['version'],'cases_received'=>count($cases),'cases_used'=>count($rows),
-            'cost_bps_per_side'=>$costBps,'basis_verified'=>($input['basis_verified']??false)===true,'tested_rule_asset_combinations'=>count($output),
+            'cost_bps_per_side'=>$costBps,'basis_verified'=>($input['basis_verified']??false)===true,'benchmark_basis_verified'=>$benchmarkBasisVerified,'tested_rule_asset_combinations'=>count($output),
             'rejected'=>$rejected,'results'=>$output,
             'interpretation'=>'Point-in-Time: first_seen_at muss vor dem Folgesitzungs-Einstieg liegen, unbekannte Erstbeobachtungen werden nicht als historisch verfügbar ausgegeben. Eintritt nach Verfügbarkeit am nächsten Sitzungs-Open; Spearman-IC nur bei mindestens 20 Fällen mit variierenden Textprioren. Retrospektive purged 70/30-Diagnostik. Signierte Nettorenditen im Moving-Block-Bootstrap (Sensitivität 2/8 Sitzungen) und Holm-Korrektur über die ausgewertete Familie ergänzen die IID-Referenz. Ohne prospektiven Bestätigungssatz NIE usable_for_claim; keine Live-Renditegarantie.'];
     }
@@ -830,7 +836,8 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
             $requestHost=strtolower((string)(parse_url('https://'.$hostHeader,PHP_URL_HOST)??''));
             $forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']??''))[0]);
             $proto=$forwardedProto!==''?strtolower($forwardedProto):(($_SERVER['HTTPS']??'')==='on'?'https':'http');
-            $targetPort=$forwardedProto!==''?($proto==='https'?443:80):(int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
+            $forwardedPort=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PORT']??''))[0]);
+            $targetPort=$forwardedProto!==''?(ctype_digit($forwardedPort)&&(int)$forwardedPort>=1&&(int)$forwardedPort<=65535?(int)$forwardedPort:($proto==='https'?443:80)):(int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
             $originPort=(int)($requested['port']??(($requested['scheme']??'')==='https'?443:80));
             if(!$requested || !in_array($proto,['http','https'],true)
                 || strtolower((string)($requested['host']??''))!==$requestHost

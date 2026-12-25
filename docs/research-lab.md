@@ -6,13 +6,13 @@ Das Research Lab ist eine isolierte Shadow-Evaluation. Es verwendet vorhandene O
 
 ## Kandidaten
 
-Das Protokoll `qt-research-shadow/1.0` präregistriert Asset, Engine-Version, Daten-Fingerprint, OOS-Holdout und Kandidatenliste. Es vergleicht fünf Basismodelle, statisches und regimeadaptives Ensemble, Log-Opinion-Pool, Median-Pool, entropiegewichteten Pool, uniforme Baseline, zwei Shrinkage-Varianten und zwei feste Temperaturtransformationen.
+Das Protokoll `qt-research-shadow/1.1` präregistriert Asset, Engine-Version, Daten-Fingerprint, OOS-Holdout und Kandidatenliste. Es vergleicht fünf Basismodelle, statisches und regimeadaptives Ensemble, Log-Opinion-Pool, Median-Pool, entropiegewichteten Pool, uniforme Baseline, zwei Shrinkage-Varianten und zwei feste Temperaturtransformationen.
 
-Metriken: LogLoss, Brier Score, ECE, Accuracy, Coverage, Selective Accuracy sowie Regime-Aufschlüsselung. Gepaarte Vergleiche gegen das statische Ensemble nutzen einen zirkulären Block-Bootstrap mit 95-%-Intervall und Holm-Korrektur über die Kandidatenvergleiche.
+Metriken: LogLoss, Brier Score, ECE, Accuracy, Coverage, Selective Accuracy sowie Regime-Aufschlüsselung. Gepaarte Vergleiche gegen das statische Ensemble nutzen einen zirkulären Block-Bootstrap mit zentrierter Nullverteilung, 2.000 Replikationen, 95-%-Perzentilintervall und Holm-Korrektur über sämtliche präregistrierten Nicht-Referenzkandidaten. Kandidaten mit weniger als 20 gepaarten Fällen bleiben mit p=1 in der Korrekturfamilie.
 
 ## Interpretation
 
-- Der letzte chronologische Walk-forward-Block ist nur dann ein unabhängiger Holdout, wenn er nicht bereits betrachtet oder zur Modellauswahl genutzt wurde.
+- Der letzte chronologische Walk-forward-Block muss mit gültigen, ganzzahligen Grenzen präregistriert sein. Fehlende oder umgekehrte Grenzen brechen die Auswertung fail-closed ab; es gibt keinen Fallback auf sämtliche OOS-Daten.\n- Doppelte Bar-Indizes und gepaarte Vergleiche mit unterschiedlichen Ziel-Labels werden abgewiesen. OOS-Reihen werden vor Blockresampling chronologisch sortiert.\n- Der letzte chronologische Walk-forward-Block ist nur dann ein unabhängiger Holdout, wenn er nicht bereits betrachtet oder zur Modellauswahl genutzt wurde.
 - Bootstrap-Intervalle und p-Werte sind Näherungen; abhängige Kandidaten und wiederholte Auswertung verhindern pauschale Signifikanzbehauptungen.
 - Wahrscheinlichkeitsgüte ist kein Renditenachweis.
 - Keine automatische Modellpromotion. Ein Produktionswechsel benötigt eine getrennte prospektive Shadow-Periode und explizite Freigabe.
@@ -28,4 +28,4 @@ Der Worker wird nur beim Start einer Evaluation erzeugt und nach Abschluss oder 
 
 ## Tests
 
-`node tests/research-lab.test.js` deckt Kandidatenzahl, Metriken, reproduzierbaren Block-Bootstrap, Holm-Korrektur, unveränderte Eingabedaten, ungültige Wahrscheinlichkeiten und Deployment-Dateien ab.
+`node tests/research-lab.test.js` deckt dynamische Kandidatenzahl, Holdout-Grenzen, doppelte Indizes, Label-Konsistenz, zentrierten Block-Bootstrap, Holm-Korrektur, unveränderte Eingabedaten und Deployment-Dateien ab. Der Browser-Persistenztest prüft zusätzlich die Prüfsummenvalidierung des separaten OHLCV-Bestands.

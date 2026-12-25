@@ -1,8 +1,8 @@
-# QuantTrend 12.5.25
+# QuantTrend 12.5.26
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.25  
+**Aktueller Main-Stand:** 12.5.26
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -13,8 +13,8 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 - ETF-Dashboard mit priorisierter Asset-Auswertung, Portfolio- und Risikobewertung sowie konservativem Backtest.
 - Ereignis- und Nachrichtenanalyse mit Quellen- und Datenqualitätsdiagnostik.
 - Lokale Persistenz mit versionierten Checkpoints, Integritätsprüfung und Wiederherstellung.
-- Separater IndexedDB-Marktdatenbestand: historische OHLCV-Reihen werden einmalig übernommen und danach inkrementell fortgeschrieben; Analysen lesen den lokalen Bestand ohne erneuten Vollabruf.
-- Research Lab zur isolierten Shadow-Evaluation vorhandener Out-of-sample-Prognosen; keine automatische Modellpromotion.
+- Separater IndexedDB-Marktdatenbestand: historische OHLCV-Reihen werden einmalig übernommen, vor jeder Hydrierung strukturell und per Fingerprint geprüft und danach inkrementell fortgeschrieben; inkonsistente Datensätze werden fail-closed gesperrt.
+- Research Lab v1.1 zur isolierten Shadow-Evaluation vorhandener Out-of-sample-Prognosen mit explizitem Holdout, gepaartem zentriertem Block-Bootstrap und Holm-Korrektur; keine automatische Modellpromotion.
 - Optionale lokale Market-Data-Bridge sowie kontrollierter PHP-Relay für freigegebene öffentliche HTTPS-Datenquellen.
 - Optionale private JSON-Synchronisierung über PHP; standardmässig deaktiviert.
 
@@ -64,7 +64,7 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 
 ## Sicherheits- und Entscheidungsgrenze
 
-QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
+QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, validiert Provider-URLs und verfolgt keine Redirects; der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider. Das Apache-Image ergänzt grundlegende Response-Security-Header. Die State-Synchronisierung berücksichtigt bei Same-Origin-Prüfungen das vom TLS-terminierenden Proxy gesetzte öffentliche Schema und den öffentlichen Port.
 
 ### Relay-Diagnose
 

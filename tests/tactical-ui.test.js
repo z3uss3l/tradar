@@ -26,9 +26,21 @@ test('Tactical-Ansicht erzeugt keine synthetischen Quotes oder Renditeprognosen'
 
 test('Produktionsimage und UI-Auslieferung enthalten alle Tactical-Module',()=>{
  assert.match(docker,/index\.html tactical-core\.js tactical-ui\.js/);
- assert.match(html,/12\.5\.25/);
+ assert.match(html,/12\.5\.26/);
  assert.ok(!html.includes('</script>\\\\n<script src="./tactical-ui.js"'));
  assert.match(ui,/assetMeta\[2\]!=='EUR'/);
  assert.match(ui,/FX-Umrechnung inklusive ING-Devisenkosten/);
  assert.match(ui,/instrumentType,instrument/);
+});
+
+test('Tactical UI discloses portfolio and turnover controls that are not assessed',()=>{
+ assert.match(ui,/Portfolio-Positionslimit, Drawdown-Grenze und Mindest-Tagesumsatz werden mangels Portfolio-\/ADV-Eingaben nicht geprüft/);
+});
+
+test('Tactical UI labels venue charges as assumptions rather than live ING data',()=>{
+ assert.match(ui,/Hinterlegte Handelsplatzannahmen: Xetra 2,90 € \/ sonstige Börsenplätze 1,90 € je Seite; nicht live von ING abgerufen/);
+});
+
+test('Tactical UI labels the ING order fee schedule as a static assumption',()=>{
+ assert.match(ui,/Hinterlegte ING-Standardorder-Annahme: 4,90 € \+ 0,25 % \(max\. 69,90 €\) je Seite; nicht live von ING abgerufen/);
 });

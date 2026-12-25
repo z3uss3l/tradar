@@ -18,13 +18,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from urllib.request import HTTPRedirectHandler, build_opener
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-USER_AGENT = "QuantTrendLocalBridge/12.5.25 (+localhost; read-only)"
+USER_AGENT = "QuantTrendLocalBridge/12.5.26 (+localhost; read-only)"
 MAX_BODY = 16 * 1024 * 1024
 ASSET_SYMBOLS = {
     "SPY": {"yahoo": "SPY", "stooq": "spy.us"},
@@ -74,14 +75,32 @@ class BridgeError(Exception):
     pass
 
 
+class RejectRedirectHandler(HTTPRedirectHandler):
+    """Provider redirects are rejected; the bridge never follows a new host or path."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def fetch_url(url: str) -> bytes:
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in {"query1.finance.yahoo.com", "stooq.com"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.port is not None
+        or parsed.fragment
+    ):
+        raise BridgeError("Provider-URL liegt außerhalb der festen HTTPS-Allowlist.")
     req = urllib.request.Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/json,text/csv,*/*"},
         method="GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=25) as response:
+        opener = build_opener(RejectRedirectHandler())
+        with opener.open(req, timeout=25) as response:
             data = response.read(MAX_BODY + 1)
             if len(data) > MAX_BODY:
                 raise BridgeError("Provider-Antwort überschreitet 16 MiB.")
@@ -127,6 +146,8 @@ def validate_bars(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             raise BridgeError(f"OHLC-Inkonsistenz am {bar['date']}: High zu niedrig.")
         if bar["low"] > min(bar["open"], bar["close"], bar["high"]):
             raise BridgeError(f"OHLC-Inkonsistenz am {bar['date']}: Low zu hoch.")
+        if bar["date"] in normalized:
+            raise BridgeError(f"Doppelter Provider-Bar am {bar['date']} — keine stille Überschreibung.")
         normalized[bar["date"]] = bar
     result = [normalized[key] for key in sorted(normalized)]
     if len(result) < 2:
@@ -207,7 +228,7 @@ def data_flags(bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "QuantTrendBridge/12.5.25"
+    server_version = "QuantTrendBridge/12.5.26"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         sys.stderr.write("[QuantTrendBridge] " + (fmt % args) + "\n")
@@ -245,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path == "/health":
-            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.25", "bind": HOST})
+            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.26", "bind": HOST})
             return
         if parsed.path != "/bars":
             self.send_json(404, {"error": "Unbekannter Endpunkt. Verfügbar: /health und /bars."})
@@ -292,7 +313,7 @@ def main() -> int:
         parser.error("Port muss zwischen 1024 und 65535 liegen.")
     server = ThreadingHTTPServer((HOST, args.port), Handler)
     server.daemon_threads = True
-    print(f"QuantTrend Local Bridge 12.5.25 läuft ausschließlich auf http://{HOST}:{args.port}")
+    print(f"QuantTrend Local Bridge 12.5.26 läuft ausschließlich auf http://{HOST}:{args.port}")
     print("Read-only: Yahoo Finance / Stooq. Beenden mit Ctrl+C.")
     try:
         server.serve_forever(poll_interval=0.5)

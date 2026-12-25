@@ -58,13 +58,34 @@ function qt_user(array $users): string {
     }
     return $name;
 }
+function qt_request_scheme(): string {
+    $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+    if (in_array(strtolower($forwarded), ['http','https'], true)) return strtolower($forwarded);
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+}
+function qt_request_port(string $scheme): int {
+    $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+    if (in_array(strtolower($forwarded), ['http','https'], true)) {
+        $external = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))[0]);
+        if (ctype_digit($external) && (int)$external >= 1 && (int)$external <= 65535) return (int)$external;
+        return $scheme === 'https' ? 443 : 80;
+    }
+    $host = parse_url('http://'.(string)($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_PORT);
+    return is_int($host) ? $host : (int)($_SERVER['SERVER_PORT'] ?? ($scheme === 'https' ? 443 : 80));
+}
 function qt_origin_guard(): void {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     if ($origin === '') return;
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    $scheme = qt_request_scheme();
+    $hostHeader = (string)($_SERVER['HTTP_HOST'] ?? '');
+    $requestHost = strtolower((string)(parse_url('http://'.$hostHeader, PHP_URL_HOST) ?: ''));
     $parts = parse_url($origin);
-    if (!$parts || strtolower(($parts['scheme'] ?? '').'://'.($parts['host'] ?? '').(isset($parts['port'])?':'.$parts['port']:'')) !== strtolower($scheme.'://'.$host)) {
+    $originScheme = strtolower((string)($parts['scheme'] ?? ''));
+    $originHost = strtolower((string)($parts['host'] ?? ''));
+    $originPort = isset($parts['port']) ? (int)$parts['port'] : ($originScheme === 'https' ? 443 : 80);
+    if (!$parts || !in_array($originScheme, ['http','https'], true)
+        || $originScheme !== $scheme || $originHost === '' || $originHost !== $requestHost
+        || $originPort !== qt_request_port($scheme)) {
         qt_reply(403, ['ok'=>false,'error'=>'Cross-Origin-Sync ist nicht erlaubt.']);
     }
 }
@@ -126,8 +147,8 @@ qt_origin_guard();
 $user = qt_user($users);
 $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
 $isLocal = in_array(parse_url('http://'.$host, PHP_URL_HOST), ['localhost','127.0.0.1','::1'], true);
-if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
-    if (!$isLocal) qt_reply(400, ['ok'=>false,'error'=>'JSON-Server-Sync erfordert HTTPS.']);
+if (qt_request_scheme() !== 'https' && !$isLocal) {
+    qt_reply(400, ['ok'=>false,'error'=>'JSON-Server-Sync erfordert HTTPS.']);
 }
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET','PUT'], true)) {

@@ -69,4 +69,74 @@ qtExpectException(static function () use ($engine, $now, $unicode): void {
     ]);
 }, 'Headline limit counts Unicode characters rather than UTF-8 bytes');
 
+
+$published = '2025-01-01T10:00:00Z';
+$firstSeen = '2025-01-01T10:05:00Z';
+$entryAt = '2025-01-02T23:59:59Z';
+$exitAt = '2025-01-03T23:59:59Z';
+$eventCase = [
+    'title'=>'Tesla CEO resigns','asset'=>'TSLA','url'=>'https://www.sec.gov/example',
+    'published_at'=>$published,'first_seen_at'=>$firstSeen,
+    'execution_model'=>'first_eligible_next_session_open',
+    'entry_at'=>$entryAt,'exit_at'=>$exitAt,'entry_open'=>100.0,'exit_close'=>110.0,
+    'horizon_bars'=>1
+];
+$study = $engine->study(['cases'=>[$eventCase],'cost_bps'=>5,'basis_verified'=>true]);
+qtAssert(($study['cases_used']??0)===1 && ($study['rejected']['invalid']??-1)===0,
+    'Event study accepts an explicitly named next-session open and closing exit price');
+$studyKey = array_key_first($study['results']);
+qtAssert(($study['results'][$studyKey]['untouched_test']['holm_p_block_reference']??null)===1.0 &&
+    ($study['results'][$studyKey]['retrospective_block_pass']??true)===false,
+    'Event-study Holm correction retains insufficient combinations with conservative p=1');
+
+$benchmarkCases = [];
+foreach ([['2025-01-01','2025-01-02','2025-01-03'],['2025-01-10','2025-01-13','2025-01-14']] as [$published,$entry,$exit]) {
+    $benchmarkCases[] = array_merge($eventCase, [
+        'published_at'=>$published.'T10:00:00Z',
+        'first_seen_at'=>$published.'T10:05:00Z',
+        'entry_at'=>$entry.'T23:59:59Z',
+        'exit_at'=>$exit.'T23:59:59Z',
+        'benchmark_return'=>0.02
+    ]);
+}
+$unverifiedBenchmark = $engine->study([
+    'cases'=>$benchmarkCases,'cost_bps'=>5,'basis_verified'=>true,'benchmark_basis_verified'=>false
+]);
+$verifiedBenchmark = $engine->study([
+    'cases'=>$benchmarkCases,'cost_bps'=>5,'basis_verified'=>true,'benchmark_basis_verified'=>true
+]);
+$benchmarkKey = array_key_first($unverifiedBenchmark['results']);
+$unverifiedBenchmarkCases = ($unverifiedBenchmark['results'][$benchmarkKey]['training']['benchmark_cases']??0)+
+    ($unverifiedBenchmark['results'][$benchmarkKey]['untouched_test']['benchmark_cases']??0);
+$verifiedBenchmarkCases = ($verifiedBenchmark['results'][$benchmarkKey]['training']['benchmark_cases']??0)+
+    ($verifiedBenchmark['results'][$benchmarkKey]['untouched_test']['benchmark_cases']??0);
+qtAssert($unverifiedBenchmarkCases===0 && $verifiedBenchmarkCases===2 &&
+    ($unverifiedBenchmark['benchmark_basis_verified']??true)===false,
+    'Unverified benchmark adjustment basis suppresses all benchmark excess measurements');
+
+$legacyCase = $eventCase;
+unset($legacyCase['entry_open'],$legacyCase['execution_model']);
+$legacyCase['entry_close']=100.0;
+$legacyStudy = $engine->study(['cases'=>[$legacyCase],'cost_bps'=>5,'basis_verified'=>true]);
+qtAssert(($legacyStudy['cases_used']??-1)===0 && ($legacyStudy['rejected']['invalid']??0)===1,
+    'Event study rejects ambiguous legacy entry_close fields and missing execution model');
+$analogCase = $eventCase + ['catalog_sha256'=>$catalog->sha256];
+$analogs = $engine->analogs([
+    'asset'=>'TSLA','horizon_bars'=>1,'k'=>12,'cost_bps'=>5,'basis_verified'=>true,
+    'query'=>['title'=>'Tesla CEO resigns','date'=>'2025-01-10T12:00:00Z','url'=>'https://www.sec.gov/example'],
+    'cases'=>[$analogCase]
+]);
+qtAssert(($analogs['eligible']??0)===1 && ($analogs['rejected']['invalid']??-1)===0,
+    'Event analogs accept the same explicit next-session-open price contract');
+$legacyAnalog = $analogCase;
+unset($legacyAnalog['entry_open'],$legacyAnalog['execution_model']);
+$legacyAnalog['entry_close']=100.0;
+$legacyAnalogs = $engine->analogs([
+    'asset'=>'TSLA','horizon_bars'=>1,'k'=>12,'cost_bps'=>5,'basis_verified'=>true,
+    'query'=>['title'=>'Tesla CEO resigns','date'=>'2025-01-10T12:00:00Z','url'=>'https://www.sec.gov/example'],
+    'cases'=>[$legacyAnalog]
+]);
+qtAssert(($legacyAnalogs['eligible']??-1)===0 && ($legacyAnalogs['rejected']['invalid']??0)===1,
+    'Event analogs reject ambiguous legacy entry_close fields and missing execution model');
+
 echo "Event Intelligence regression suite passed.\n";

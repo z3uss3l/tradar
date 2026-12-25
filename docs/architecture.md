@@ -6,7 +6,7 @@
 
 `index.html` enthält die UI, das produktive Modellensemble, die Risiko- und Entscheidungslogik sowie die browserseitige Persistenz. Trainingsarbeit wird in Web Workern ausgeführt. Die Anwendung ist ohne Build-Schritt auslieferbar.
 
-Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`marketData`), getrennt vom häufig gespeicherten Arbeitszustand. Der Arbeitszustand enthält nur Metadaten; beim Start werden Kursreihen lokal hydratisiert. Eine einmalige Migration übernimmt vorhandene `state.sets[*].bars`. Änderungen werden nur bei geändertem Fingerprint in den Marktdatenbestand geschrieben. Browser-Speicher bleibt geräte- und originbezogen; `navigator.storage.persist()` wird angefragt, ist aber keine geräteübergreifende Serverreplikation.
+Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`marketData`), getrennt vom häufig gespeicherten Arbeitszustand. Der Arbeitszustand enthält nur Metadaten; beim Start werden Kursreihen lokal hydratisiert. Eine einmalige Migration übernimmt vorhandene `state.sets[*].bars`. Änderungen werden nur bei geändertem Fingerprint in den Marktdatenbestand geschrieben. Beim Start werden Struktur, Bar-Anzahl, Datumsgrenzen und Fingerprint des gespeicherten Marktdatenrecords erneut geprüft; fehlende oder inkonsistente Datensätze werden nicht stillschweigend hydratisiert. Browser-Speicher bleibt geräte- und originbezogen; `navigator.storage.persist()` wird angefragt, ist aber keine geräteübergreifende Serverreplikation.
 
 ### PHP-Endpunkte
 
@@ -14,11 +14,11 @@ Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`market
 - `relay.php`: kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele.
 - `state-sync.php`: optionale private JSON-Persistenz mit Authentisierung, exklusivem Lock, CAS-Revisionen, atomarem Austausch und Integritätsprüfung.
 
-Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datenspeicher muss ausserhalb des Webroots liegen und persistent sein.
+Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datenspeicher muss ausserhalb des Webroots liegen und persistent sein. Bei TLS-Terminierung am Hosting-Proxy werden `X-Forwarded-Proto` und `X-Forwarded-Port` zur Same-Origin-Prüfung verwendet; der Proxy muss diese Header überschreiben und vertrauenswürdig setzen.
 
 ### Lokale Bridge
 
-`quanttrend_bridge.py` stellt optionale lokale Datenfunktionen bereit. Die Startskripte sind plattformspezifische Einstiegspunkte.
+`quanttrend_bridge.py` stellt optionale lokale Datenfunktionen bereit. Die Startskripte sind plattformspezifische Einstiegspunkte. Provider-URLs sind auf feste HTTPS-Hosts begrenzt; HTTP-Redirects werden nicht verfolgt und doppelte Tagesbars abgewiesen. Der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider.
 
 ## Daten- und Entscheidungsgrenzen
 
