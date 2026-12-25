@@ -2269,6 +2269,7 @@ function renderDataPreflight(){
  el.textContent='● '+asset+': '+bars.length+' Bars · '+(set.source||'unbekannte Quelle')+' · letzter Kursstand '+bars.at(-1).date+' · '+mode+'.';
 }
 function renderMarketHealth(){if(!$('marketStatus'))return;let set=active(),health=state.marketHealth?.[state.asset],daysOld=set?Math.max(0,Math.floor((Date.now()-Date.parse(set.bars.at(-1).date))/864e5)):null,live=!!set?.fingerprint&&health?.mode==='live'&&sessionMarketFetches.get(state.asset)===set?.fingerprint,modeLabel=health?.mode==='loading'?'⟳ Aktualisierung':set?.snapshotRetrievedAt?'○ Snapshot (kein Live)':live?'● Live-Abruf':set?.source?.startsWith('Import ')?'○ Dateiimport (kein Live)':'○ Cache';$('marketStatus').textContent=set?`${modeLabel} · ${set.source} · letzter Kurstag ${set.bars.at(-1).date} · ${daysOld} Kalendertage alt. ${health?.error||''}`:'Keine geprüften Kursdaten. Online laden oder Datei importieren. '+(health?.error||'');$('marketStatus').className='notice '+(daysOld!==null&&daysOld>30?'warn':live?'ok':'');$('marketAccess').textContent=marketAccessHints().join(' ');$('marketAccess').classList.toggle('hidden',!$('marketAccess').textContent);$('marketAttempts').textContent=(health?.attempts||[]).map(a=>`${a.provider}: ${a.status}`).join('\n');marketLinks()}
+function sameMarketSeries(set,route){return !!set&&set.source===route.source&&(set.basis===route.basis||(route.p==='yahoo'&&route.basis==='unknown'&&['adjusted','unknown'].includes(set.basis)))}
 function marketDataFresh(set,maxAgeDays=4){
  const last=set?.bars?.at(-1)?.date;if(!last)return false;
  const age=(Date.now()-Date.parse(last+'T23:59:59Z'))/864e5;
@@ -2297,7 +2298,7 @@ async function loadMarket(options={}){
   const routes=marketRoutes(asset);if(!routes.length)throw Error('Kein passender Datenanbieter mit Zugangsdaten verfügbar.');
   for(const baseRoute of routes){
    if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
-   const old=state.sets[asset],sameSeries=old&&old.source===baseRoute.source&&old.basis===baseRoute.basis;
+   const old=state.sets[asset],sameSeries=sameMarketSeries(old,baseRoute);
    const route=sameSeries?incrementalMarketRoute(baseRoute,old.bars.at(-1).date):baseRoute;
    const entry={provider:route.source+' · '+new URL(route.url).host,status:route.incremental?'inkrementell ab '+route.from+' lädt …':'historischer Backfill lädt …'};
    h.attempts.push(entry);renderMarketHealth();
