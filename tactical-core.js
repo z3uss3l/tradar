@@ -60,6 +60,7 @@
     return {valid:errors.length===0,errors};
   }
   function quoteMetrics(q,now=Date.now()){
+    if(!finite(now)||now<0) return {valid:false,reason:"Zeitreferenz für die Quote-Prüfung ist ungültig."};
     if(!q||!finite(q.bid)||!finite(q.ask)||q.bid<=0||q.ask<q.bid)
       return {valid:false,reason:"Kein gültiges Geld-/Briefkurs-Paar."};
     if(!finite(q.timestamp)) return {valid:false,reason:"Quote-Zeitstempel fehlt oder ist ungültig."};
@@ -105,9 +106,19 @@
   }
   function assessDataQuality({bars,quote,now=Date.now(),instrumentType="equity",instrument=null,config={}}){
     const cfg={...DEFAULTS,...config},reasons=[];
+    if(!finite(cfg.maxSpreadBps)||cfg.maxSpreadBps<0||
+       !finite(cfg.maxQuoteAgeMinutes)||cfg.maxQuoteAgeMinutes<0||
+       !Number.isSafeInteger(cfg.minBarsEquity)||cfg.minBarsEquity<1||
+       !Number.isSafeInteger(cfg.minBarsFund)||cfg.minBarsFund<1||
+       !Number.isSafeInteger(cfg.minBarsBond)||cfg.minBarsBond<1||
+       typeof cfg.requireRealQuotes!=="boolean"){
+      reasons.push("Qualitäts-Grenzwerte sind ungültig; Datenfreigabe bleibt gesperrt.");
+    }
+    if(!finite(now)||now<0) reasons.push("Zeitreferenz für die Datenqualitätsprüfung ist ungültig.");
     if(instrument){
       const identity=validateInstrument(instrument);
       if(!identity.valid) reasons.push(...identity.errors);
+      if(instrument.type!==instrumentType) reasons.push("Instrumenttyp stimmt nicht mit dem Prüfprofil überein.");
       if(quote&&instrument.currency&&quote.currency!==instrument.currency) reasons.push("Quote-Währung stimmt nicht mit der Instrumentwährung überein.");
       if(quote&&instrument.venue&&quote.venue!==instrument.venue) reasons.push("Quote-Handelsplatz stimmt nicht mit dem Instrumentenhandelsplatz überein.");
     }
