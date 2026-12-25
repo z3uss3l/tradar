@@ -1,0 +1,152 @@
+/* QuantTrend Tactical core
+ * Independent implementation informed by public concepts from Qlib, skfolio,
+ * LEAN, NautilusTrader and ml4t-backtest. No third-party source code copied.
+ * No broker connection and no order-execution capability.
+ */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==="object"&&module.exports) module.exports=api;
+  if(root) root.QuantTrendTactical=api;
+})(typeof globalThis!=="undefined"?globalThis:this,function(){
+  "use strict";
+  const VERSION="0.1.0";
+  const DEFAULTS=Object.freeze({
+    broker:"trade-republic",
+    orderFeeEUR:1,
+    maxSpreadBps:80,
+    maxQuoteAgeMinutes:30,
+    minBarsEquity:120,
+    minBarsFund:60,
+    minBarsBond:20,
+    switchCostMultiplier:2,
+    maxSinglePositionPct:1,
+    maxDrawdownPct:0.25,
+    minMedianDailyTurnoverEUR:100000,
+    requireRealQuotes:true
+  });
+  const TYPES=new Set(["equity","government_bond","corporate_bond","money_market_fund","bond_fund","equity_fund"]);
+  const finite=n=>typeof n==="number"&&Number.isFinite(n);
+  const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+  const round=(n,d=4)=>Number(n.toFixed(d));
+  function validateInstrument(x){
+    const errors=[];
+    if(!x||typeof x!=="object") return {valid:false,errors:["Instrument fehlt."]};
+    if(!TYPES.has(x.type)) errors.push("Nicht unterstützter Instrumenttyp.");
+    if(typeof x.id!=="string"||!x.id.trim()) errors.push("Instrument-ID fehlt.");
+    if(typeof x.name!=="string"||!x.name.trim()) errors.push("Instrumentname fehlt.");
+    if(typeof x.isin!=="string"||!/^[A-Z]{2}[A-Z0-9]{10}$/.test(x.isin)) errors.push("ISIN fehlt oder ist ungültig.");
+    if(typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)) errors.push("ISO-Währung fehlt.");
+    if(typeof x.venue!=="string"||!x.venue.trim()) errors.push("Handelsplatz fehlt.");
+    if(x.type==="government_bond"||x.type==="corporate_bond"){
+      if(!finite(x.maturityEpoch)) errors.push("Anleihefälligkeit fehlt.");
+      if(!finite(x.couponRatePct)||x.couponRatePct<0) errors.push("Kuponangabe fehlt oder ist ungültig.");
+      if(x.type==="corporate_bond"&&!x.creditRating) errors.push("Bonitätsangabe fehlt.");
+    }
+    return {valid:errors.length===0,errors};
+  }
+  function quoteMetrics(q,now=Date.now()){
+    if(!q||!finite(q.bid)||!finite(q.ask)||q.bid<=0||q.ask<q.bid)
+      return {valid:false,reason:"Kein gültiges Geld-/Briefkurs-Paar."};
+    const mid=(q.bid+q.ask)/2,spreadBps=(q.ask-q.bid)/mid*10000;
+    const ageMinutes=finite(q.timestamp)?Math.max(0,(now-q.timestamp)/60000):null;
+    return {valid:true,bid:q.bid,ask:q.ask,mid,spreadBps,ageMinutes,
+      source:q.source||null,venue:q.venue||null,currency:q.currency||null,
+      realQuote:q.realQuote===true};
+  }
+  function orderCost({notionalEUR,side,quote,feeEUR=DEFAULTS.orderFeeEUR,fxBps=0,otherBps=0}){
+    if(!finite(notionalEUR)||notionalEUR<=0) throw new RangeError("notionalEUR muss positiv sein.");
+    if(!["buy","sell"].includes(side)) throw new TypeError("side muss buy oder sell sein.");
+    if(!finite(feeEUR)||feeEUR<0||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
+      throw new RangeError("Kostenparameter sind ungültig.");
+    const qm=quoteMetrics(quote);
+    if(!qm.valid) return {valid:false,reason:qm.reason};
+    const spreadCost=notionalEUR*(qm.spreadBps/20000);
+    const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
+    return {valid:true,feeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
+      otherCostEUR:otherCost,totalEUR:feeEUR+spreadCost+fxCost+otherCost,
+      spreadBps:qm.spreadBps,mid:qm.mid,executionReference:side==="buy"?qm.ask:qm.bid};
+  }
+  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,feeEUR=DEFAULTS.orderFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0}){
+    const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,feeEUR,fxBps:fromFxBps,otherBps});
+    const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,feeEUR,fxBps:toFxBps,otherBps});
+    if(!sell.valid||!buy.valid) return {valid:false,reason:sell.reason||buy.reason};
+    return {valid:true,sell,buy,feesEUR:sell.feeEUR+buy.feeEUR,
+      spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,fxEUR:sell.fxCostEUR+buy.fxCostEUR,
+      otherEUR:sell.otherCostEUR+buy.otherCostEUR,totalEUR:sell.totalEUR+buy.totalEUR,
+      taxEUR:null,taxStatus:"not-estimated",
+      note:"Steuerwirkung ist individuell und wird nicht als pauschale Gebühr erfunden."};
+  }
+  function assessDataQuality({bars,quote,now=Date.now(),instrumentType="equity",config={}}){
+    const cfg={...DEFAULTS,...config},reasons=[];
+    if(!Array.isArray(bars)) reasons.push("Historische Kursreihe fehlt.");
+    const count=Array.isArray(bars)?bars.length:0;
+    const min=instrumentType==="government_bond"||instrumentType==="corporate_bond"?cfg.minBarsBond:
+      instrumentType==="money_market_fund"||instrumentType==="bond_fund"||instrumentType==="equity_fund"?cfg.minBarsFund:cfg.minBarsEquity;
+    if(count<min) reasons.push("Historie zu kurz: "+count+"/"+min+" Datenpunkte.");
+    if(Array.isArray(bars)){
+      let prev=-Infinity;
+      for(const b of bars){
+        if(!b||!finite(b.timestamp)||!finite(b.close)||b.close<=0||b.timestamp<=prev){reasons.push("Kursreihe enthält ungültige oder nicht chronologische Daten.");break;}
+        prev=b.timestamp;
+      }
+    }
+    const qm=quoteMetrics(quote,now);
+    if(!qm.valid) reasons.push(qm.reason);
+    else {
+      if(qm.spreadBps>cfg.maxSpreadBps) reasons.push("Spread über Grenzwert.");
+      if(qm.ageMinutes===null||qm.ageMinutes>cfg.maxQuoteAgeMinutes) reasons.push("Geld-/Briefkurs ist veraltet.");
+      if(cfg.requireRealQuotes&&!qm.realQuote) reasons.push("Kurs ist nicht als echter Geld-/Briefkurs verifiziert.");
+    }
+    return {eligible:reasons.length===0,reasons,barCount:count,minBars:min,quote:qm};
+  }
+  function calculateNetAdvantage({grossExpectedReturnPct,capitalEUR,roundTripCostEUR=0,uncertaintyPct=0,switchCostEUR=0,config={}}){
+    const cfg={...DEFAULTS,...config};
+    if(!finite(grossExpectedReturnPct)||!finite(capitalEUR)||capitalEUR<=0||
+       !finite(roundTripCostEUR)||roundTripCostEUR<0||!finite(uncertaintyPct)||uncertaintyPct<0||
+       !finite(switchCostEUR)||switchCostEUR<0) return {valid:false,eligible:false,reason:"Ungültige Rendite- oder Kostenannahmen."};
+    const grossEUR=capitalEUR*grossExpectedReturnPct/100;
+    const costsEUR=roundTripCostEUR+switchCostEUR;
+    const uncertaintyEUR=capitalEUR*uncertaintyPct/100;
+    const netEUR=grossEUR-costsEUR-uncertaintyEUR;
+    const hurdleEUR=costsEUR*cfg.switchCostMultiplier;
+    return {valid:true,eligible:netEUR>0&&netEUR>=hurdleEUR,grossEUR,costsEUR,
+      uncertaintyEUR,netEUR,hurdleEUR,netReturnPct:netEUR/capitalEUR*100,
+      reason:netEUR<=0?"Erwarteter Vorteil wird durch Kosten und Unsicherheit aufgezehrt.":
+        netEUR<hurdleEUR?"Nettovorteil unterschreitet die Wechselhürde.":"Wechselhürde erfüllt; weitere Risiko- und Datenprüfungen bleiben erforderlich."};
+  }
+  function scoreOpportunity(input,config={}){
+    const cfg={...DEFAULTS,...config},veto=[];
+    const data=assessDataQuality({...input,config:cfg});
+    veto.push(...data.reasons);
+    const s=input&&input.signals||{};
+    const required=["expectedReturnPct","forecastConfidence","riskScore","momentumScore","fundamentalScore","liquidityScore"];
+    for(const k of required) if(!finite(s[k])) veto.push("Signal fehlt: "+k+".");
+    if(finite(s.riskScore)&&(s.riskScore<0||s.riskScore>1)) veto.push("Risikoscore ausserhalb 0..1.");
+    if(finite(s.forecastConfidence)&&(s.forecastConfidence<0||s.forecastConfidence>1)) veto.push("Prognosevertrauen ausserhalb 0..1.");
+    const net=calculateNetAdvantage({grossExpectedReturnPct:s.expectedReturnPct,capitalEUR:input&&input.capitalEUR,
+      roundTripCostEUR:input&&input.roundTripCostEUR||0,uncertaintyPct:input&&input.uncertaintyPct||0,
+      switchCostEUR:input&&input.switchCostEUR||0,config:cfg});
+    if(!net.valid) veto.push(net.reason);
+    else if(!net.eligible) veto.push(net.reason);
+    const score=required.every(k=>finite(s[k]))?
+      clamp(100*(.25*clamp(s.forecastConfidence,0,1)+.20*clamp(s.momentumScore,0,1)+
+      .15*clamp(s.fundamentalScore,0,1)+.10*clamp(s.liquidityScore,0,1)+
+      .30*(1-clamp(s.riskScore,0,1))),0,100):null;
+    return {version:VERSION,instrumentId:input&&input.instrument&&input.instrument.id||null,
+      score:score===null?null:round(score,2),eligible:veto.length===0,vetoReasons:[...new Set(veto)],
+      dataQuality:data,netAdvantage:net,execution:"manual-only",orderExecutionAvailable:false};
+  }
+  function compareHoldVsSwitch({currentExpectedReturnPct,candidateExpectedReturnPct,capitalEUR,switchCostEUR,uncertaintyPct=0,config={}}){
+    if(!finite(currentExpectedReturnPct)||!finite(candidateExpectedReturnPct)||!finite(capitalEUR)||capitalEUR<=0||!finite(switchCostEUR)||switchCostEUR<0)
+      return {valid:false,eligible:false,reason:"Ungültige Vergleichsdaten."};
+    const grossIncrementalEUR=capitalEUR*(candidateExpectedReturnPct-currentExpectedReturnPct)/100;
+    const uncertaintyEUR=capitalEUR*Math.max(0,uncertaintyPct)/100;
+    const netIncrementalEUR=grossIncrementalEUR-switchCostEUR-uncertaintyEUR;
+    const hurdleEUR=switchCostEUR*({...DEFAULTS,...config}).switchCostMultiplier;
+    return {valid:true,eligible:netIncrementalEUR>0&&netIncrementalEUR>=hurdleEUR,
+      grossIncrementalEUR,uncertaintyEUR,switchCostEUR,netIncrementalEUR,hurdleEUR,
+      reason:netIncrementalEUR>=hurdleEUR&&netIncrementalEUR>0?"Wechselhürde gegenüber Halten erfüllt.":"Halten ist nach Kosten und Unsicherheit vorzuziehen."};
+  }
+  return Object.freeze({VERSION,DEFAULTS,TYPES,validateInstrument,quoteMetrics,orderCost,switchCost,
+    assessDataQuality,calculateNetAdvantage,scoreOpportunity,compareHoldVsSwitch});
+});
