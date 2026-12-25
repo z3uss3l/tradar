@@ -61,7 +61,7 @@ test('Apache production image emits baseline security headers and hides server d
 });
 
 test('Dashboard, relay and bridge use the same release candidate version',()=>{
- assert.match(html,/12\.5\.25/);
- assert.match(relay,/QuantTrend\/12\.5\.25/);
- assert.match(bridge,/12\.5\.25/);
+ assert.match(html,/12\.5\.26/);
+ assert.match(relay,/QuantTrend\/12\.5\.26/);
+ assert.match(bridge,/12\.5\.26/);
 });
