@@ -19,9 +19,11 @@ $descriptors = [0=>['pipe','r'],1=>['file',$log,'a'],2=>['file',$log,'a']];
 $process = proc_open($command,$descriptors,$pipes,$root);
 if (!is_resource($process)) throw new RuntimeException('Could not start PHP test server.');
 $url = 'http://127.0.0.1:'.$port.'/state-sync.php';
-function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null): array {
+function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null,?string $forwardedProto=null,?string $forwardedPort=null): array {
     $headers = ['Authorization: Bearer '.$token,'X-QuantTrend-User: '.$user,'Accept: application/json','Content-Type: application/json'];
     if ($origin !== null) $headers[]='Origin: '.$origin;
+    if ($forwardedProto !== null) $headers[]='X-Forwarded-Proto: '.$forwardedProto;
+    if ($forwardedPort !== null) $headers[]='X-Forwarded-Port: '.$forwardedPort;
     $context = stream_context_create(['http'=>['method'=>$method,'header'=>implode("\r\n",$headers),'content'=>$body===null?'':json_encode($body,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),'ignore_errors'=>true,'timeout'=>5]]);
     $response = file_get_contents($url,false,$context);
     $status = 0;
@@ -49,6 +51,9 @@ try {
     check($status===401,'invalid bearer token is rejected');
     [$status]=request_api($url,'GET','default',$token,null,'https://attacker.example');
     check($status===403,'cross-origin request is rejected');
+    [$status,$proxied]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$port,'https',(string)$port);
+    check($status===200 && ($proxied['exists']??null)===true,'trusted reverse-proxy HTTPS scheme and external port are honored for same-origin sync');
+
     [$status]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>1,'payload'=>$payload,'digest'=>str_repeat('0',64)]);
     check($status===400,'tampered payload digest is rejected');
     $statePath=$private.'/private/state-'.hash('sha256','default').'.json';
