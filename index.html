@@ -682,7 +682,7 @@ function dataset(b,cfg,factors){
  for(let i=50;i<b.length;i++){
   const p=b[i],c=p.close,z=ind[i],vols=b.slice(i-20,i).map(x=>x.volume),vok=vols.every(Number.isFinite)&&mean(vols)>0,rs=b.slice(i-19,i+1).map((x,j)=>x.close/b[i-20+j].close-1),cut=Date.parse(p.date+'T23:59:59.999Z');
   if(c>=runningHigh){runningHigh=c;runningHighIndex=i;}runningLow=Math.min(runningLow,c);
-  const hist=b.slice(0,i+1),w252=hist.slice(-252),cl252=w252.map(x=>x.close);
+  const w252=b.slice(Math.max(0,i-251),i+1),cl252=w252.map(x=>x.close);
   const maxAll=runningHigh,max252=Math.max(...cl252),minAll=runningLow,mean252=mean(cl252),sorted252=cl252.slice().sort((a,b)=>a-b),median252=sorted252.length%2?sorted252[(sorted252.length-1)/2]:(sorted252[sorted252.length/2-1]+sorted252[sorted252.length/2])/2;
   const rv20=rollingVol20[i],rv60=sd(logReturns.slice(Math.max(1,i-59),i+1).filter(Number.isFinite)),rv252=sd(logReturns.slice(Math.max(1,i-251),i+1).filter(Number.isFinite));
   const volReference=rollingVol20.slice(Math.max(1,i-251),i).filter(Number.isFinite),volPercentile=rv20!==null&&volReference.length?volReference.filter(v=>v<=rv20).length/volReference.length:null;
