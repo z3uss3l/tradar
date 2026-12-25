@@ -23,6 +23,21 @@ function qt_reply(int $status, array $body): never {
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
+function qt_storage_dir_is_unsafe(string $path, string $docRoot): bool {
+    $protected = array_filter([
+        DIRECTORY_SEPARATOR, '/tmp', '/var/tmp', '/var', '/home', '/root',
+        realpath(sys_get_temp_dir()) ?: sys_get_temp_dir()
+    ]);
+    if (in_array($path, $protected, true)) return true;
+    if ($docRoot !== '') {
+        $root = rtrim($docRoot, DIRECTORY_SEPARATOR);
+        $candidate = rtrim($path, DIRECTORY_SEPARATOR);
+        if ($candidate === $root
+            || str_starts_with($candidate, $root.DIRECTORY_SEPARATOR)
+            || str_starts_with($root, $candidate.DIRECTORY_SEPARATOR)) return true;
+    }
+    return false;
+}
 function qt_config(): array {
     $usersRaw = getenv('QUANTTREND_SYNC_USERS') ?: '';
     $dir = getenv('QUANTTREND_SYNC_DIR') ?: '';
@@ -38,13 +53,13 @@ function qt_config(): array {
     }
     $docRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '';
     $resolved = realpath($dir);
-    if ($resolved !== false && $docRoot !== '' && ($resolved === $docRoot || str_starts_with($resolved, rtrim($docRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR))) {
+    if ($resolved !== false && qt_storage_dir_is_unsafe($resolved, $docRoot)) {
         qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis liegt innerhalb des öffentlich erreichbaren DocumentRoot.']);
     }
     if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) qt_reply(503, ['ok'=>false,'error'=>'Privates JSON-Speicherverzeichnis kann nicht angelegt werden.']);
     @chmod($dir, 0700);
     $resolved = realpath($dir);
-    if ($resolved === false || ($docRoot !== '' && ($resolved === $docRoot || str_starts_with($resolved, rtrim($docRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)))) {
+    if ($resolved === false || qt_storage_dir_is_unsafe($resolved, $docRoot)) {
         qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis ist nicht sicher außerhalb des DocumentRoot.']);
     }
     return [$users, $resolved];
