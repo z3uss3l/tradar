@@ -190,6 +190,22 @@ const server=http.createServer((req,res)=>{
    assert.equal(state.error,'QT_MARKET_DATA_INTEGRITY','corruption must be reported as a dedicated integrity error');
    await ctx.close();
   }
+  // Legacy FNV fingerprints written by browsers without SubtleCrypto remain readable.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,bars=Array.from({length:75},(_,i)=>{const close=80+i*.2;return {date:new Date(Date.UTC(2021,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:50000};});
+    const serialized=JSON.stringify(bars);let hash=2166136261;
+    for(const character of serialized){hash^=character.charCodeAt(0);hash=Math.imul(hash,16777619);}
+    t.getState().sets.SPY={bars,source:'legacy-fnv-fixture',basis:'raw',fingerprint:'fnv32-'+(hash>>>0).toString(16)};
+    await t.save();
+   });
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>window.__QT_PERSISTENCE_TEST__?.getState().sets?.SPY?.bars?.length===75);
+   const result=await page.evaluate(()=>window.__QT_PERSISTENCE_TEST__.getState().sets.SPY.bars.length);
+   assert.equal(result,75,'legacy FNV-fingerprinted market data must still hydrate');
+   await ctx.close();
+  }
   // localStorage fallback remains durable when IndexedDB is unavailable.
   {
    const ctx=await context();
