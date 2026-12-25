@@ -4,7 +4,7 @@
 
 ### Browseranwendung
 
-`index.html` enthält die UI, das produktive Modellensemble, die Risiko- und Entscheidungslogik sowie die browserseitige Persistenz. Trainingsarbeit wird in Web Workern ausgeführt. Die Anwendung ist ohne Build-Schritt auslieferbar.
+`index.html` enthält die UI, das produktive Modellensemble, die Risiko- und Entscheidungslogik sowie die browserseitige Persistenz. Trainingsarbeit wird in Web Workern ausgeführt. Die Anwendung ist ohne Build-Schritt auslieferbar. Die Produktversion (`APP_VERSION`/`QT12.version`) ist von `RESULT_VERSION` getrennt: Letztere identifiziert die Kompatibilität der Modellresultate und bleibt deshalb bei 12.4.2, solange sich deren Ergebnisvertrag nicht ändert.
 
 Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`marketData`), getrennt vom häufig gespeicherten Arbeitszustand. Der Arbeitszustand enthält nur Metadaten; beim Start werden Kursreihen lokal hydratisiert. Eine einmalige Migration übernimmt vorhandene `state.sets[*].bars`. Änderungen werden nur bei geändertem Fingerprint in den Marktdatenbestand geschrieben. Browser-Speicher bleibt geräte- und originbezogen; `navigator.storage.persist()` wird angefragt, ist aber keine geräteübergreifende Serverreplikation.
 
