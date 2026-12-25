@@ -18,6 +18,8 @@ test('Relay preserves per-URL concurrency but shares Yahoo rate-limit backoff ac
  assert.match(relay,/\$group=\$host==='api\.gdeltproject\.org'\?'gdelt':\$key/);
  assert.doesNotMatch(relay,/finance\.yahoo\.com'\?'yahoo'/);
  assert.match(relay,/function yahooProviderQuota\(string \$dir, \?array \$update=null\): array/);
+ assert.match(relay,/if\(is_link\(\$dir\)\)reply\(503/);
+ assert.match(relay,/\$resolvedCacheDir=realpath\(\$dir\)/);
  assert.match(relay,/\$isYahoo=in_array\(\$host,\['query1\.finance\.yahoo\.com','query2\.finance\.yahoo\.com'\],true\)/);
  assert.match(relay,/Yahoo-Providerlimit aktiv/);
  assert.match(relay,/yahooProviderQuota\(\$dir,\['until'=>\$providerUntil,'strikes'=>\$providerStrikes,'last_limited'=>time\(\)\]\)/);
