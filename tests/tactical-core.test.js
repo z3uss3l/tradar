@@ -23,19 +23,21 @@ test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halb
  const capped=T.orderCost({notionalEUR:50000,side:'sell',quote:quote()});
  assert.equal(capped.orderFeeEUR,69.90);
  const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:quote(),venueFeeEUR:2.90});
- assert.equal(xetra.totalEUR,9.55);
+ assert.ok(Math.abs(xetra.totalEUR-9.55)<1e-10);
 });
 test('ING-ETF-Sparplankäufe sind nur bei bestätigter Sparplanfähigkeit provisionsfrei',()=>{
- const plan=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true});
+ const plan=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity_fund'});
  assert.equal(plan.valid,true);
  assert.equal(plan.orderFeeEUR,0);
  assert.equal(plan.venueFeeEUR,0);
  assert.ok(Math.abs(plan.totalEUR-.3)<1e-10);
- const unknown=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan'});
+ const unknown=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',instrumentType:'equity_fund'});
  assert.equal(unknown.valid,false);
- const sell=T.orderCost({notionalEUR:300,side:'sell',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true});
+ const nonEtf=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity'});
+ assert.equal(nonEtf.valid,false);
+ const sell=T.orderCost({notionalEUR:300,side:'sell',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity_fund'});
  assert.equal(sell.valid,false);
- const switched=T.switchCost({sellNotionalEUR:300,buyNotionalEUR:300,fromQuote:quote(),toQuote:quote(),buyExecutionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true});
+ const switched=T.switchCost({sellNotionalEUR:300,buyNotionalEUR:300,fromQuote:quote(),toQuote:quote(),buyExecutionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,buyInstrumentType:'equity_fund'});
  assert.equal(switched.valid,true);
  assert.equal(switched.sell.orderFeeEUR,5.65);
  assert.equal(switched.buy.orderFeeEUR,0);
