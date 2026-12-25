@@ -670,6 +670,7 @@ final class QTEventEngine {
         if (!is_array($cases)||!array_is_list($cases)||count($cases)>2500) throw new QTEventError('cases muss eine Liste mit maximal 2500 historischen Fällen sein.');
         $costBps=(float)($input['cost_bps']??0.0);
         if(!is_finite($costBps)||$costBps<0||$costBps>100)throw new QTEventError('cost_bps zwischen 0 und 100 erwartet.');
+        $benchmarkBasisVerified=($input['benchmark_basis_verified']??false)===true;
         $rows=[];$rejected=['invalid'=>0,'future_or_unmatured'=>0,'no_event'=>0,'duplicate'=>0];$seen=[];
         foreach ($cases as $case) {
             if (!is_array($case)){$rejected['invalid']++;continue;}
@@ -693,7 +694,7 @@ final class QTEventEngine {
             $ret=(float)$exit/(float)$entry-1;
             // Data integrity; extreme split/revision signals are not silently winsorized.
             if(!is_finite($ret)||abs($ret)>0.80){$rejected['invalid']++;continue;}
-            $benchmark = $case['benchmark_return']??null;
+            $benchmark = $benchmarkBasisVerified?($case['benchmark_return']??null):null;
             if($benchmark!==null && (!is_numeric($benchmark)||!is_finite((float)$benchmark)||abs((float)$benchmark)>0.8)){
                 $rejected['invalid']++;continue;
             }
@@ -783,7 +784,7 @@ final class QTEventEngine {
                 ($output[$key]['untouched_test']['block_bootstrap']['ci_95'][0]??0)>0);
         }
         return ['ok'=>true,'catalog_version'=>$this->catalog->data['version'],'cases_received'=>count($cases),'cases_used'=>count($rows),
-            'cost_bps_per_side'=>$costBps,'basis_verified'=>($input['basis_verified']??false)===true,'tested_rule_asset_combinations'=>count($output),
+            'cost_bps_per_side'=>$costBps,'basis_verified'=>($input['basis_verified']??false)===true,'benchmark_basis_verified'=>$benchmarkBasisVerified,'tested_rule_asset_combinations'=>count($output),
             'rejected'=>$rejected,'results'=>$output,
             'interpretation'=>'Point-in-Time: first_seen_at muss vor dem Folgesitzungs-Einstieg liegen, unbekannte Erstbeobachtungen werden nicht als historisch verfügbar ausgegeben. Eintritt nach Verfügbarkeit am nächsten Sitzungs-Open; Spearman-IC nur bei mindestens 20 Fällen mit variierenden Textprioren. Retrospektive purged 70/30-Diagnostik. Signierte Nettorenditen im Moving-Block-Bootstrap (Sensitivität 2/8 Sitzungen) und Holm-Korrektur über die ausgewertete Familie ergänzen die IID-Referenz. Ohne prospektiven Bestätigungssatz NIE usable_for_claim; keine Live-Renditegarantie.'];
     }
