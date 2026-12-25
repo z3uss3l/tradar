@@ -19,9 +19,11 @@ $descriptors = [0=>['pipe','r'],1=>['file',$log,'a'],2=>['file',$log,'a']];
 $process = proc_open($command,$descriptors,$pipes,$root);
 if (!is_resource($process)) throw new RuntimeException('Could not start PHP test server.');
 $url = 'http://127.0.0.1:'.$port.'/state-sync.php';
-function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null): array {
+function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null,?string $forwardedProto=null,?string $host=null): array {
     $headers = ['Authorization: Bearer '.$token,'X-QuantTrend-User: '.$user,'Accept: application/json','Content-Type: application/json'];
     if ($origin !== null) $headers[]='Origin: '.$origin;
+    if ($forwardedProto !== null) $headers[]='X-Forwarded-Proto: '.$forwardedProto;
+    if ($host !== null) $headers[]='Host: '.$host;
     $context = stream_context_create(['http'=>['method'=>$method,'header'=>implode("\r\n",$headers),'content'=>$body===null?'':json_encode($body,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),'ignore_errors'=>true,'timeout'=>5]]);
     $response = file_get_contents($url,false,$context);
     $status = 0;
@@ -33,6 +35,8 @@ try {
     $ready=false;
     for($i=0;$i<80;$i++){ $h=@file_get_contents($url,false,stream_context_create(['http'=>['timeout'=>0.2,'ignore_errors'=>true]])); if($h!==false){$ready=true;break;} usleep(100000); }
     check($ready,'PHP endpoint starts');
+    [$status,$proxied]=request_api($url,'GET','default',$token,null,'https://trade.erdgebunden.de','https','trade.erdgebunden.de');
+    check($status===200 && ($proxied['exists']??null)===false,'trusted Render X-Forwarded-Proto restores public HTTPS origin and token transport checks');
     [$status,$empty]=request_api($url,'GET','default',$token);
     check($status===200 && ($empty['exists']??null)===false && ($empty['revision']??null)===0,'new user has an empty isolated JSON state');
     $payload=json_encode(['version'=>9,'asset'=>'SPY','sets'=>new stdClass(),'results'=>new stdClass(),'journal'=>[],'factors'=>[],'events'=>new stdClass(),'sources'=>new stdClass(),'log'=>[],'settings'=>new stdClass(),'parents'=>new stdClass()],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
