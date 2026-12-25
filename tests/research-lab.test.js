@@ -53,3 +53,17 @@ test('Research Lab preregisters the actual candidate set and verifies worker out
  assert.match(lab,/result\.holdout\?\.firstIndex!==expected\.firstIndex/);
  assert.doesNotMatch(lab,/holdout:r\.holdoutBlock\|\|\{\}/);
 });
+
+test('Kandidatenmetriken und Referenzmetriken verwenden dieselben gepaarten Holdout-Bars',()=>{
+ const d=fixture();d.adaptive=d.adaptive.filter(row=>row.i!==120);
+ const r=execute(d);assert.equal(r.type,'result',r.message);
+ const adaptive=r.result.results.find(x=>x.id==='adaptive');
+ assert.equal(adaptive.holdout.n,59);
+ assert.equal(adaptive.holdoutReference.n,59);
+ assert.equal(adaptive.paired.n,59);
+ assert.equal(adaptive.pairedCoverage,59/60);
+});
+test('negative Holdout-Indizes werden fail-closed abgewiesen',()=>{
+ const d=fixture();d.holdout={firstIndex:-1,lastIndex:179};
+ const r=execute(d);assert.equal(r.type,'error');assert.match(r.message,/explizit definierter chronologischer Holdout/);
+});
