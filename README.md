@@ -1,8 +1,8 @@
-# QuantTrend 12.5.20
+# QuantTrend 12.5.21
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.20  
+**Aktueller Main-Stand:** 12.5.21  
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -24,6 +24,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 |---|---|
 | `index.html` | Browseranwendung und produktiver Modell-/Entscheidungsfluss |
 | `research-lab.js`, `research-lab-worker.js` | isolierte Shadow-Evaluation im Web Worker |
+| `tactical-core.js` | isolierter Tactical-Kern für Instrumentenprüfung, Quote-/Kostenmodell und Opportunity-Vetos; keine Orderausführung |
 | `events.php`, `event_catalog.json` | Ereignisintelligenz und validierter Ereigniskatalog |
 | `relay.php` | kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele |
 | `state-sync.php` | optionale private State-Synchronisierung |
@@ -73,3 +74,8 @@ QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Exe
 - [Archivierte Entwicklungsstände](docs/archive/)
 
 Archivierte Release-Notizen, Audits und Testberichte dokumentieren historische Stände. Ihre Versionsnummern werden nicht auf die aktuelle Produktversion umgeschrieben.
+
+
+## QuantTrend Tactical (initialer Kern)
+
+Der unabhängige Tactical-Kern wird zunächst isoliert geladen und getestet. Er validiert Instrumentenstammdaten, echte Geld-/Briefkurse, Quote-Frische, Historienlänge, Trade-Republic-Ordergebühren und Wechselkosten. Fehlende Spreads oder Steuerwirkungen werden nicht erfunden. Der erste Stand erzeugt noch keine produktiven Signale und führt keine Orders aus. Forschungsgrundlagen, Lizenzprüfung und offene Integrationsschritte: [Tactical Research](docs/tactical-research.md).
