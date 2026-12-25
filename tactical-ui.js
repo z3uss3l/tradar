@@ -48,7 +48,7 @@ function calculate(){
     '<div class="qt12-stat"><small>Round-trip / Break-even</small><b>'+money(total)+'</b><span class="sub">Mindestens '+pct(breakEven)+' Kursbewegung, vor Produkt-/Steuerkosten</span></div></div>'+
    '<div class="notice '+(quality.eligible?'ok':'warn')+'"><b>'+ (quality.eligible?'Daten-Gate erfüllt':'Keine Handelsfreigabe') +'</b><br>'+esc(quality.eligible?'Quote und Historie erfüllen die technischen Mindestprüfungen. Das ist keine Kauf-/Verkaufsempfehlung.':blockers.join(' · '))+'</div>'+
    '<div class="sub">'+esc(asset+' · '+instrument.isin+' · '+venueName+' · Quelle: '+source)+'<br>Bid '+money(bid)+' · Ask '+money(ask)+' · Spread '+qm.spreadBps.toFixed(2)+' bp · Quotealter '+qm.ageMinutes.toFixed(1)+' min · Historie '+quality.barCount+'/'+quality.minBars+' Bars.</div>'+
-   '<p class="sub">ING-Standardorder: 4,90 € + 0,25 % (max. 69,90 €) je Seite. Handelsplatzentgelt wird je Kauf/Verkauf angesetzt. Spread ist aus dem eingegebenen Bid/Ask abgeleitet. Produktkosten, FX, Steuern, Marktimpact und individuelle ING-Aktionen sind nicht enthalten. Modellwahrscheinlichkeiten werden nicht in erwartete Renditen umgerechnet. Kein Orderversand.</p>';
+   '<p class="sub">ING-Standardorder: 4,90 € + 0,25 % (max. 69,90 €) je Seite. Handelsplatzentgelt wird je Kauf/Verkauf angesetzt. Spread ist aus dem eingegebenen Bid/Ask abgeleitet. Annahme: Kauf- und Verkaufs-Kurswert bleiben gleich hoch wie der eingegebene Anlagebetrag. Produktkosten, FX, Steuern, Marktimpact und individuelle ING-Aktionen sind nicht enthalten. Modellwahrscheinlichkeiten werden nicht in erwartete Renditen umgerechnet. Kein Orderversand.</p>';
  }catch(error){status(error.message,'warn');}
 }
 function init(){
