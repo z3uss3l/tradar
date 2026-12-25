@@ -18,7 +18,7 @@ Die Synchronisierung ist ohne Host-Konfiguration deaktiviert. Der private Datens
 
 ### Lokale Bridge
 
-`quanttrend_bridge.py` stellt optionale lokale Datenfunktionen bereit. Die Startskripte sind plattformspezifische Einstiegspunkte.
+`quanttrend_bridge.py` stellt optionale lokale Datenfunktionen bereit. Die Startskripte sind plattformspezifische Einstiegspunkte. Provider-URLs sind auf feste HTTPS-Hosts begrenzt; HTTP-Redirects werden nicht verfolgt und doppelte Tagesbars abgewiesen. Der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider.
 
 ## Daten- und Entscheidungsgrenzen
 
