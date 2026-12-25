@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const relay=fs.readFileSync('relay.php','utf8');
 const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
+const sync=fs.readFileSync('state-sync.php','utf8');
 const html=fs.readFileSync('index.html','utf8');
 
 test('Relay diagnostics are disabled without a server-side high-entropy token',()=>{
@@ -49,4 +50,12 @@ test('Dashboard, relay and bridge use the same release candidate version',()=>{
  assert.match(html,/12\.5\.26/);
  assert.match(relay,/QuantTrend\/12\.5\.26/);
  assert.match(bridge,/12\.5\.26/);
+});
+
+test('State sync trusts the configured edge scheme, bounds request reads and rejects shared storage roots',()=>{
+ assert.match(sync,/function qt_request_scheme\(\): string/);
+ assert.match(sync,/\$forwarded = strtolower\(trim\(explode\(',', \(string\)\(\$_SERVER\['HTTP_X_FORWARDED_PROTO'\]/);
+ assert.match(sync,/stream_get_contents\(\$input, \$maxBytes \+ 65537\)/);
+ assert.match(sync,/function qt_storage_dir_is_unsafe\(string \$path, string \$docRoot\): bool/);
+ assert.match(sync,/realpath\(sys_get_temp_dir\(\)\)/);
 });
