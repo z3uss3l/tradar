@@ -12,17 +12,25 @@ test('Instrumentenregister validiert ISIN, Typ und Anleihe-Metadaten',()=>{
  assert.equal(T.validateInstrument({...instrument,type:'corporate_bond'}).valid,false);
  assert.equal(T.validateInstrument({...instrument,type:'corporate_bond',maturityEpoch:now+86400000,couponRatePct:3,creditRating:'A'}).valid,true);
 });
-test('Trade-Republic-Orderkosten enthalten 1 EUR plus halben Spread',()=>{
- const c=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),feeEUR:1});
+test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halben Spread',()=>{
+ assert.equal(T.DEFAULTS.broker,'ing');
+ const c=T.orderCost({notionalEUR:500,side:'buy',quote:quote()});
  assert.equal(c.valid,true);
- assert.equal(c.feeEUR,1);
- assert.ok(Math.abs(c.spreadCostEUR-.3)<1e-10);
- assert.ok(Math.abs(c.totalEUR-1.3)<1e-10);
+ assert.equal(c.orderFeeEUR,6.15);
+ assert.equal(c.venueFeeEUR,0);
+ assert.ok(Math.abs(c.spreadCostEUR-.5)<1e-10);
+ assert.ok(Math.abs(c.totalEUR-6.65)<1e-10);
+ const capped=T.orderCost({notionalEUR:50000,side:'sell',quote:quote()});
+ assert.equal(capped.orderFeeEUR,69.90);
+ const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:quote(),venueFeeEUR:2.90});
+ assert.equal(xetra.totalEUR,9.55);
 });
 test('Wechselkosten addieren Verkauf und Kauf separat; Steuern bleiben unbekannt',()=>{
  const c=T.switchCost({sellNotionalEUR:300,buyNotionalEUR:300,fromQuote:quote(),toQuote:quote(99.8,100.2)});
  assert.equal(c.valid,true);
- assert.equal(c.feesEUR,2);
+ assert.equal(c.feesEUR,11.3);
+ assert.equal(c.orderFeesEUR,11.3);
+ assert.equal(c.venueFeesEUR,0);
  assert.equal(c.taxEUR,null);
  assert.equal(c.taxStatus,'not-estimated');
  assert.ok(c.totalEUR>2);
