@@ -836,7 +836,8 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
             $requestHost=strtolower((string)(parse_url('https://'.$hostHeader,PHP_URL_HOST)??''));
             $forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']??''))[0]);
             $proto=$forwardedProto!==''?strtolower($forwardedProto):(($_SERVER['HTTPS']??'')==='on'?'https':'http');
-            $targetPort=$forwardedProto!==''?($proto==='https'?443:80):(int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
+            $forwardedPort=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PORT']??''))[0]);
+            $targetPort=$forwardedProto!==''?(ctype_digit($forwardedPort)&&(int)$forwardedPort>=1&&(int)$forwardedPort<=65535?(int)$forwardedPort:($proto==='https'?443:80)):(int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
             $originPort=(int)($requested['port']??(($requested['scheme']??'')==='https'?443:80));
             if(!$requested || !in_array($proto,['http','https'],true)
                 || strtolower((string)($requested['host']??''))!==$requestHost
