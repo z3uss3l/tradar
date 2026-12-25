@@ -88,3 +88,18 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
 }
 console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
+
+{
+ const start=html.indexOf('function providerCircuitKey(');
+ const end=html.indexOf('\nlet gdeltLastRequest',start);
+ assert.ok(start>=0&&end>start,'Yahoo circuit-key boundary exists');
+ const context={circuit:new Map(),gdeltStore:()=>{},fault:(code,message)=>Object.assign(new Error(message),{code})};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__key=providerCircuitKey;this.__limit=rateLimit;',context);
+ assert.equal(context.__key('query1.finance.yahoo.com'),'yahoo-finance');
+ assert.equal(context.__key('query2.finance.yahoo.com'),'yahoo-finance');
+ assert.equal(context.__key('stooq.com'),'stooq.com');
+ context.__limit('query1.finance.yahoo.com',Date.now()+60000);
+ assert.ok(context.circuit.has('yahoo-finance'));
+ assert.equal(context.circuit.has('query1.finance.yahoo.com'),false);
+ assert.match(html,/circuit\.get\(providerCircuitKey\(u\.host\)\)\|\|circuit\.get\(u\.host\)/);
+}
