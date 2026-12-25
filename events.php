@@ -770,7 +770,9 @@ final class QTEventEngine {
         $ordered=[];
         foreach($output as $key=>$row){
             $pv=$row['untouched_test']['block_bootstrap']['p_two_sided']??null;
-            if(is_float($pv)||is_int($pv))$ordered[$key]=(float)$pv;
+            // Keep every inspected rule/asset/horizon in the family. An unavailable
+            // p-value is not evidence and receives the conservative value 1.
+            $ordered[$key]=(is_numeric($pv)&&is_finite((float)$pv))?(float)$pv:1.0;
         }
         asort($ordered,SORT_NUMERIC);
         $m=count($ordered);$rank=0;$running=0.0;
