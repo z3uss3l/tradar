@@ -69,7 +69,8 @@ jobs:
             .replace('</body>', notice + '\n</body>');
           fs.writeFileSync('_site/index.html', output);
           NODE
-          cp tactical-core.js research-lab.js research-lab-worker.js _site/\n          cp tactical-ui.js _site/
+          cp tactical-core.js research-lab.js research-lab-worker.js _site/
+          cp tactical-ui.js _site/
           touch _site/.nojekyll
           cat > _site/DEPLOYMENT-MODE.txt <<'EOF'
           QuantTrend GitHub Pages deployment
