@@ -73,7 +73,7 @@ QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Exe
 - `QUANTTREND_SYNC_USERS`: JSON-Objekt mit Benutzernamen und SHA-256-Hash des jeweiligen mindestens 32 Zeichen langen Tokens, z. B. `{"default":"<64-stelliger-lowercase-sha256-hash>"}.
 - `QUANTTREND_SYNC_DIR`: absoluter Pfad zu einem dedizierten privaten Speicherverzeichnis ausserhalb des DocumentRoot, z. B. `/var/data/quanttrend-sync`. Gemeinsame Systemverzeichnisse wie `/tmp`, `/var` oder das DocumentRoot werden abgelehnt.
 
-Bei TLS-Terminierung am Render-Edge muss der vertrauenswürdige Proxy `X-Forwarded-Proto` selbst setzen und eingehende Clientwerte überschreiben. Der Endpoint liest PUT-Anfragen grössenbegrenzt und verwendet Compare-and-Swap-Revisionen. Ohne beide Umgebungsvariablen bleibt die Synchronisierung deaktiviert.
+Bei TLS-Terminierung am Render-Edge muss der vertrauenswürdige Proxy `X-Forwarded-Proto` selbst setzen und eingehende Clientwerte überschreiben. Der Endpoint liest PUT-Anfragen grössenbegrenzt und verwendet Compare-and-Swap-Revisionen. Das aktuelle Free-Service-Manifest definiert kein persistentes Laufwerk; ein dort abgelegter Serverstand kann daher bei Neustart oder Redeploy verloren gehen. Für dauerhafte Synchronisierung ist ein persistentes Speicherziel erforderlich. Ohne beide Umgebungsvariablen bleibt die Synchronisierung deaktiviert.
 
 ### Relay-Diagnose
 
