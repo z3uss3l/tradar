@@ -63,6 +63,10 @@ test('Dataset rolling 252-bar window does not copy every historical prefix',()=>
  assert.doesNotMatch(html,/hist=b\.slice\(0,i\+1\),w252=hist\.slice\(-252\)/);
 });
 
+test('IndexedDB reinitialization clears stale in-memory market fingerprints',()=>{
+ assert.match(html,/async function storageInit\(\)\{\s*for\(const asset of Object\.keys\(marketDataFingerprints\)\)delete marketDataFingerprints\[asset\]/);
+});
+
 test('IndexedDB refuses market-data records with invalid structure or fingerprint',()=>{
  assert.match(html,/await verifyMarketDataFingerprint\(record\.bars,record\.fingerprint\)/);
  assert.match(html,/record\.schema===1/);
