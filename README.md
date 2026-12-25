@@ -1,8 +1,8 @@
-# QuantTrend 12.5.24
+# QuantTrend 12.5.25
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.24  
+**Release-Kandidat:** 12.5.25  
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -53,6 +53,8 @@ node tests/quanttrend-adaptive.test.js
 node tests/market-provider-routing.test.js
 node tests/market-backup-freshness.test.js
 node tests/research-lab.test.js
+node --test tests/*.test.js
+python3 -m unittest discover -s tests -p 'test_*.py'
 php -l events.php && php -l relay.php && php -l state-sync.php
 php tests/events-regression.php
 php tests/state_sync_integration.php
@@ -63,6 +65,23 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 ## Sicherheits- und Entscheidungsgrenze
 
 QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
+
+### Relay-Diagnose
+
+Der Endpunkt `relay.php?diagnostics=1` ist standardmässig deaktiviert. Für einen zeitlich begrenzten administrativen Diagnosezugriff muss serverseitig die Umgebungsvariable `QT_DIAGNOSTICS_TOKEN` mit mindestens 32 zufälligen Zeichen gesetzt werden. Der Token wird ausschliesslich als HTTP-Header `X-QuantTrend-Diagnostics-Token` übertragen, niemals als URL-Parameter. Der Endpunkt begrenzt erfolgreiche Diagnosezugriffe auf sechs Aufrufe pro Client und Minute. Ohne gesetzten Token antwortet der Endpunkt mit HTTP 404.
+
+Beispiel für einen lokalen Token und einen manuellen Diagnoseaufruf:
+
+```bash
+# QT_DIAGNOSTICS_TOKEN zuvor im Hosting als geschützte Environment-Variable setzen.
+# Für den manuellen Aufruf denselben Wert lokal sicher in die Shell übernehmen:
+read -rsp "QT_DIAGNOSTICS_TOKEN: " QT_DIAGNOSTICS_TOKEN; echo
+curl -H "X-QuantTrend-Diagnostics-Token: $QT_DIAGNOSTICS_TOKEN" \
+  "https://trade.erdgebunden.de/relay.php?diagnostics=1&asset=SPY"
+unset QT_DIAGNOSTICS_TOKEN
+```
+
+Der Token muss als geschützte Environment-Variable im Hosting hinterlegt werden. Er gehört weder in `index.html` noch in Browser-Storage, Logs oder URL-Parameter.
 
 ## Dokumentation
 

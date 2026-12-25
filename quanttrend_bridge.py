@@ -24,7 +24,7 @@ from typing import Any
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-USER_AGENT = "QuantTrendLocalBridge/12.5.18 (+localhost; read-only)"
+USER_AGENT = "QuantTrendLocalBridge/12.5.25 (+localhost; read-only)"
 MAX_BODY = 16 * 1024 * 1024
 ASSET_SYMBOLS = {
     "SPY": {"yahoo": "SPY", "stooq": "spy.us"},
@@ -53,6 +53,21 @@ ASSET_SYMBOLS = {
     "OIL": {"yahoo": "BZ=F", "stooq": "bz.f"},
 }
 SYMBOL_RE = re.compile(r"^[A-Za-z0-9.^=_-]{1,32}$")
+
+
+def allowed_origin(origin: str) -> bool:
+    if origin == "https://trade.erdgebunden.de":
+        return True
+    match = re.fullmatch(r"http://(?:localhost|127\.0\.0\.1):(\d{1,5})", origin)
+    if not match:
+        return origin in ("http://localhost", "http://127.0.0.1")
+    port = int(match.group(1))
+    return 1 <= port <= 65535
+
+
+def allowed_host(host: str, port: int) -> bool:
+    normalized = host.strip().lower()
+    return normalized in {f"127.0.0.1:{port}", f"localhost:{port}"}
 
 
 class BridgeError(Exception):
@@ -192,19 +207,19 @@ def data_flags(bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "QuantTrendBridge/12.5.18"
+    server_version = "QuantTrendBridge/12.5.25"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         sys.stderr.write("[QuantTrendBridge] " + (fmt % args) + "\n")
 
     def cors(self) -> None:
         origin = self.headers.get("Origin", "")
-        if origin in ("null", "http://localhost", "http://127.0.0.1", "https://trade.erdgebunden.de") or origin.startswith("http://localhost:") or origin.startswith("http://127.0.0.1:") or origin.startswith("https://localhost:"):
-            self.send_header("Access-Control-Allow-Origin", origin or "*")
+        if allowed_origin(origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Cache-Control", "no-store")
 
     def send_json(self, status: int, payload: dict[str, Any]) -> None:
@@ -217,14 +232,20 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self) -> None:
+        if not allowed_host(self.headers.get("Host", ""), self.server.server_port):
+            self.send_json(421, {"error": "Host-Header ist für die Loopback-Bridge nicht freigegeben."})
+            return
         self.send_response(204)
         self.cors()
         self.end_headers()
 
     def do_GET(self) -> None:
+        if not allowed_host(self.headers.get("Host", ""), self.server.server_port):
+            self.send_json(421, {"error": "Host-Header ist für die Loopback-Bridge nicht freigegeben."})
+            return
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path == "/health":
-            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.18", "bind": HOST})
+            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.25", "bind": HOST})
             return
         if parsed.path != "/bars":
             self.send_json(404, {"error": "Unbekannter Endpunkt. Verfügbar: /health und /bars."})
@@ -271,7 +292,7 @@ def main() -> int:
         parser.error("Port muss zwischen 1024 und 65535 liegen.")
     server = ThreadingHTTPServer((HOST, args.port), Handler)
     server.daemon_threads = True
-    print(f"QuantTrend Local Bridge 12.5.18 läuft ausschließlich auf http://{HOST}:{args.port}")
+    print(f"QuantTrend Local Bridge 12.5.25 läuft ausschließlich auf http://{HOST}:{args.port}")
     print("Read-only: Yahoo Finance / Stooq. Beenden mit Ctrl+C.")
     try:
         server.serve_forever(poll_interval=0.5)

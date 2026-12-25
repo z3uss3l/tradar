@@ -26,7 +26,7 @@ test('Tactical-Ansicht erzeugt keine synthetischen Quotes oder Renditeprognosen'
 
 test('Produktionsimage und UI-Auslieferung enthalten alle Tactical-Module',()=>{
  assert.match(docker,/index\.html tactical-core\.js tactical-ui\.js/);
- assert.match(html,/12\.5\.24/);
+ assert.match(html,/12\.5\.25/);
  assert.ok(!html.includes('</script>\\\\n<script src="./tactical-ui.js"'));
  assert.match(ui,/assetMeta\[2\]!=='EUR'/);
  assert.match(ui,/FX-Umrechnung inklusive ING-Devisenkosten/);
