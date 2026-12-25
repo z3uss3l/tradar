@@ -117,11 +117,37 @@ $allowed=[
  'www.deutschlandfunk.de'=>'~^/nachrichten-100\.rss$~D',
  'news.google.com'=>'~^/rss/search$~D'
 ];
-// The tilde in the Tagesschau filename is literal.
-// All four configured Tagesschau feeds are allowlisted above.
+// Decode Yahoo's single symbol path segment before validation. Encoded slashes,
+// dot-segments and double-encoded separators must not bypass the path allowlist.
+if (in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com'],true)) {
+    $prefix='/v8/finance/chart/';
+    if (!str_starts_with($path,$prefix)) reply(403,'Yahoo-Pfad ist nicht freigegeben.');
+    $encodedSymbol=substr($path,strlen($prefix));
+    $symbol=rawurldecode($encodedSymbol);
+    if ($symbol==='' || strlen($symbol)>32 || !preg_match('/^[A-Za-z0-9.^=_-]{1,32}$/D',$symbol)
+        || str_contains($symbol,'..')) reply(403,'Yahoo-Symbol ist nicht freigegeben.');
+}
 if (!isset($allowed[$host])||!preg_match($allowed[$host],$path)) reply(403,'Ziel ist nicht als Datenquelle freigegeben.');
 parse_str($u['query']??'',$params);
 foreach(array_keys($params) as $key) if(preg_match('/key|token|secret|password|auth/i',(string)$key)) reply(403,'API-Schlüssel werden nicht über diesen Relay übertragen.');
+if (in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com'],true)) {
+    if (array_diff(array_keys($params),['range','interval','events','period1','period2'])
+        || (isset($params['range']) && !in_array($params['range'],['1d','5d','1mo','3mo','6mo','1y','2y','5y','max'],true))
+        || (isset($params['interval']) && !in_array($params['interval'],['1d','1wk','1mo'],true))
+        || (isset($params['events']) && !in_array($params['events'],['div','splits','capitalGains','div,splits'],true))
+        || (isset($params['period1']) && (!ctype_digit((string)$params['period1']) || strlen((string)$params['period1'])>12))
+        || (isset($params['period2']) && (!ctype_digit((string)$params['period2']) || strlen((string)$params['period2'])>12)))
+        reply(403,'Yahoo-Abfrageparameter sind nicht freigegeben.');
+}
+if ($host==='stooq.com' && (array_diff(array_keys($params),['s','i'])
+    || !is_string($params['s']??null) || !preg_match('/^[A-Za-z0-9.^=_-]{1,32}$/D',$params['s'])
+    || ($params['i']??null)!=='d')) reply(403,'Stooq-Abfrageparameter sind nicht freigegeben.');
+if (in_array($host,['data-api.binance.vision','api.binance.com'],true)
+    && (array_diff(array_keys($params),['symbol','interval','limit','startTime','endTime'])
+        || !preg_match('/^[A-Z0-9]{2,20}$/D',(string)($params['symbol']??''))
+        || ($params['interval']??null)!=='1d'
+        || (isset($params['limit']) && (!ctype_digit((string)$params['limit']) || (int)$params['limit']<1 || (int)$params['limit']>1000))))
+    reply(403,'Binance-Abfrageparameter sind nicht freigegeben.');
 if ($host==='fred.stlouisfed.org'&&($params['id']??'')!=='UNRATE') reply(403,'Nur die konfigurierte FRED-Reihe UNRATE ist erlaubt.');
 // The Google endpoint is narrowly limited to the RSS search with the configured DE locale.
 if ($host==='news.google.com') {
