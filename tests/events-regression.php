@@ -53,6 +53,29 @@ $valid = $engine->analyze([
 qtAssert(($valid['ok'] ?? false) === true && count($valid['analyses']) === 1,
     'Valid event headline remains classifiable');
 
+$invalidCalendarDate = $engine->analyze([
+    'asset' => 'SPY',
+    'items' => [[
+        'title' => 'Federal Reserve raises interest rates',
+        'date' => '2026-02-31T12:00:00Z'
+    ]]
+]);
+qtAssert(($invalidCalendarDate['analyses'][0]['decision'] ?? '') === 'abstain'
+    && str_contains((string)($invalidCalendarDate['analyses'][0]['reason'] ?? ''), 'Kein verifizierbares Veröffentlichungsdatum'),
+    'Invalid calendar dates are rejected rather than normalized into another day');
+
+$invalidRfcDate = $engine->analyze([
+    'asset' => 'SPY',
+    'items' => [[
+        'title' => 'Federal Reserve raises interest rates',
+        'date' => 'Tue, 31 Feb 2026 12:00:00 GMT'
+    ]]
+]);
+qtAssert(($invalidRfcDate['analyses'][0]['decision'] ?? '') === 'abstain'
+    && str_contains((string)($invalidRfcDate['analyses'][0]['reason'] ?? ''), 'Kein verifizierbares Veröffentlichungsdatum'),
+    'Invalid RFC calendar dates are rejected');
+
+
 $tooLong = str_repeat('A', 601);
 qtExpectException(static function () use ($engine, $now, $tooLong): void {
     $engine->analyze([
