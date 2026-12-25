@@ -1158,7 +1158,7 @@ async function storageInit(){
   for(const record of loaded.marketData||[]){
    if(!record||typeof record.asset!=='string'||!Array.isArray(record.bars)||typeof record.fingerprint!=='string')continue;
    const ownerSet=savedSets[record.asset],hasEmbedded=Array.isArray(ownerSet?.bars)&&ownerSet.bars.length>0;
-   let validRecord=record.schema===1&&Number.isSafeInteger(record.barCount)&&record.barCount===record.bars.length&&
+   let validRecord=record.schema===1&&Number.isSafeInteger(record.barCount)&&record.barCount>0&&record.bars.length>0&&record.barCount===record.bars.length&&
     record.firstDate===record.bars[0]?.date&&record.lastDate===record.bars.at(-1)?.date;
    if(validRecord){
     try{
