@@ -26,6 +26,13 @@ test('Local bridge rejects opaque origins and validates Host on both request met
  assert.equal((bridge.match(/if not allowed_host\(/g)||[]).length,2);
 });
 
+test('Research reports ambiguous-label coverage and suppresses an unsupported DSR',()=>{
+ assert.match(html,/labelAudit=\{eligible:eligible\.length,ambiguous,unlabelled:rows\.length-labelled,labelled,coverage:/);
+ assert.match(html,/d\.result\.labelAudit\.ambiguousRate/);
+ assert.match(html,/function dsr\(\)\{\/\* Fail closed:/);
+ assert.match(html,/metricCard\('DSR','nicht belastbar'/);
+});
+
 test('Dashboard, relay and bridge use the same release candidate version',()=>{
  assert.match(html,/12\.5\.25/);
  assert.match(relay,/QuantTrend\/12\.5\.25/);
