@@ -3106,7 +3106,7 @@ async function eventStudyRun(){
         if(!cases.length){el.textContent=`Keine gereifte Point-in-Time-Event/Kurs-Paarung für ${asset}. ${counters.unknownFirstSeen} Meldungen ohne belegten Erstkontakt · ${counters.unmatured} Horizonte noch ohne Folgekurse · ${counters.observedTooLate} zu spät beobachtet. Keine Rückdatierung und keine erfundenen Messwerte.`;return;}
         if(cases.length>2500)throw Error(cases.length+' historische Fälle vorhanden. Maximale API-Eingabe 2500; keine stille Stichprobenkürzung. Bitte Archiv gezielt exportieren/aufteilen.');
         $('eventStudyBtn').disabled=true;el.textContent=cases.length+' echte, gereifte Event/Kurs-Paarungen werden mit chronologischem Purging geprüft …';
-        const res=await eventApi('study',{cases,cost_bps:costs,basis_verified:basisVerified});
+        const res=await eventApi('study',{cases,cost_bps:costs,basis_verified:basisVerified,benchmark_basis_verified:benchmarkBasisVerified});
         if(epoch!==networkEpoch||asset!==state.asset)throw Error('Asset geändert; Auswertung verworfen.');
         const entries=Object.entries(res.results||{}),rank=entries.slice().sort((a,b)=>(b[1].untouched_test?.n||0)-(a[1].untouched_test?.n||0));
         const ratio=p=>Number.isFinite(p)?pct(p,1):'—';
