@@ -1,6 +1,7 @@
 import importlib.util
 import pathlib
 import unittest
+import urllib.request
 
 MODULE_PATH = pathlib.Path(__file__).resolve().parents[1] / "quanttrend_bridge.py"
 SPEC = importlib.util.spec_from_file_location("quanttrend_bridge", MODULE_PATH)
@@ -24,6 +25,26 @@ class BridgeSecurityTests(unittest.TestCase):
         self.assertFalse(bridge.allowed_host("evil.example:8765", 8765))
         self.assertFalse(bridge.allowed_host("127.0.0.1:8766", 8765))
         self.assertFalse(bridge.allowed_host("127.0.0.1", 8765))
+
+    def test_provider_redirects_are_not_followed(self):
+        handler = bridge.RejectRedirectHandler()
+        request = urllib.request.Request("https://query1.finance.yahoo.com/")
+        self.assertIsNone(handler.redirect_request(
+            request, None, 302, "Found", {}, "https://127.0.0.1/admin"
+        ))
+
+    def test_provider_url_is_limited_to_fixed_https_hosts(self):
+        with self.assertRaises(bridge.BridgeError):
+            bridge.fetch_url("http://127.0.0.1:8765/admin")
+        with self.assertRaises(bridge.BridgeError):
+            bridge.fetch_url("https://evil.example/data")
+        with self.assertRaises(bridge.BridgeError):
+            bridge.fetch_url("https://query1.finance.yahoo.com:443/data")
+
+    def test_duplicate_daily_bars_are_rejected(self):
+        row = {"date": "2026-12-24", "open": 100, "high": 101, "low": 99, "close": 100, "volume": 10}
+        with self.assertRaisesRegex(bridge.BridgeError, "Doppelter Provider-Bar"):
+            bridge.validate_bars([row, dict(row)])
 
 
 if __name__ == "__main__":
