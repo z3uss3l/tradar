@@ -13,8 +13,8 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 - ETF-Dashboard mit priorisierter Asset-Auswertung, Portfolio- und Risikobewertung sowie konservativem Backtest.
 - Ereignis- und Nachrichtenanalyse mit Quellen- und Datenqualitätsdiagnostik.
 - Lokale Persistenz mit versionierten Checkpoints, Integritätsprüfung und Wiederherstellung.
-- Separater IndexedDB-Marktdatenbestand: historische OHLCV-Reihen werden einmalig übernommen und danach inkrementell fortgeschrieben; Analysen lesen den lokalen Bestand ohne erneuten Vollabruf.
-- Research Lab zur isolierten Shadow-Evaluation vorhandener Out-of-sample-Prognosen; keine automatische Modellpromotion.
+- Separater IndexedDB-Marktdatenbestand: historische OHLCV-Reihen werden einmalig übernommen, vor jeder Hydrierung strukturell und per Fingerprint geprüft und danach inkrementell fortgeschrieben; inkonsistente Datensätze werden fail-closed gesperrt.
+- Research Lab v1.1 zur isolierten Shadow-Evaluation vorhandener Out-of-sample-Prognosen mit explizitem Holdout, gepaartem zentriertem Block-Bootstrap und Holm-Korrektur; keine automatische Modellpromotion.
 - Optionale lokale Market-Data-Bridge sowie kontrollierter PHP-Relay für freigegebene öffentliche HTTPS-Datenquellen.
 - Optionale private JSON-Synchronisierung über PHP; standardmässig deaktiviert.
 
