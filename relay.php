@@ -8,8 +8,24 @@ function reply(int $status, string $message, int $retry=0): void {
     if ($retry>0) header('Retry-After: '.max(1,$retry));
     echo json_encode(['error'=>$message],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); exit;
 }
-// Read-only production diagnostics. Fixed upstream URLs only; no user-controlled destination.
+// Diagnostics are disabled unless an operator provisions a high-entropy server-side token.
+// Send it only in X-QuantTrend-Diagnostics-Token; never place it in a URL or browser storage.
 if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')==='1') {
+    $diagnosticsToken=getenv('QT_DIAGNOSTICS_TOKEN');
+    $providedToken=$_SERVER['HTTP_X_QUANTTREND_DIAGNOSTICS_TOKEN']??'';
+    if (!is_string($diagnosticsToken)||strlen($diagnosticsToken)<32) reply(404,'Diagnose-Endpunkt ist deaktiviert.');
+    if (!is_string($providedToken)||!hash_equals($diagnosticsToken,$providedToken)) reply(403,'Diagnosezugriff nicht autorisiert.');
+    $ratePath=sys_get_temp_dir().'/qt-diagnostics-'.hash('sha256',(string)($_SERVER['REMOTE_ADDR']??'unknown')).'.json';
+    $rateHandle=@fopen($ratePath,'c+');
+    if (!$rateHandle||!flock($rateHandle,LOCK_EX)) reply(503,'Diagnoserate derzeit nicht verfügbar.');
+    $rate=json_decode((string)stream_get_contents($rateHandle),true)?:[];
+    $now=time();
+    if (!isset($rate['window'])||$now-(int)$rate['window']>=60) $rate=['window'=>$now,'count'=>0];
+    if ((int)$rate['count']>=6) reply(429,'Diagnoserate überschritten. In einer Minute erneut versuchen.',60-($now-(int)$rate['window']));
+    $rate['count']++;
+    rewind($rateHandle);ftruncate($rateHandle,0);fwrite($rateHandle,json_encode($rate));fflush($rateHandle);flock($rateHandle,LOCK_UN);fclose($rateHandle);
+    // Fixed upstream URLs only; no user-controlled destination.
+
     header('Content-Type: application/json; charset=utf-8');
     $assets=[
         'EUNL.DE'=>['yahoo'=>'EUNL.DE','stooq'=>'eunl.de'],
@@ -27,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
             curl_setopt_array($ch,[
                 CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>18,
                 CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
-                CURLOPT_USERAGENT=>'QuantTrend/12.5.18 production-diagnostics',
+                CURLOPT_USERAGENT=>'QuantTrend/12.5.25 production-diagnostics',
                 CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){
                     if(strlen($body)+strlen($chunk)>2*1024*1024){$tooLarge=true;return 0;}
                     $body.=$chunk;return strlen($chunk);
@@ -39,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
         } elseif(filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOLEAN)) {
             $ctx=stream_context_create([
                 'http'=>['method'=>'GET','timeout'=>18,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,
-                    'header'=>"User-Agent: QuantTrend/12.5.18 production-diagnostics\r\nAccept: application/json,text/csv\r\n"],
+                    'header'=>"User-Agent: QuantTrend/12.5.25 production-diagnostics\r\nAccept: application/json,text/csv\r\n"],
                 'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false]
             ]);
             $stream=@fopen($url,'rb',false,$ctx);
@@ -126,8 +142,9 @@ function cached(string $file,int $ttl): ?array {if(!is_file($file)||time()-(int)
 function outputData(array $data,string $status): void {header('Content-Type: '.$data['type']);header('X-QuantTrend-Cache: '.$status);echo $data['body'];exit;}
 if($d=cached($cache,$ttl))outputData($d,'HIT');
 // Distinct topical RSS queries may run concurrently; identical requests retain an exclusive lock.
-$group=$host==='news.google.com'?'rss-google-'.$key:
-    (str_starts_with($host,'query')&&str_ends_with($host,'.finance.yahoo.com')?'yahoo':$host);
+// Serialize identical requests and GDELT's global provider quota, but do not
+// make unrelated Yahoo symbols block one another behind a host-wide lock.
+$group=$host==='api.gdeltproject.org'?'gdelt':$key;
 $lock=@fopen($dir.'/'.hash('sha256',$group).'.lock','c+');
 if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))reply(503,'Quelle wird bereits abgefragt. Später erneut versuchen.',15);
 if($d=cached($cache,$ttl))outputData($d,'HIT');
@@ -141,13 +158,13 @@ $state['last']=$now;remember($lock,$state);
 $body='';$headers=[];$tooLarge=false;$status=0;$ok=false;
 if(extension_loaded('curl')){
     $ch=curl_init($url);
-    curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_USERAGENT=>'QuantTrend/12.5.18 (personal research; cached public data)',CURLOPT_ENCODING=>'',CURLOPT_HEADERFUNCTION=>function($c,$line)use(&$headers){$pair=explode(':',$line,2);if(count($pair)===2)$headers[strtolower(trim($pair[0]))]=trim($pair[1]);return strlen($line);},CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){if(strlen($body)+strlen($chunk)>20*1024*1024){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
+    curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_USERAGENT=>'QuantTrend/12.5.25 (personal research; cached public data)',CURLOPT_ENCODING=>'',CURLOPT_HEADERFUNCTION=>function($c,$line)use(&$headers){$pair=explode(':',$line,2);if(count($pair)===2)$headers[strtolower(trim($pair[0]))]=trim($pair[1]);return strlen($line);},CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){if(strlen($body)+strlen($chunk)>20*1024*1024){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
     $ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
 }else{
     // No redirects, no compression, verified TLS, fixed HTTPS allowlist and bounded read.
     $context=stream_context_create([
         'http'=>['method'=>'GET','timeout'=>30,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,
-            'protocol_version'=>1.1,'header'=>"User-Agent: QuantTrend/12.5.18 (personal research; cached public data)\r\nAccept-Encoding: identity\r\n"],
+            'protocol_version'=>1.1,'header'=>"User-Agent: QuantTrend/12.5.25 (personal research; cached public data)\r\nAccept-Encoding: identity\r\n"],
         'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false,'SNI_enabled'=>true,'peer_name'=>$host]
     ]);
     $stream=@fopen($url,'rb',false,$context);
