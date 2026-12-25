@@ -122,3 +122,21 @@ test('Ungültige Unsicherheits- und Wechselhürdenparameter werden nicht stillsc
  assert.ok(scored.vetoReasons.some(x=>x.includes('momentumScore')));
  assert.ok(scored.vetoReasons.some(x=>x.includes('Kosten- oder Hürdenannahmen')));
 });
+
+test('Ungültige Qualitätsgrenzwerte, Zeitreferenz und Instrumentprofile sperren fail-closed',()=>{
+ const base={bars:bars(),quote:quote(),now,instrumentType:'equity',instrument};
+ for(const config of [
+  {maxSpreadBps:NaN},
+  {maxQuoteAgeMinutes:NaN},
+  {minBarsEquity:NaN},
+  {minBarsFund:0},
+  {requireRealQuotes:'false'}
+ ]){
+  const result=T.assessDataQuality({...base,config});
+  assert.equal(result.eligible,false);
+  assert.ok(result.reasons.some(reason=>reason.includes('Grenzwerte')));
+ }
+ assert.equal(T.assessDataQuality({...base,now:NaN}).eligible,false);
+ assert.equal(T.quoteMetrics(quote(),NaN).valid,false);
+ assert.ok(T.assessDataQuality({...base,instrumentType:'equity_fund'}).reasons.some(reason=>reason.includes('Instrumenttyp')));
+});
