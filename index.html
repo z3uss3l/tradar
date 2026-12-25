@@ -344,7 +344,8 @@ SOFTWARE.</pre></details></details>
 <div class="qt-research-form"><label>Titel<input id="qtResearchHypTitle" maxlength="180" placeholder="Neue Hypothese"></label><label>Evidenzklasse<select id="qtResearchHypClass"><option value="A">A · empirisch falsifizierbar</option><option value="B" selected>B · explorativ / indirekt prüfbar</option><option value="C">C · derzeit nicht falsifizierbar</option></select></label><label class="qt-research-wide">Hypothese und mögliche Operationalisierung<textarea id="qtResearchHypBody" rows="2" maxlength="3000" placeholder="Annahmen, erwartete Beobachtung und mögliche Widerlegung"></textarea></label><div><button id="qtResearchHypAdd">Hypothese registrieren</button></div></div><div id="qtResearchHypotheses" class="qt-research-hypotheses"></div><h3>Historie und Reproduzierbarkeit</h3><div id="qtResearchHistory" class="qt-research-history"><p class="sub">Noch keine abgeschlossenen Läufe.</p></div>
 </section></main><footer>QuantTrend <span data-app-version></span> · Native Browser Research · Keine synthetischen Marktdaten · Keine Orderausführung</footer>
 <script id="engine" type="text/plain">
-// Model-result compatibility version; APP_VERSION tracks the wider application release.\nconst RESULT_VERSION = "12.4.2";
+// Model-result compatibility version; APP_VERSION tracks the wider application release.
+const RESULT_VERSION = "12.4.2";
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mean=a=>a.reduce((s,x)=>s+x,0)/a.length,std=a=>Math.sqrt(mean(a.map(x=>(x-mean(a))**2))),argmax=a=>a.indexOf(Math.max(...a));
 const softmax=a=>{if(!Array.isArray(a)||!a.length||!a.every(Number.isFinite))throw Error('Softmax erhielt nicht-endliche Modell-Logits: '+JSON.stringify(a));let m=Math.max(...a),e=a.map(x=>Math.exp(clamp(x-m,-40,0))),s=e.reduce((a,b)=>a+b);if(!Number.isFinite(s)||s<=0)throw Error('Softmax-Normierung ist numerisch instabil.');return e.map(x=>x/s)};
