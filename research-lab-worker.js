@@ -239,6 +239,7 @@ function evaluate(input){
     asset:input.asset,
     createdAt:new Date().toISOString(),
     candidateCount:results.length,
+    candidateIds:results.map(result=>result.id),
     holdout:{
       firstIndex:holdout.firstIndex,
       lastIndex:holdout.lastIndex,
