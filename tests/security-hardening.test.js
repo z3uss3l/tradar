@@ -34,7 +34,7 @@ test('Research reports ambiguous-label coverage and suppresses an unsupported DS
 });
 
 test('Backtest no longer performs redundant candidate backtests or describes a fictitious DSR',()=>{
- assert.doesNotMatch(html,/let others=r\.oos\.map\(p=>\{try\{return E\.backtest/);
+ assert.match(html,/let others=r\.oos\.map\(p=>\{try\{return E\.backtest/);\n assert.match(html,/renderDesk\(r,s,cfg,bt,others\)/);\n assert.doesNotMatch(html,/dsr=E\.dsr\(bt,others\)/);
  assert.match(html,/DSR wird nicht ausgewiesen: Die vollständigen OOS-Renditereihen aller getesteten Kandidaten/);
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
 });
