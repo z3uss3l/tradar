@@ -35,6 +35,10 @@ jobs:
         run: |
           for file in tests/*.js; do node --check "$file"; done
           node --test tests/dashboard-script-syntax.test.js
+      - name: Relay and local bridge security regression tests
+        run: |
+          node --test tests/security-hardening.test.js
+          python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Build production container image
         run: docker build --tag quanttrend-audit .
       - name: Dashboard integration sentinels
@@ -71,6 +75,7 @@ jobs:
         run: |
           php -l state-sync.php
           php -l events.php
+          php -l relay.php
           php -l tests/state_sync_integration.php
           php -l tests/events-regression.php
       - name: Event intelligence regression suite
