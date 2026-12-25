@@ -124,6 +124,7 @@
     }
     if(!Array.isArray(bars)) reasons.push("Historische Kursreihe fehlt.");
     const count=Array.isArray(bars)?bars.length:0;
+    if(!TYPES.has(instrumentType)) reasons.push("Nicht unterstütztes Datenqualitäts-Prüfprofil.");
     const min=instrumentType==="government_bond"||instrumentType==="corporate_bond"?cfg.minBarsBond:
       instrumentType==="money_market_fund"||instrumentType==="bond_fund"||instrumentType==="equity_fund"?cfg.minBarsFund:cfg.minBarsEquity;
     if(count<min) reasons.push("Historie zu kurz: "+count+"/"+min+" Datenpunkte.");
