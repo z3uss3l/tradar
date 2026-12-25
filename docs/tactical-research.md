@@ -28,7 +28,7 @@ For future reuse:
 
 ## Patterns translated into the first implementation
 
-The new tactical-core.js module introduces:
+The Tactical core and user interface introduce:
 - Instrument identity and type validation, including bond maturity, coupon and issuer credit-rating fields.
 - Quote-aware execution cost estimates using bid/ask, fixed per-order fee, FX and other basis-point costs.
 - Separate sale and purchase legs for a switch; tax remains explicitly unknown rather than being fabricated.
@@ -42,12 +42,14 @@ The default broker is ING Direkt-Depot (ING-DiBa). A normal online order is mode
 ## Deliberate non-goals
 
 - No broker API, credential handling, order submission, or automatic rebalancing.
-- No recommendation generated from missing, stale or indicative-only quotes.
+- No recommendation generated from missing, stale or indicative-only quotes. Non-EUR instruments remain blocked until a verified FX conversion and the applicable ING currency-conversion costs are available.
 - No assumed broker-independent spread constant. The scanner must use timestamped bid/ask quotes for the exact tradable instrument and venue.
 - No automatic conversion of bond-fund yield into a guaranteed return.
 - No promotion of a scoring model to production without chronological out-of-sample and prospective shadow validation.
 
-Official broker fee reference (checked 25 December 2026): [ING Direkt-Depot – Konditionen und Ordergebühren](https://www.ing.de/sparen-anlegen/direkt-depot/konditionen/). Standard online order: EUR 4.90 + 0.25% of order value, maximum EUR 69.90; venue fees range from EUR 0 (Direkthandel) to EUR 14.90 depending on venue. The code defaults to Direkthandel's zero venue fee and requires explicit venue-fee input for exchange orders. Eligible ETF savings-plan purchases have a separate, explicitly gated zero-execution-fee path; normal purchases and sales retain the regular fee model. These are configurable estimates, not a live broker integration.\n\n## Remaining research and implementation work
+Official broker fee reference (checked 25 December 2026): [ING Direkt-Depot – Konditionen und Ordergebühren](https://www.ing.de/sparen-anlegen/direkt-depot/konditionen/). Standard online order: EUR 4.90 + 0.25% of order value, maximum EUR 69.90; venue fees range from EUR 0 (Direkthandel) to EUR 14.90 depending on venue. The code defaults to Direkthandel's zero venue fee and requires explicit venue-fee input for exchange orders. Eligible ETF savings-plan purchases have a separate, explicitly gated zero-execution-fee path; normal purchases and sales retain the regular fee model. These are configurable estimates, not a live broker integration.
+
+## Remaining research and implementation work
 
 1. Refresh ING's official fee schedule and product-specific trading conditions before displaying a cost estimate; distinguish Direkthandel, Xetra and other venues, ETF promotions and individual Investing-Programm benefits.
 2. Build an instrument master with ISIN, venue, currency, instrument type, maturity, coupon, issuer, rating, distribution policy and tradability metadata.
@@ -55,10 +57,10 @@ Official broker fee reference (checked 25 December 2026): [ING Direkt-Depot – 
 4. Implement bond cash-flow/yield-to-maturity calculations with accrued interest and redemption assumptions.
 5. Add event-driven portfolio simulation with next-available quote execution, partial-fill and market-hours constraints.
 6. Validate fee and spread calculations against manually reconstructed sample orders and the broker's actual execution confirmations. Confirm savings-plan eligibility and actual execution type for each ISIN before applying the zero-fee route.
-7. Only then add the Tactical user interface and shadow candidate ranking.
+7. Add a shadow candidate ranking only after the instrument master, quote adapters, FX conversion and chronological out-of-sample validation are complete.
 
 ## Test command
 
     node --test tests/tactical-core.test.js
 
-This first core is deliberately not yet a production signal generator. Its passing tests establish deterministic calculation and veto behavior, not data coverage, broker quote availability, investment performance or profitability.
+The Tactical UI is a manual cost/data-quality gate, not a production signal generator. Passing tests establish deterministic calculation and veto behavior, not data coverage, broker quote availability, investment performance or profitability.
