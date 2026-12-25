@@ -84,6 +84,10 @@ $eventCase = [
 $study = $engine->study(['cases'=>[$eventCase],'cost_bps'=>5,'basis_verified'=>true]);
 qtAssert(($study['cases_used']??0)===1 && ($study['rejected']['invalid']??-1)===0,
     'Event study accepts an explicitly named next-session open and closing exit price');
+$studyKey = array_key_first($study['results']);
+qtAssert(($study['results'][$studyKey]['untouched_test']['holm_p_block_reference']??null)===1.0 &&
+    ($study['results'][$studyKey]['retrospective_block_pass']??true)===false,
+    'Event-study Holm correction retains insufficient combinations with conservative p=1');
 $legacyCase = $eventCase;
 unset($legacyCase['entry_open'],$legacyCase['execution_model']);
 $legacyCase['entry_close']=100.0;
