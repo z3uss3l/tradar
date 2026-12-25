@@ -58,7 +58,7 @@ SYMBOL_RE = re.compile(r"^[A-Za-z0-9.^=_-]{1,32}$")
 def allowed_origin(origin: str) -> bool:
     if origin == "https://trade.erdgebunden.de":
         return True
-    match = re.fullmatch(r"http://(?:localhost|127\\.0\\.0\\.1):(\\d{1,5})", origin)
+    match = re.fullmatch(r"http://(?:localhost|127\.0\.0\.1):(\d{1,5})", origin)
     if not match:
         return origin in ("http://localhost", "http://127.0.0.1")
     port = int(match.group(1))
