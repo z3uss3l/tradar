@@ -6,7 +6,7 @@
 
 `index.html` enthält die UI, das produktive Modellensemble, die Risiko- und Entscheidungslogik sowie die browserseitige Persistenz. Trainingsarbeit wird in Web Workern ausgeführt. Die Anwendung ist ohne Build-Schritt auslieferbar.
 
-Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`marketData`), getrennt vom häufig gespeicherten Arbeitszustand. Der Arbeitszustand enthält nur Metadaten; beim Start werden Kursreihen lokal hydratisiert. Eine einmalige Migration übernimmt vorhandene `state.sets[*].bars`. Änderungen werden nur bei geändertem Fingerprint in den Marktdatenbestand geschrieben. Browser-Speicher bleibt geräte- und originbezogen; `navigator.storage.persist()` wird angefragt, ist aber keine geräteübergreifende Serverreplikation.
+Historische OHLCV-Reihen liegen in einem eigenen IndexedDB-Object-Store (`marketData`), getrennt vom häufig gespeicherten Arbeitszustand. Der Arbeitszustand enthält nur Metadaten; beim Start werden Kursreihen lokal hydratisiert. Eine einmalige Migration übernimmt vorhandene `state.sets[*].bars`. Änderungen werden nur bei geändertem Fingerprint in den Marktdatenbestand geschrieben. Beim Start werden Struktur, Bar-Anzahl, Datumsgrenzen und Fingerprint des gespeicherten Marktdatenrecords erneut geprüft; fehlende oder inkonsistente Datensätze werden nicht stillschweigend hydratisiert. Browser-Speicher bleibt geräte- und originbezogen; `navigator.storage.persist()` wird angefragt, ist aber keine geräteübergreifende Serverreplikation.
 
 ### PHP-Endpunkte
 
