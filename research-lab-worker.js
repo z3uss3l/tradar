@@ -147,6 +147,7 @@ function evaluate(input){
   if(models.some(rows=>!rows.length))
     throw Error('Mindestens eine Basismodell-OOS-Reihe ist leer oder enthält keine gültigen Prognosen.');
   const ensemble=clean(input.ensemble,'Ensemble-OOS-Reihe');
+  const hasAdaptive=Array.isArray(input.adaptive)&&input.adaptive.length>0;
   const adaptive=clean(input.adaptive||[],'Adaptives Ensemble');
   const prior=clean(input.prior||[],'Baseline-OOS-Reihe');
   if(!ensemble.length)throw Error('Keine gültigen OOS-Prognosen des Referenz-Ensembles vorhanden.');
@@ -164,7 +165,7 @@ function evaluate(input){
   const add=(id,label,rows,family)=>candidates.push({id,label,rows:clean(rows,id),family});
   models.forEach((rows,index)=>add('base-'+index,'Basismodell '+(index+1),rows,'base'));
   add('ensemble','Statisches Fünf-Modell-Ensemble',ensemble,'reference');
-  if(adaptive.length)add('adaptive','Regimeadaptives Ensemble',adaptive,'pool');
+  if(hasAdaptive)add('adaptive','Regimeadaptives Ensemble',adaptive,'pool');
   add('log-opinion-pool','Log-Opinion-Pool',combine(models,'log'),'pool');
   add('median-pool','Median-Pool',combine(models,'median'),'pool');
   add('entropy-pool','Entropiegewichteter Pool',combine(models,'entropy'),'pool');
