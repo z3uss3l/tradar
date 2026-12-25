@@ -1154,15 +1154,41 @@ async function storageInit(){
    tx.onabort=()=>reject(tx.error||new Error('IndexedDB-Lesetransaktion abgebrochen.'));
   });
   marketDataFingerprints=Object.create(null);marketDataMigrationNeeded=false;
-  const marketRecords=new Map((loaded.marketData||[]).filter(record=>record&&typeof record.asset==='string'&&Array.isArray(record.bars)&&record.fingerprint).map(record=>[record.asset,record]));
+  const marketRecords=new Map(),savedSets=loaded.saved?.sets||{};
+  for(const record of loaded.marketData||[]){
+   if(!record||typeof record.asset!=='string'||!Array.isArray(record.bars)||typeof record.fingerprint!=='string')continue;
+   const ownerSet=savedSets[record.asset],hasEmbedded=Array.isArray(ownerSet?.bars)&&ownerSet.bars.length>0;
+   let validRecord=record.schema===1&&Number.isSafeInteger(record.barCount)&&record.barCount===record.bars.length&&
+    record.firstDate===record.bars[0]?.date&&record.lastDate===record.bars.at(-1)?.date;
+   if(validRecord){
+    try{
+     const checked=validateBars(record.bars);
+     validRecord=checked.excluded===0&&JSON.stringify(checked.bars)===JSON.stringify(record.bars)&&
+      await verifyMarketDataFingerprint(record.bars,record.fingerprint);
+    }catch{validRecord=false;}
+   }
+   if(!validRecord){
+    if(ownerSet?.marketDataStored===true&&!hasEmbedded){
+     const error=new Error('Separater Marktdatenbestand für '+record.asset+' hat eine ungültige Struktur oder Prüfsumme. Die Kursreihe wurde nicht geladen; vorhandene Daten bleiben unangetastet.');
+     error.code='QT_MARKET_DATA_INTEGRITY';throw error;
+    }
+    continue;
+   }
+   marketRecords.set(record.asset,record);
+  }
   for(const [asset,record] of marketRecords)marketDataFingerprints[asset]=record.fingerprint;
   if(loaded.saved){state=loaded.saved;
    for(const [asset,set] of Object.entries(state.sets||{})){
     const record=marketRecords.get(asset);
-    if(record&&(!Array.isArray(set.bars)||!set.bars.length||record.fingerprint===set.fingerprint)){
+    if(record&&(!Array.isArray(set.bars)||!set.bars.length)&&(!set.fingerprint||record.fingerprint===set.fingerprint)){
      set.bars=record.bars;set.marketDataStored=true;set.barCount=record.bars.length;
      if(!set.fingerprint)set.fingerprint=record.fingerprint;if(!set.source)set.source=record.source;if(!set.basis)set.basis=record.basis;
-    }else if(Array.isArray(set.bars)&&set.bars.length){marketDataMigrationNeeded=true;}else if(set.marketDataStored===true){throw Error('Separater Marktdatenbestand für '+asset+' fehlt; lokaler Datensatz kann nicht vollständig wiederhergestellt werden.');}
+    }else if(record&&Array.isArray(set.bars)&&set.bars.length&&record.fingerprint===set.fingerprint){
+     set.bars=record.bars;set.marketDataStored=true;set.barCount=record.bars.length;
+    }else if(Array.isArray(set.bars)&&set.bars.length){marketDataMigrationNeeded=true;}
+    else if(set.marketDataStored===true){
+     throw Error('Separater Marktdatenbestand für '+asset+' fehlt oder stimmt nicht mit dem gespeicherten Fingerprint überein; lokaler Datensatz kann nicht vollständig wiederhergestellt werden.');
+    }
    }
    if(!validStoredState(state))throw Error('Ungültiger gespeicherter Arbeitsstand oder fehlender OHLCV-Datensatz.');
   }
@@ -1173,6 +1199,12 @@ async function storageInit(){
   if(marketDataMigrationNeeded){await writeIndexedState(structuredClone(state));marketDataMigrationNeeded=false;log('ok','Historische Kursreihen in den separaten IndexedDB-Marktdatenbestand migriert.');}
  }catch(indexedError){
   try{db?.close();}catch{}db=null;
+  if(indexedError?.code==='QT_MARKET_DATA_INTEGRITY'){
+   persistLastError=indexedError;
+   $('storage').textContent='⚠ Marktdatenintegrität fehlgeschlagen · keine Kursreihe geladen · Vollbackup/Checkpoint prüfen';
+   log('error',indexedError.message);
+   return;
+  }
   try{
    const raw=localStorage.getItem('quanttrend'+STORAGE_SCHEMA);
    if(raw){const decoded=JSON.parse(raw),saved=decoded?.__qtPersist===1?decoded.state:decoded;if(!validStoredState(saved))throw Error('Ungültiger gespeicherter Arbeitsstand.');state=saved;persistRevision=decoded?.__qtPersist===1&&Number.isSafeInteger(decoded.revision)?decoded.revision:0;}
@@ -1347,7 +1379,7 @@ async function restoreLatestLocalCheckpoint(options={}){
  if(!restored){$('checkpointStatus').textContent='Wiederherstellung abgebrochen · aktueller Arbeitsstand unverändert.';return false;}
  $('checkpointStatus').textContent='Wiederhergestellt · '+record.createdAt+' · SHA-256 verifiziert.';return true;
 }
-if(new URLSearchParams(location.search).has('qt-test'))window.__QT_PERSISTENCE_TEST__={getState:()=>state,setState:value=>{state=value;},save,storageInit,createLocalCheckpoint,restoreLatestLocalCheckpoint,getRevision:()=>persistRevision,getConflict:()=>persistConflict,getLastError:()=>persistLastError,hasDatabase:()=>!!db,checkpointDatabase:localCheckpointDatabase};
+if(new URLSearchParams(location.search).has('qt-test'))window.__QT_PERSISTENCE_TEST__={getState:()=>state,setState:value=>{state=value;},save,storageInit,createLocalCheckpoint,restoreLatestLocalCheckpoint,getRevision:()=>persistRevision,getConflict:()=>persistConflict,getLastError:()=>persistLastError,hasDatabase:()=>!!db,hashBars:hashData,checkpointDatabase:localCheckpointDatabase};
 
 let syncServerRevision=0,syncBusy=false;
 function syncCredentials(){
@@ -1454,6 +1486,16 @@ function csv(text){let lines=[],row=[],cell='',quote=false,sep=text.split(/\r?\n
 function parseGenericBars(text,name){let j=/\.json$/i.test(name)?JSON.parse(text):csv(text);if(Array.isArray(j))return j;if(j.bars)return j.bars;if(j.dates&&j.close){return j.dates.map((date,i)=>({date,open:j.open?.[i],high:j.high?.[i],low:j.low?.[i],close:j.close?.[i],volume:j.volume?.[i]}))}throw Error('Nicht unterstütztes OHLCV-Format.');}
 function validateBars(raw){if(!Array.isArray(raw)||!raw.length)throw Error('Keine Kursdaten.');if(raw.length>30000)throw Error('Maximal 30.000 Tagesbars pro Asset.');let seen=new Set(),excluded=0,missingVolume=0,bars=[];for(let [i,r0] of raw.entries()){let r=Object.fromEntries(Object.entries(r0).map(([k,v])=>[k.toLowerCase(),v])),date=String(r.date??r.datetime??r.timestamp??'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error(`Ungültiges ISO-Datum in Zeile ${i+1}.`);if(typeof (r.date??r.datetime??r.timestamp)!=='string'||!/^\d{4}-\d{2}-\d{2}(?:$|[T ]\d{2}:\d{2})/.test(r.date??r.datetime??r.timestamp))throw Error('Ungültiges Kursdatum in Zeile '+(i+1));let b={date};for(let k of ['open','high','low','close']){if(r[k]===null||r[k]===undefined||r[k]==='')throw Error(`Fehlendes ${k} am ${date}.`);b[k]=numeric(r[k]);if(!Number.isFinite(b[k])||b[k]<=0)throw Error(`Ungültiges ${k} am ${date}.`)}if(b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high))throw Error(`OHLC-Widerspruch am ${date}.`);if(seen.has(date))throw Error('Doppeltes Datum '+date);seen.add(date);b.volume=r.volume===undefined||r.volume===null||r.volume===''?null:numeric(r.volume);if(b.volume!==null&&(!Number.isFinite(b.volume)||b.volume<0))throw Error('Ungültiges Volumen am '+date);if(date>=dateNow()){excluded++;continue}if(b.volume===null)missingVolume++;bars.push(b)}bars.sort((a,b)=>a.date.localeCompare(b.date));if(bars.length<2)throw Error('Mindestens zwei abgeschlossene Tagesbars erforderlich.');return {bars,excluded,missingVolume}}
 async function hashData(bars){let text=JSON.stringify(bars);if(crypto.subtle){let h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,'0')).join('')}let h=2166136261;for(let c of text){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return 'fnv32-'+(h>>>0).toString(16)}
+async function verifyMarketDataFingerprint(bars,fingerprint){
+ const serialized=JSON.stringify(bars);
+ if(typeof fingerprint!=='string')return false;
+ if(fingerprint.startsWith('fnv32-')){
+  let hash=2166136261;for(const character of serialized){hash^=character.charCodeAt(0);hash=Math.imul(hash,16777619);}
+  return fingerprint==='fnv32-'+(hash>>>0).toString(16);
+ }
+ if(!crypto.subtle)return false;
+ return await hashData(bars)===fingerprint;
+}
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset){let valid=validateBars(raw),old=state.sets[asset],revisions=0;if(merge&&old&&old.source===source&&old.basis===basis){let map=new Map(old.bars.map(b=>[b.date,b]));for(let b of valid.bars){if(map.has(b.date)&&['open','high','low','close','volume'].some(k=>map.get(b.date)[k]!==b[k]))revisions++;map.set(b.date,b)}const excluded=valid.excluded;valid=validateBars([...map.values()]);valid.excluded+=excluded}let fingerprint=await hashData(valid.bars);sessionMarketFetches.delete(asset);if(state.marketHealth?.[asset]?.mode!=='loading'){state.marketHealth||={};state.marketHealth[asset]={mode:'cache',attempts:state.marketHealth[asset]?.attempts||[]}}state.sets[asset]={...valid,source,basis,fingerprint,fetchedAt:new Date().toISOString(),revisions,currency:ASSETS[asset]?.[2]||'',interval:'1d'};const changed=!old||old.fingerprint!==fingerprint||old.source!==source||old.basis!==basis;if(changed)delete state.results[asset];log('ok',`${asset}: ${valid.bars.length} reale Bars · ${source}; ${valid.excluded} aktuelle/zukünftige Bars ausgeschlossen; ${revisions} Revisionen.`);if(changed&&asset===state.asset&&worker){discardWorker();setBusy(false)}settle(false);if(asset===state.asset){render();message(`${asset}: ${valid.bars.length} geprüfte Tagesbars bis ${valid.bars.at(-1).date}. ${revisions?'Revisionen erkannt. ':''}Bereit für Training.`,'ok')}await save();return changed}
 function providerSymbol(){return $('symbol').value.trim()||({BTC:'BTCUSDT',GOLD:'GC=F',OIL:'BZ=F'}[state.asset]||state.asset)}
 function config(){let num=(id,min,max)=>{let n=Number($(id).value);if(!Number.isFinite(n)||n<min||n>max)throw Error(id+': Wert außerhalb '+min+'–'+max);return n};return {regimeAdaptive:$('regimeAdaptive').checked,h:Math.round(num('horizon',1,60)),k:num('barrier',.5,5),window:Math.round(num('window',300,2500)),folds:Math.round(num('folds',2,5)),candidates:Math.round(num('candidates',2,5)),confidence:num('confidence',.34,.99),factorAge:num('factorAge',1,730),searchStrategy:$('searchStrategy')?.value||'greedy',embargo:Math.round(num('embargo',0,30)),fracD:num('fracD',0,1)}}
