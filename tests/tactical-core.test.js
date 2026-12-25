@@ -122,3 +122,15 @@ test('Ungültige Unsicherheits- und Wechselhürdenparameter werden nicht stillsc
  assert.ok(scored.vetoReasons.some(x=>x.includes('momentumScore')));
  assert.ok(scored.vetoReasons.some(x=>x.includes('Kosten- oder Hürdenannahmen')));
 });
+
+test('Opportunity-Scoring ohne Instrumentenidentität wird fail-closed gesperrt',()=>{
+ const input={capitalEUR:300,bars:bars(),quote:quote(),now,roundTripCostEUR:2,switchCostEUR:0,uncertaintyPct:.1,
+  signals:{expectedReturnPct:8,forecastConfidence:.8,riskScore:.2,momentumScore:.7,fundamentalScore:.6,liquidityScore:.8}};
+ const result=T.scoreOpportunity(input);
+ assert.equal(result.eligible,false);
+ assert.ok(result.vetoReasons.some(x=>x.includes('Instrumentenidentität fehlt')));
+});
+test('Mindesthistorie wird aus dem Instrumenttyp abgeleitet',()=>{
+ const result=T.assessDataQuality({bars:bars(20),quote:quote(),now,instrument:{...instrument,type:'government_bond'}});
+ assert.equal(result.minBars,20);
+});
