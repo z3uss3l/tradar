@@ -1187,7 +1187,8 @@ async function storageInit(){
      set.bars=record.bars;set.marketDataStored=true;set.barCount=record.bars.length;
     }else if(Array.isArray(set.bars)&&set.bars.length){marketDataMigrationNeeded=true;}
     else if(set.marketDataStored===true){
-     throw Error('Separater Marktdatenbestand für '+asset+' fehlt oder stimmt nicht mit dem gespeicherten Fingerprint überein; lokaler Datensatz kann nicht vollständig wiederhergestellt werden.');
+     const error=new Error('Separater Marktdatenbestand für '+asset+' fehlt oder stimmt nicht mit dem gespeicherten Fingerprint überein. Die Kursreihe wurde nicht geladen; vorhandene Daten bleiben unangetastet.');
+     error.code='QT_MARKET_DATA_INTEGRITY';throw error;
     }
    }
    if(!validStoredState(state))throw Error('Ungültiger gespeicherter Arbeitsstand oder fehlender OHLCV-Datensatz.');
