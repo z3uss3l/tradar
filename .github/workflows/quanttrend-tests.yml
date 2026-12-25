@@ -50,6 +50,8 @@ jobs:
         run: node tests/quanttrend-adaptive.test.js
       - name: Research Lab shadow evaluation tests
         run: node tests/research-lab.test.js
+      - name: Tactical cost and opportunity core tests
+        run: node --test tests/tactical-core.test.js
 
   server-persistence:
     runs-on: ubuntu-latest
