@@ -91,7 +91,7 @@ const server=http.createServer((req,res)=>{
    const ctx=await context(),page=await open(ctx);
    await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,s=t.getState(),bars=Array.from({length:600},(_,i)=>{const close=100+i*.01;return {date:new Date(Date.UTC(2020,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
-    s.sets.SPY={bars,source:'persistence-market-test',basis:'raw',fingerprint:'market-fingerprint-600',fetchedAt:'2026-12-17T00:00:00.000Z',currency:'USD',interval:'1d'};await t.save();
+    s.sets.SPY={bars,source:'persistence-market-test',basis:'raw',fingerprint:await t.hashBars(bars),fetchedAt:'2026-12-17T00:00:00.000Z',currency:'USD',interval:'1d'};await t.save();
    });
    const first=await page.evaluate(async()=>{
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('quanttrend_research_v9',2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -126,7 +126,7 @@ const server=http.createServer((req,res)=>{
    const ctx=await context(),page=await open(ctx);
    const result=await page.evaluate(async()=>{
     const t=window.__QT_PERSISTENCE_TEST__,prototype=IDBObjectStore.prototype,original=prototype.put;
-    const close=100+Math.random();t.getState().sets.SPY={bars:[{date:'2026-01-01',open:close,high:close+1,low:close-1,close,volume:1000}],source:'failure-fixture',basis:'raw',fingerprint:'forced-failure-'+Date.now()};
+    const close=100+Math.random(),bars=[{date:'2026-01-01',open:close,high:close+1,low:close-1,close,volume:1000}];t.getState().sets.SPY={bars,source:'failure-fixture',basis:'raw',fingerprint:await t.hashBars(bars)};
     prototype.put=function(...args){
      if(this.name==='marketData')throw new DOMException('simulated quota exhaustion','QuotaExceededError');
      return original.apply(this,args);
@@ -173,6 +173,23 @@ const server=http.createServer((req,res)=>{
    assert.equal(rejected,true,'stale tab write must fail with a conflict');
    await ctx.close();
   }
+  // Corrupt marketData records must not hydrate, be overwritten, or silently fall back.
+  {
+   const ctx=await context(),page=await open(ctx);
+   await page.evaluate(async()=>{
+    const t=window.__QT_PERSISTENCE_TEST__,bars=Array.from({length:90},(_,i)=>{const close=100+i*.1;return {date:new Date(Date.UTC(2020,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
+    t.getState().sets.SPY={bars,source:'integrity-fixture',basis:'raw',fingerprint:await t.hashBars(bars)};
+    await t.save();
+    const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('quanttrend_research_v9',2);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    await new Promise((resolve,reject)=>{const tx=db.transaction('marketData','readwrite'),store=tx.objectStore('marketData'),request=store.get('SPY');request.onsuccess=()=>{const record=request.result;record.bars[10].close+=.25;store.put(record);};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);});
+   });
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>!!window.__QT_PERSISTENCE_TEST__&&document.querySelector('#storage')?.textContent.includes('Marktdatenintegrität'));
+   const state=await page.evaluate(()=>({bars:window.__QT_PERSISTENCE_TEST__.getState().sets?.SPY?.bars?.length||0,error:window.__QT_PERSISTENCE_TEST__.getLastError()?.code||null}));
+   assert.equal(state.bars,0,'corrupted market data must never be hydrated');
+   assert.equal(state.error,'QT_MARKET_DATA_INTEGRITY','corruption must be reported as a dedicated integrity error');
+   await ctx.close();
+  }
   // localStorage fallback remains durable when IndexedDB is unavailable.
   {
    const ctx=await context();
@@ -208,7 +225,7 @@ const server=http.createServer((req,res)=>{
     const t=window.__QT_PERSISTENCE_TEST__,out=[];
     for(const count of [500,2000,10000]){
      const bars=Array.from({length:count},(_,i)=>{const close=100+i*.001;return {date:new Date(Date.UTC(1990,0,1+i)).toISOString().slice(0,10),open:close,high:close+1,low:close-1,close,volume:100000};});
-     t.getState().sets.SPY={bars,source:'persistence-test',basis:'adjusted',fingerprint:'mobile-'+count};
+     t.getState().sets.SPY={bars,source:'persistence-test',basis:'adjusted',fingerprint:await t.hashBars(bars)};
      const start=performance.now();await t.save();out.push({bars:count,ms:performance.now()-start,bytes:new TextEncoder().encode(JSON.stringify(t.getState())).byteLength});
     }
     return out;
