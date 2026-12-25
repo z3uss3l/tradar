@@ -58,10 +58,17 @@ function qt_user(array $users): string {
     }
     return $name;
 }
+function qt_request_scheme(): string {
+    // Render terminates TLS at its trusted edge and forwards the original scheme.
+    // The deployment proxy must overwrite X-Forwarded-Proto rather than pass client input through.
+    $forwarded = strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+    if (in_array($forwarded, ['https','http'], true)) return $forwarded;
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+}
 function qt_origin_guard(): void {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     if ($origin === '') return;
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $scheme = qt_request_scheme();
     $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
     $parts = parse_url($origin);
     if (!$parts || strtolower(($parts['scheme'] ?? '').'://'.($parts['host'] ?? '').(isset($parts['port'])?':'.$parts['port']:'')) !== strtolower($scheme.'://'.$host)) {
@@ -126,7 +133,7 @@ qt_origin_guard();
 $user = qt_user($users);
 $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
 $isLocal = in_array(parse_url('http://'.$host, PHP_URL_HOST), ['localhost','127.0.0.1','::1'], true);
-if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
+if (qt_request_scheme() !== 'https') {
     if (!$isLocal) qt_reply(400, ['ok'=>false,'error'=>'JSON-Server-Sync erfordert HTTPS.']);
 }
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -149,7 +156,14 @@ if ($method === 'GET') {
     }
 }
 
-$raw = file_get_contents('php://input');
+$declaredLength = $_SERVER['CONTENT_LENGTH'] ?? '';
+if (is_string($declaredLength) && ctype_digit($declaredLength) && (int)$declaredLength > $maxBytes + 65536) {
+    qt_reply(413, ['ok'=>false,'error'=>'Sync-Anfrage überschreitet 32 MiB.']);
+}
+$input = @fopen('php://input', 'rb');
+if ($input === false) qt_reply(400, ['ok'=>false,'error'=>'Sync-Anfrage konnte nicht gelesen werden.']);
+$raw = stream_get_contents($input, $maxBytes + 65537);
+fclose($input);
 if (!is_string($raw) || strlen($raw) > $maxBytes + 65536) qt_reply(413, ['ok'=>false,'error'=>'Sync-Anfrage überschreitet 32 MiB.']);
 $request = json_decode($raw, true);
 if (!is_array($request) || !isset($request['schema'],$request['expectedRevision'],$request['payload'],$request['digest'])
