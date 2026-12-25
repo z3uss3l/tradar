@@ -135,6 +135,28 @@ if ($host==='api.gdeltproject.org'&&(($params['mode']??'')!=='artlist'||($params
 ksort($params);$url='https://'.$host.$path.($params?'?'.http_build_query($params,'','&',PHP_QUERY_RFC3986):'');
 $dir=rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).'/quanttrend-'.substr(hash('sha256',__DIR__),0,20);
 if(!is_dir($dir)&&!@mkdir($dir,0700,true)&&!is_dir($dir)) reply(503,'Cache-Verzeichnis nicht beschreibbar.');
+// Yahoo rate limits apply across symbols and both chart hosts. Keep this provider-wide
+// backoff state separate from per-URL fetch locks so unrelated requests remain concurrent.
+function yahooProviderQuota(string $dir, ?array $update=null): array {
+    $handle=@fopen($dir.'/yahoo-provider-quota.lock','c+');
+    if(!$handle||!flock($handle,LOCK_EX)){
+        if(is_resource($handle))fclose($handle);
+        reply(503,'Yahoo-Providerstatus derzeit nicht verfügbar.',15);
+    }
+    rewind($handle);
+    $state=json_decode((string)stream_get_contents($handle),true);
+    if(!is_array($state))$state=[];
+    if($update!==null){
+        $state=array_merge($state,$update);
+        rewind($handle);ftruncate($handle,0);
+        if(fwrite($handle,json_encode($state))===false||!fflush($handle)){
+            flock($handle,LOCK_UN);fclose($handle);
+            reply(503,'Yahoo-Providerstatus konnte nicht gespeichert werden.',15);
+        }
+    }
+    flock($handle,LOCK_UN);fclose($handle);
+    return $state;
+}
 $key=hash('sha256',$url);$cache=$dir.'/'.$key.'.json';
 $ttl=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com','stooq.com'],true)?3600:
     (in_array($host,['news.google.com','www.deutschlandfunk.de','www.tagesschau.de'],true)?600:900);
@@ -152,6 +174,12 @@ rewind($lock);$state=json_decode((string)stream_get_contents($lock),true)?:[];
 function remember($lock,array $state): void {rewind($lock);ftruncate($lock,0);fwrite($lock,json_encode($state));fflush($lock);}
 $now=microtime(true);$until=(float)($state['until']??0);
 if($until>$now)reply(429,'Anbieter pausiert bis '.gmdate('c',(int)ceil($until)).'. Cache und vorhandene Daten bleiben erhalten.',(int)ceil($until-$now));
+$isYahoo=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com'],true);
+if($isYahoo){
+    $providerState=yahooProviderQuota($dir);
+    $providerUntil=(float)($providerState['until']??0);
+    if($providerUntil>$now)reply(429,'Yahoo-Providerlimit aktiv; alle Yahoo-Symbole bleiben bis '.gmdate('c',(int)ceil($providerUntil)).' pausiert.',(int)ceil($providerUntil-$now));
+}
 $isGdelt=$host==='api.gdeltproject.org';
 if($isGdelt&&$now-(float)($state['last']??0)<6)reply(429,'Zentrale GDELT-Abfragepause aktiv.',(int)ceil(6-($now-(float)$state['last'])));
 $state['last']=$now;remember($lock,$state);
@@ -178,11 +206,31 @@ if(extension_loaded('curl')){
     }
 }
 $limited=$status===429||($isGdelt&&preg_match('/please limit requests|too many requests|one (?:request )?every (?:5|five) seconds/i',$body));
-if($limited){$strikes=min(5,(int)($state['strikes']??0)+1);$retry=$headers['retry-after']??'';$seconds=is_numeric($retry)?(float)$retry:max(0,(strtotime($retry)?:0)-time());$pause=max($seconds,min(1800,60*(2**($strikes-1))));$state['until']=microtime(true)+$pause;$state['strikes']=$strikes;remember($lock,$state);reply(429,'Anbieter-Abfragelimit. Zentrale Pause aktiv; kein erneuter Abruf vor '.gmdate('c',(int)ceil($state['until'])).'.',(int)ceil($pause));}
+if($limited){
+    $strikes=min(5,(int)($state['strikes']??0)+1);
+    $retry=$headers['retry-after']??'';
+    $seconds=is_numeric($retry)?(float)$retry:max(0,(strtotime($retry)?:0)-time());
+    $pause=max($seconds,min(1800,60*(2**($strikes-1))));
+    if($isYahoo){
+        $providerState=yahooProviderQuota($dir);
+        $providerStrikes=min(5,(int)($providerState['strikes']??0)+1);
+        $providerPause=max($seconds,min(1800,60*(2**($providerStrikes-1))));
+        $providerUntil=microtime(true)+$providerPause;
+        yahooProviderQuota($dir,['until'=>$providerUntil,'strikes'=>$providerStrikes,'last_limited'=>time()]);
+        $pause=max($pause,$providerPause);
+    }
+    $state['until']=microtime(true)+$pause;$state['strikes']=$strikes;remember($lock,$state);
+    reply(429,$isYahoo?'Yahoo-Abfragelimit. Gemeinsame Pause für alle Yahoo-Symbole aktiv; kein erneuter Abruf vor '.gmdate('c',(int)ceil($state['until'])).'.':'Anbieter-Abfragelimit. Zentrale Pause aktiv; kein erneuter Abruf vor '.gmdate('c',(int)ceil($state['until'])).'.',(int)ceil($pause));
+}
 if($ok===false||$status!==200||$body===''){$state['until']=microtime(true)+30;remember($lock,$state);reply(502,$tooLarge?'Anbieterantwort überschreitet 20 MB.':'Quelle derzeit nicht abrufbar'.($status?' (HTTP '.$status.')':' (Verbindung/Zeitlimit)').'.',30);}
 if($isGdelt){$j=json_decode($body,true);if(!is_array($j)||!isset($j['articles'])||!is_array($j['articles'])){$state['until']=microtime(true)+60;remember($lock,$state);reply(502,'GDELT liefert keine gültige Artikelliste.',60);}}
 $type='text/plain; charset=utf-8';$trim=ltrim($body);if(str_starts_with($trim,'{')||str_starts_with($trim,'['))$type='application/json; charset=utf-8';elseif(str_starts_with($trim,'<')){if(preg_match('/<(?:!doctype\\s+html|html)\\b/i',$trim))reply(502,'Anbieter liefert HTML statt Daten.');$type='application/xml; charset=utf-8';}
 $state['until']=0;$state['strikes']=0;remember($lock,$state);
+if($isYahoo){
+    $providerState=yahooProviderQuota($dir);
+    if(isset($providerState['last_limited'])&&time()-(int)$providerState['last_limited']>3600)
+        yahooProviderQuota($dir,['until'=>0,'strikes'=>0,'last_limited'=>0]);
+}
 $data=['body'=>$body,'type'=>$type];$tmp=tempnam($dir,'write-');if($tmp!==false){chmod($tmp,0600);if(file_put_contents($tmp,json_encode($data,JSON_INVALID_UTF8_SUBSTITUTE))!==false)rename($tmp,$cache);else @unlink($tmp);}
 // Bounded cleanup of expired cache entries; locks are never removed.
 if(random_int(1,20)===1){$n=0;foreach(glob($dir.'/*.json')?:[] as $old){if(++$n>200)break;if(time()-(int)filemtime($old)>86400)@unlink($old);}}
