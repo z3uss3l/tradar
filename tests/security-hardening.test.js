@@ -1,0 +1,33 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const relay=fs.readFileSync('relay.php','utf8');
+const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
+const html=fs.readFileSync('index.html','utf8');
+
+test('Relay diagnostics are disabled without a server-side high-entropy token',()=>{
+ assert.match(relay,/getenv\('QT_DIAGNOSTICS_TOKEN'\)/);
+ assert.match(relay,/strlen\(\$diagnosticsToken\)<32/);
+ assert.match(relay,/hash_equals\(\$diagnosticsToken,\$providedToken\)/);
+ assert.match(relay,/\(int\)\$rate\['count'\]>=6/);
+});
+
+test('Relay request locks do not serialize unrelated Yahoo symbols',()=>{
+ assert.match(relay,/\$group=\$host==='api\.gdeltproject\.org'\?'gdelt':\$key/);
+ assert.doesNotMatch(relay,/finance\.yahoo\.com'\?'yahoo'/);
+});
+
+test('Local bridge rejects opaque origins and validates Host on both request methods',()=>{
+ assert.match(bridge,/def allowed_origin\(origin: str\) -> bool/);
+ assert.doesNotMatch(bridge,/origin in \("null"/);
+ assert.match(bridge,/def allowed_host\(host: str, port: int\) -> bool/);
+ assert.match(bridge,/if not allowed_host\(self\.headers\.get\("Host", ""\), self\.server\.server_port\):/);
+ assert.equal((bridge.match(/if not allowed_host\(/g)||[]).length,2);
+});
+
+test('Dashboard, relay and bridge use the same release candidate version',()=>{
+ assert.match(html,/12\.5\.25/);
+ assert.match(relay,/QuantTrend\/12\.5\.25/);
+ assert.match(bridge,/12\.5\.25/);
+});
