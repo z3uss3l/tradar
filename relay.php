@@ -135,6 +135,12 @@ if ($host==='api.gdeltproject.org'&&(($params['mode']??'')!=='artlist'||($params
 ksort($params);$url='https://'.$host.$path.($params?'?'.http_build_query($params,'','&',PHP_QUERY_RFC3986):'');
 $dir=rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).'/quanttrend-'.substr(hash('sha256',__DIR__),0,20);
 if(!is_dir($dir)&&!@mkdir($dir,0700,true)&&!is_dir($dir)) reply(503,'Cache-Verzeichnis nicht beschreibbar.');
+if(is_link($dir))reply(503,'Cache-Verzeichnis darf kein symbolischer Link sein.');
+$resolvedCacheDir=realpath($dir);
+if($resolvedCacheDir===false||!is_dir($resolvedCacheDir))reply(503,'Cache-Verzeichnis ist nicht verfügbar.');
+@chmod($resolvedCacheDir,0700);
+if(!is_writable($resolvedCacheDir))reply(503,'Cache-Verzeichnis ist nicht privat beschreibbar.');
+$dir=$resolvedCacheDir;
 // Yahoo rate limits apply across symbols and both chart hosts. Keep this provider-wide
 // backoff state separate from per-URL fetch locks so unrelated requests remain concurrent.
 function yahooProviderQuota(string $dir, ?array $update=null): array {
