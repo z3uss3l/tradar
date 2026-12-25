@@ -116,7 +116,7 @@
   }
   function scoreOpportunity(input,config={}){
     const cfg={...DEFAULTS,...config},veto=[];
-    const data=assessDataQuality({...input,config:cfg});
+    const data=assessDataQuality({...input,instrumentType:input&&input.instrumentType||(input&&input.instrument&&input.instrument.type),config:cfg});
     veto.push(...data.reasons);
     const s=input&&input.signals||{};
     const required=["expectedReturnPct","forecastConfidence","riskScore","momentumScore","fundamentalScore","liquidityScore"];
