@@ -77,6 +77,7 @@ test('Research Lab input digest covers the actual OOS input, not only preregistr
 
 test('Research Lab does not present a stored hash as a cryptographic seal',()=>{
  const lab=fs.readFileSync(path.join(__dirname,'..','research-lab.js'),'utf8');
- assert.match(lab,/SHA-256-Digest gespeichert/);
+ assert.match(lab,/SHA-256-Digests gespeichert/);
+ assert.match(lab,/Legacy-Digest · Eingabe nicht gehasht/);
  assert.doesNotMatch(lab,/SHA-256 versiegelt/);
 });
