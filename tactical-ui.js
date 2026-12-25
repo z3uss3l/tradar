@@ -17,8 +17,10 @@ function render(){
 function calculate(){
  try{
   const T=window.QuantTrendTactical;if(!T)throw Error('Tactical-Kern wurde nicht geladen.');
-  const asset=state.asset,set=state.sets?.[asset],meta=ETF_META?.[asset];
+  const asset=state.asset,set=state.sets?.[asset],meta=ETF_META?.[asset],assetMeta=ASSETS?.[asset];
+  if(assetMeta?.[1]!=='etf')throw Error('Tactical-Kostenprüfung ist ausschließlich für registrierte ETFs freigeschaltet.');
   if(!meta?.isin)throw Error('Für '+asset+' ist keine verifizierte ISIN im Instrumentenregister hinterlegt. Kostenprüfung wird fail-closed abgebrochen.');
+  if(assetMeta[2]!=='EUR')throw Error('Kostenprüfung gesperrt: Das Instrument notiert in '+assetMeta[2]+'. Eine belastbare FX-Umrechnung inklusive ING-Devisenkosten ist nicht hinterlegt.');
   if(!set||!Array.isArray(set.bars))throw Error('Keine aktive historische Kursreihe vorhanden.');
   const bid=Number($('qtTacticalBid').value),ask=Number($('qtTacticalAsk').value),capital=Number($('qtTacticalCapital').value);
   const timestamp=Date.parse($('qtTacticalQuoteTime').value),source=$('qtTacticalQuoteSource').value.trim();
@@ -28,12 +30,12 @@ function calculate(){
   if(!source)throw Error('Kursquelle fehlt.');
   if(!$('qtTacticalRealQuote').checked)throw Error('Quote nicht als tatsächlich abgelesener Geld-/Briefkurs bestätigt.');
   const venue=$('qtTacticalVenue').value,venueFeeEUR=venue==='xetra'?2.90:venue==='other'?1.90:0;
-  const venueName=venue==='xetra'?'Xetra':venue==='other'?'München / Stuttgart / Euwax / Frankfurt Zertifikate':'ING-Direkthandel';
-  const instrument={id:asset,name:ASSETS[asset][0],isin:meta.isin,type:instrumentType,currency:ASSETS[asset][2],venue:venueName};
+  const venueName=venue==='xetra'?'Xetra':venue==='other'?'München / Stuttgart / Euwax':'ING-Direkthandel';
+  const instrument={id:asset,name:assetMeta[0],isin:meta.isin,type:instrumentType,currency:assetMeta[2],venue:venueName};
   const validation=T.validateInstrument(instrument);if(!validation.valid)throw Error(validation.errors.join(' '));
   const quote={bid,ask,timestamp,source,venue:venueName,currency:instrument.currency,realQuote:true};
   const bars=set.bars.map(b=>({timestamp:Date.parse(b.date+'T23:59:59.999Z'),close:b.close}));
-  const quality=T.assessDataQuality({bars,quote,now:Date.now(),instrumentType});
+  const quality=T.assessDataQuality({bars,quote,now:Date.now(),instrumentType,instrument});
   const buy=T.orderCost({notionalEUR:capital,side:'buy',quote,venueFeeEUR});
   const sell=T.orderCost({notionalEUR:capital,side:'sell',quote,venueFeeEUR});
   if(!buy.valid||!sell.valid)throw Error(buy.reason||sell.reason||'Kostenberechnung fehlgeschlagen.');
@@ -52,7 +54,8 @@ function calculate(){
  }catch(error){status(error.message,'warn');}
 }
 function init(){
- const panel=$('tactical');if(!panel||!window.QuantTrendTactical)return;
+ const panel=$('tactical');if(!panel)return;
+ if(!window.QuantTrendTactical){status('Tactical-Kern fehlt. Deployment-Assets prüfen.','warn');return;}
  $('qtTacticalCalculate').addEventListener('click',calculate);
  $('asset').addEventListener('change',()=>{render();status('Instrument gewechselt. Geld-/Briefkurs erneut aus der aktuellen Quelle übernehmen.');});
  const original=QT12.render.bind(QT12);QT12.render=function(){const value=original();render();return value;};
