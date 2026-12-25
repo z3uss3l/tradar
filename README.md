@@ -78,4 +78,4 @@ Archivierte Release-Notizen, Audits und Testberichte dokumentieren historische S
 
 ## QuantTrend Tactical (initialer Kern)
 
-Der unabhängige Tactical-Kern wird zunächst isoliert geladen und getestet. Er validiert Instrumentenstammdaten, echte Geld-/Briefkurse, Quote-Frische, Historienlänge, ING-Direkt-Depot-Ordergebühren und Wechselkosten. Fehlende Spreads oder Steuerwirkungen werden nicht erfunden. Der erste Stand erzeugt noch keine produktiven Signale und führt keine Orders aus. Forschungsgrundlagen, Lizenzprüfung und offene Integrationsschritte: [Tactical Research](docs/tactical-research.md).
+Der unabhängige Tactical-Kern wird zunächst isoliert geladen und getestet. Er validiert Instrumentenstammdaten, echte Geld-/Briefkurse, Quote-Frische, Historienlänge, ING-Direkt-Depot-Ordergebühren, kostenfreie ING-ETF-Sparplankäufe (nur bei bestätigter Sparplanfähigkeit) und Wechselkosten. Fehlende Spreads oder Steuerwirkungen werden nicht erfunden. Der erste Stand erzeugt noch keine produktiven Signale und führt keine Orders aus. Forschungsgrundlagen, Lizenzprüfung und offene Integrationsschritte: [Tactical Research](docs/tactical-research.md).
