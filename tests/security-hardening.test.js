@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const relay=fs.readFileSync('relay.php','utf8');
 const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
 const html=fs.readFileSync('index.html','utf8');
+const docker=fs.readFileSync('Dockerfile','utf8');
 
 test('Relay diagnostics are disabled without a server-side high-entropy token',()=>{
  assert.match(relay,/getenv\('QT_DIAGNOSTICS_TOKEN'\)/);
@@ -47,6 +48,16 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
  assert.doesNotMatch(html,/dsr=E\.dsr\(bt,others\)/);
  assert.match(html,/DSR wird nicht ausgewiesen: Die vollständigen OOS-Renditereihen aller getesteten Kandidaten/);
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
+});
+
+test('Apache production image emits baseline security headers and hides server details',()=>{
+ assert.match(docker,/ServerTokens Prod/);
+ assert.match(docker,/ServerSignature Off/);
+ assert.match(docker,/TraceEnable Off/);
+ assert.match(docker,/Header always set X-Content-Type-Options/);
+ assert.match(docker,/Header always set X-Frame-Options/);
+ assert.match(docker,/Header always set Referrer-Policy/);
+ assert.match(docker,/Header always set Permissions-Policy/);
 });
 
 test('Dashboard, relay and bridge use the same release candidate version',()=>{
