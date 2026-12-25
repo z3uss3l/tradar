@@ -88,6 +88,32 @@ $studyKey = array_key_first($study['results']);
 qtAssert(($study['results'][$studyKey]['untouched_test']['holm_p_block_reference']??null)===1.0 &&
     ($study['results'][$studyKey]['retrospective_block_pass']??true)===false,
     'Event-study Holm correction retains insufficient combinations with conservative p=1');
+
+$benchmarkCases = [];
+foreach ([['2025-01-01','2025-01-02','2025-01-03'],['2025-01-10','2025-01-13','2025-01-14']] as [$published,$entry,$exit]) {
+    $benchmarkCases[] = array_merge($eventCase, [
+        'published_at'=>$published.'T10:00:00Z',
+        'first_seen_at'=>$published.'T10:05:00Z',
+        'entry_at'=>$entry.'T23:59:59Z',
+        'exit_at'=>$exit.'T23:59:59Z',
+        'benchmark_return'=>0.02
+    ]);
+}
+$unverifiedBenchmark = $engine->study([
+    'cases'=>$benchmarkCases,'cost_bps'=>5,'basis_verified'=>true,'benchmark_basis_verified'=>false
+]);
+$verifiedBenchmark = $engine->study([
+    'cases'=>$benchmarkCases,'cost_bps'=>5,'basis_verified'=>true,'benchmark_basis_verified'=>true
+]);
+$benchmarkKey = array_key_first($unverifiedBenchmark['results']);
+$unverifiedBenchmarkCases = ($unverifiedBenchmark['results'][$benchmarkKey]['training']['benchmark_cases']??0)+
+    ($unverifiedBenchmark['results'][$benchmarkKey]['untouched_test']['benchmark_cases']??0);
+$verifiedBenchmarkCases = ($verifiedBenchmark['results'][$benchmarkKey]['training']['benchmark_cases']??0)+
+    ($verifiedBenchmark['results'][$benchmarkKey]['untouched_test']['benchmark_cases']??0);
+qtAssert($unverifiedBenchmarkCases===0 && $verifiedBenchmarkCases===2 &&
+    ($unverifiedBenchmark['benchmark_basis_verified']??true)===false,
+    'Unverified benchmark adjustment basis suppresses all benchmark excess measurements');
+
 $legacyCase = $eventCase;
 unset($legacyCase['entry_open'],$legacyCase['execution_model']);
 $legacyCase['entry_close']=100.0;
