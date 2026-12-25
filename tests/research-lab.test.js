@@ -26,3 +26,19 @@ test('Research protocol is versioned and persisted results render untrusted valu
  assert.match(uiSource,/esc\(count\)/);
  assert.doesNotMatch(uiSource,/<td>'\+r\.holdout\.n/);
 });
+
+test('importierte Research-Historie kann keine HTML-Injektion über Asset oder Kandidatenzahl auslösen',()=>{
+ const injected='<img src=x onerror=alert(1)>';
+ const history={innerHTML:''},window={};
+ const state={researchLab:{version:1,autoRun:true,hypotheses:[],lastAutoRun:{},runs:[{
+  asset:injected,status:'completed',createdAt:'2026-12-25T10:00:00Z',protocol:'qt-research-shadow/1.1',
+  candidateCount:injected,fingerprint:'abc',recordDigest:'sealed',
+  result:{results:[{id:'ensemble',holdout:{logloss:.4,brier:.2}}]}
+ }]}};
+ const context={window,document:{getElementById:()=>history},state,APP_VERSION:'12.5.26'};
+ vm.runInNewContext(uiSource,context);
+ window.__QT_RESEARCH_LAB__.render();
+ assert.ok(history.innerHTML.includes('&lt;img src=x onerror=alert(1)&gt;'));
+ assert.ok(!history.innerHTML.includes(injected));
+ assert.ok(history.innerHTML.includes('0 Kandidaten'));
+});
