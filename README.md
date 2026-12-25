@@ -64,7 +64,7 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 
 ## Sicherheits- und Entscheidungsgrenze
 
-QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
+QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, validiert Provider-URLs und verfolgt keine Redirects; der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider. Das Apache-Image ergänzt grundlegende Response-Security-Header. Die State-Synchronisierung berücksichtigt bei Same-Origin-Prüfungen das vom TLS-terminierenden Proxy gesetzte öffentliche Schema und den öffentlichen Port.
 
 ### Relay-Diagnose
 
