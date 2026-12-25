@@ -74,6 +74,11 @@ test('IndexedDB refuses market-data records with invalid structure or fingerprin
  assert.match(html,/keine Kursreihe geladen/);
 });
 
+test('Event API same-origin guard honors the reverse proxy public port',()=>{
+ assert.match(events,/HTTP_X_FORWARDED_PORT/);
+ assert.match(events,/\$targetPort=\$forwardedProto!==''/);
+});
+
 test('Event-study API receives benchmark-basis verification independently',()=>{
  assert.match(html,/benchmark_basis_verified:benchmarkBasisVerified/);
  assert.match(events,/\$benchmark = \$benchmarkBasisVerified\?\(\$case\['benchmark_return'\]\?\?null\):null/);
