@@ -1,8 +1,8 @@
-# QuantTrend 12.5.22
+# QuantTrend 12.5.23
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.22  
+**Aktueller Main-Stand:** 12.5.23  
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -24,7 +24,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 |---|---|
 | `index.html` | Browseranwendung und produktiver Modell-/Entscheidungsfluss |
 | `research-lab.js`, `research-lab-worker.js` | isolierte Shadow-Evaluation im Web Worker |
-| `tactical-core.js` | isolierter Tactical-Kern für Instrumentenprüfung, Quote-/Kostenmodell und Opportunity-Vetos; keine Orderausführung |
+| `tactical-core.js`, `tactical-ui.js` | ING-Tactical-Kern und sichtbare Kosten-/Datenprüfung mit manuell bestätigten echten Bid/Ask-Quotes; keine Orderausführung |
 | `events.php`, `event_catalog.json` | Ereignisintelligenz und validierter Ereigniskatalog |
 | `relay.php` | kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele |
 | `state-sync.php` | optionale private State-Synchronisierung |
@@ -78,4 +78,4 @@ Archivierte Release-Notizen, Audits und Testberichte dokumentieren historische S
 
 ## QuantTrend Tactical (initialer Kern)
 
-Der unabhängige Tactical-Kern wird zunächst isoliert geladen und getestet. Er validiert Instrumentenstammdaten, echte Geld-/Briefkurse, Quote-Frische, Historienlänge, ING-Direkt-Depot-Ordergebühren, kostenfreie ING-ETF-Sparplankäufe (nur bei bestätigter Sparplanfähigkeit) und Wechselkosten. Fehlende Spreads oder Steuerwirkungen werden nicht erfunden. Der erste Stand erzeugt noch keine produktiven Signale und führt keine Orders aus. Forschungsgrundlagen, Lizenzprüfung und offene Integrationsschritte: [Tactical Research](docs/tactical-research.md).
+Der unabhängige Tactical-Kern wird zunächst isoliert geladen und getestet. Er validiert Instrumentenstammdaten, echte Geld-/Briefkurse, Quote-Frische, Historienlänge, ING-Direkt-Depot-Ordergebühren, kostenfreie ING-ETF-Sparplankäufe (nur bei bestätigter Sparplanfähigkeit) und Wechselkosten. Fehlende Spreads oder Steuerwirkungen werden nicht erfunden. Die Tactical-Ansicht berechnet für das aktive ETF-Instrument Kauf-/Verkaufskosten und Break-even aus einer manuell übernommenen, ausdrücklich bestätigten echten Bid/Ask-Quote. Sie wandelt Modellwahrscheinlichkeiten nicht in erwartete Renditen um. Fehlende Stammdaten, Quotes oder Mindesthistorie sperren die Datenfreigabe. Sparplanfähigkeit wird nicht unterstellt. Es werden keine Orders ausgeführt. Forschungsgrundlagen, Lizenzprüfung und offene Integrationsschritte: [Tactical Research](docs/tactical-research.md).
