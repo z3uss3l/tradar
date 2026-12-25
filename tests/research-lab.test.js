@@ -18,6 +18,9 @@ test('doppelte OOS-Indizes werden abgelehnt',()=>{const d=fixture();d.models[0].
 test('Research protocol is versioned and persisted results render untrusted values safely',()=>{
  assert.match(uiSource,/const PROTOCOL='qt-research-shadow\/1\.1'/);
  assert.match(uiSource,/protocol:PROTOCOL/);
+ assert.match(uiSource,/inputDigest=await digestSHA256\(JSON\.stringify\(input\)\)/);
+ assert.match(uiSource,/preregDigest=await digestSHA256\(JSON\.stringify\(prereg\)\)/);
+ assert.match(uiSource,/preregDigest:rec\.preregDigest\|\|null/);
  assert.match(uiSource,/Number\.isSafeInteger\(r\.candidateCount\)/);
  assert.match(uiSource,/Number\.isSafeInteger\(h\.n\)/);
  assert.match(uiSource,/esc\(count\)/);
