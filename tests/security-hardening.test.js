@@ -60,4 +60,6 @@ test('State sync trusts the configured edge scheme, bounds request reads and rej
  assert.match(sync,/stream_get_contents\(\$input, \$maxBytes \+ 65537\)/);
  assert.match(sync,/function qt_storage_dir_is_unsafe\(string \$path, string \$docRoot\): bool/);
  assert.match(sync,/realpath\(sys_get_temp_dir\(\)\)/);
+ assert.match(sync,/\(fileperms\(\$dir\) & 0777\) !== 0700/);
+ assert.match(relay,/\(fileperms\(\$resolvedCacheDir\)&0777\)!==0700/);
 });
