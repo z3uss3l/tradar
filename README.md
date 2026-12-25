@@ -37,7 +37,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 
 ## Marktdatenversorgung und Mindesthistorie
 
-Die drei priorisierten ETFs benötigen mindestens 500 abgeschlossene Tagesbars. Die automatische Prioritätsroute überspringt Alpha Vantage im Free-Tier, weil `outputsize=compact` höchstens 100 Tagespunkte liefert. Twelve Data wird zuerst mit Börsensymbol und MIC abgefragt; der ISIN-Fallback verwendet das `symbol`-Feld und setzt freigeschalteten ISIN-Zugang voraus. Providerantworten unterhalb der Mindesthistorie werden nicht übernommen. Ein grüner CI-Lauf bestätigt keine Live-Datenverfügbarkeit; diese muss im Diagnoseprotokoll der Laufzeitumgebung nachgewiesen werden.
+Die drei priorisierten ETFs benötigen mindestens 500 abgeschlossene Tagesbars. Die automatische Prioritätsroute überspringt Alpha Vantage im Free-Tier, weil `outputsize=compact` höchstens 100 Tagespunkte liefert. Twelve Data wird zuerst mit Börsensymbol und MIC abgefragt; der ISIN-Fallback verwendet das `symbol`-Feld und setzt freigeschalteten ISIN-Zugang voraus. Providerantworten unterhalb der Mindesthistorie werden nicht übernommen. Der Relay teilt erkannte Yahoo-429-Sperren über beide Chart-Hosts und alle Symbole, ohne unabhängige Symbolabrufe durch einen gemeinsamen Fetch-Lock zu serialisieren. Ein grüner CI-Lauf bestätigt keine Live-Datenverfügbarkeit; diese muss im Diagnoseprotokoll der Laufzeitumgebung nachgewiesen werden.
 
 ## Entwicklung und Tests
 
@@ -64,7 +64,7 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 
 ## Sicherheits- und Entscheidungsgrenze
 
-QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
+QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, erlaubt nur fest definierte HTTPS-Provider-Hosts und folgt keinen Provider-Redirects; der PHP-Relay erlaubt nur fest definierte HTTPS-Hosts und Pfade.
 
 ### Relay-Diagnose
 
