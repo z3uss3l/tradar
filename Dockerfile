@@ -13,7 +13,7 @@ RUN sed -i 's/^Listen 80$/Listen 10000/' /etc/apache2/ports.conf \
 WORKDIR /var/www/html
 
 # Application and same-origin browser backup utility.
-COPY --chown=www-data:www-data index.html tactical-core.js research-lab.js research-lab-worker.js events.php event_catalog.json relay.php state-sync.php backup.html ./
+COPY --chown=www-data:www-data index.html tactical-core.js tactical-ui.js research-lab.js research-lab-worker.js events.php event_catalog.json relay.php state-sync.php backup.html ./
 
 ENV PORT=10000
 EXPOSE 10000
