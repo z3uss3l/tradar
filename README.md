@@ -73,9 +73,12 @@ Der Endpunkt `relay.php?diagnostics=1` ist standardmässig deaktiviert. Für ein
 Beispiel für einen lokalen Token und einen manuellen Diagnoseaufruf:
 
 ```bash
-export QT_DIAGNOSTICS_TOKEN="$(openssl rand -hex 32)"
+# QT_DIAGNOSTICS_TOKEN zuvor im Hosting als geschützte Environment-Variable setzen.
+# Für den manuellen Aufruf denselben Wert lokal sicher in die Shell übernehmen:
+read -rsp "QT_DIAGNOSTICS_TOKEN: " QT_DIAGNOSTICS_TOKEN; echo
 curl -H "X-QuantTrend-Diagnostics-Token: $QT_DIAGNOSTICS_TOKEN" \
   "https://trade.erdgebunden.de/relay.php?diagnostics=1&asset=SPY"
+unset QT_DIAGNOSTICS_TOKEN
 ```
 
 Der Token muss als geschützte Environment-Variable im Hosting hinterlegt werden. Er gehört weder in `index.html` noch in Browser-Storage, Logs oder URL-Parameter.
