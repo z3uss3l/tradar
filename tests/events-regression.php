@@ -69,4 +69,44 @@ qtExpectException(static function () use ($engine, $now, $unicode): void {
     ]);
 }, 'Headline limit counts Unicode characters rather than UTF-8 bytes');
 
+
+$published = '2025-01-01T10:00:00Z';
+$firstSeen = '2025-01-01T10:05:00Z';
+$entryAt = '2025-01-02T23:59:59Z';
+$exitAt = '2025-01-03T23:59:59Z';
+$eventCase = [
+    'title'=>'Tesla CEO resigns','asset'=>'TSLA','url'=>'https://www.sec.gov/example',
+    'published_at'=>$published,'first_seen_at'=>$firstSeen,
+    'execution_model'=>'first_eligible_next_session_open',
+    'entry_at'=>$entryAt,'exit_at'=>$exitAt,'entry_open'=>100.0,'exit_close'=>110.0,
+    'horizon_bars'=>1
+];
+$study = $engine->study(['cases'=>[$eventCase],'cost_bps'=>5,'basis_verified'=>true]);
+qtAssert(($study['cases_used']??0)===1 && ($study['rejected']['invalid']??-1)===0,
+    'Event study accepts an explicitly named next-session open and closing exit price');
+$legacyCase = $eventCase;
+unset($legacyCase['entry_open'],$legacyCase['execution_model']);
+$legacyCase['entry_close']=100.0;
+$legacyStudy = $engine->study(['cases'=>[$legacyCase],'cost_bps'=>5,'basis_verified'=>true]);
+qtAssert(($legacyStudy['cases_used']??-1)===0 && ($legacyStudy['rejected']['invalid']??0)===1,
+    'Event study rejects ambiguous legacy entry_close fields and missing execution model');
+$analogCase = $eventCase + ['catalog_sha256'=>$catalog->sha256];
+$analogs = $engine->analogs([
+    'asset'=>'TSLA','horizon_bars'=>1,'k'=>12,'cost_bps'=>5,'basis_verified'=>true,
+    'query'=>['title'=>'Tesla CEO resigns','date'=>'2025-01-10T12:00:00Z','url'=>'https://www.sec.gov/example'],
+    'cases'=>[$analogCase]
+]);
+qtAssert(($analogs['eligible']??0)===1 && ($analogs['rejected']['invalid']??-1)===0,
+    'Event analogs accept the same explicit next-session-open price contract');
+$legacyAnalog = $analogCase;
+unset($legacyAnalog['entry_open'],$legacyAnalog['execution_model']);
+$legacyAnalog['entry_close']=100.0;
+$legacyAnalogs = $engine->analogs([
+    'asset'=>'TSLA','horizon_bars'=>1,'k'=>12,'cost_bps'=>5,'basis_verified'=>true,
+    'query'=>['title'=>'Tesla CEO resigns','date'=>'2025-01-10T12:00:00Z','url'=>'https://www.sec.gov/example'],
+    'cases'=>[$legacyAnalog]
+]);
+qtAssert(($legacyAnalogs['eligible']??-1)===0 && ($legacyAnalogs['rejected']['invalid']??0)===1,
+    'Event analogs reject ambiguous legacy entry_close fields and missing execution model');
+
 echo "Event Intelligence regression suite passed.\n";
