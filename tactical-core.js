@@ -11,8 +11,11 @@
   "use strict";
   const VERSION="0.1.0";
   const DEFAULTS=Object.freeze({
-    broker:"trade-republic",
-    orderFeeEUR:1,
+    broker:"ing",
+    orderBaseFeeEUR:4.90,
+    orderVariableFeeRate:0.0025,
+    orderFeeCapEUR:69.90,
+    venueFeeEUR:0,
     maxSpreadBps:80,
     maxQuoteAgeMinutes:30,
     minBarsEquity:120,
@@ -53,24 +56,26 @@
       source:q.source||null,venue:q.venue||null,currency:q.currency||null,
       realQuote:q.realQuote===true};
   }
-  function orderCost({notionalEUR,side,quote,feeEUR=DEFAULTS.orderFeeEUR,fxBps=0,otherBps=0}){
+  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=0,otherBps=0}){
     if(!finite(notionalEUR)||notionalEUR<=0) throw new RangeError("notionalEUR muss positiv sein.");
     if(!["buy","sell"].includes(side)) throw new TypeError("side muss buy oder sell sein.");
-    if(!finite(feeEUR)||feeEUR<0||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
+    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||!finite(venueFeeEUR)||venueFeeEUR<0||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
       throw new RangeError("Kostenparameter sind ungültig.");
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
+    const orderFeeEUR=Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
     const spreadCost=notionalEUR*(qm.spreadBps/20000);
     const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
-    return {valid:true,feeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
-      otherCostEUR:otherCost,totalEUR:feeEUR+spreadCost+fxCost+otherCost,
+    return {valid:true,orderFeeEUR,venueFeeEUR,feeEUR:orderFeeEUR+venueFeeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
+      otherCostEUR:otherCost,totalEUR:orderFeeEUR+venueFeeEUR+spreadCost+fxCost+otherCost,
       spreadBps:qm.spreadBps,mid:qm.mid,executionReference:side==="buy"?qm.ask:qm.bid};
   }
-  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,feeEUR=DEFAULTS.orderFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0}){
-    const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,feeEUR,fxBps:fromFxBps,otherBps});
-    const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,feeEUR,fxBps:toFxBps,otherBps});
+  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0}){
+    const common={baseFeeEUR,variableFeeRate,feeCapEUR,otherBps};
+    const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,venueFeeEUR:fromVenueFeeEUR,fxBps:fromFxBps,...common});
+    const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,venueFeeEUR:toVenueFeeEUR,fxBps:toFxBps,...common});
     if(!sell.valid||!buy.valid) return {valid:false,reason:sell.reason||buy.reason};
-    return {valid:true,sell,buy,feesEUR:sell.feeEUR+buy.feeEUR,
+    return {valid:true,sell,buy,feesEUR:sell.feeEUR+buy.feeEUR,orderFeesEUR:sell.orderFeeEUR+buy.orderFeeEUR,venueFeesEUR:sell.venueFeeEUR+buy.venueFeeEUR,
       spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,fxEUR:sell.fxCostEUR+buy.fxCostEUR,
       otherEUR:sell.otherCostEUR+buy.otherCostEUR,totalEUR:sell.totalEUR+buy.totalEUR,
       taxEUR:null,taxStatus:"not-estimated",
