@@ -13,7 +13,7 @@ test('Tactical-Kostenprüfung ist in die produktive Oberfläche eingebunden',()=
  assert.match(ui,/realQuote:true/);
  assert.match(ui,/!\$\('qtTacticalRealQuote'\)\.checked/);
  assert.match(ui,/timestamp>Date\.now\(\)/);
- assert.match(ui,/Modelwahrscheinlichkeiten werden nicht in erwartete Renditen umgerechnet/);
+ assert.match(ui,/Modellwahrscheinlichkeiten werden nicht in erwartete Renditen umgerechnet/);
  assert.match(ui,/orderExecutionAvailable|Keine Orderausführung/);
 });
 test('Tactical-Ansicht erzeugt keine synthetischen Quotes oder Renditeprognosen',()=>{
