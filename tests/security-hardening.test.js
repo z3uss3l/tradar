@@ -13,6 +13,14 @@ test('Relay diagnostics are disabled without a server-side high-entropy token',(
  assert.match(relay,/\(int\)\$rate\['count'\]>=6/);
 });
 
+test('Relay decodes and validates Yahoo symbols before allowing the request',()=>{
+ assert.match(relay,/\$symbol=rawurldecode\(\$encodedSymbol\)/);
+ assert.match(relay,/str_contains\(\$symbol,'\.\.'/);
+ assert.match(relay,/Yahoo-Abfrageparameter sind nicht freigegeben/);
+ assert.match(relay,/Stooq-Abfrageparameter sind nicht freigegeben/);
+ assert.match(relay,/Binance-Abfrageparameter sind nicht freigegeben/);
+});
+
 test('Relay request locks do not serialize unrelated Yahoo symbols',()=>{
  assert.match(relay,/\$group=\$host==='api\.gdeltproject\.org'\?'gdelt':\$key/);
  assert.doesNotMatch(relay,/finance\.yahoo\.com'\?'yahoo'/);
