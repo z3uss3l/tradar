@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from urllib.request import HTTPRedirectHandler, build_opener
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -74,14 +75,32 @@ class BridgeError(Exception):
     pass
 
 
+class RejectRedirectHandler(HTTPRedirectHandler):
+    """Provider redirects are rejected; the bridge never follows a new host or path."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def fetch_url(url: str) -> bytes:
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in {"query1.finance.yahoo.com", "stooq.com"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.port is not None
+        or parsed.fragment
+    ):
+        raise BridgeError("Provider-URL liegt außerhalb der festen HTTPS-Allowlist.")
     req = urllib.request.Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/json,text/csv,*/*"},
         method="GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=25) as response:
+        opener = build_opener(RejectRedirectHandler())
+        with opener.open(req, timeout=25) as response:
             data = response.read(MAX_BODY + 1)
             if len(data) > MAX_BODY:
                 raise BridgeError("Provider-Antwort überschreitet 16 MiB.")
@@ -127,6 +146,8 @@ def validate_bars(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             raise BridgeError(f"OHLC-Inkonsistenz am {bar['date']}: High zu niedrig.")
         if bar["low"] > min(bar["open"], bar["close"], bar["high"]):
             raise BridgeError(f"OHLC-Inkonsistenz am {bar['date']}: Low zu hoch.")
+        if bar["date"] in normalized:
+            raise BridgeError(f"Doppelter Provider-Bar am {bar['date']} — keine stille Überschreibung.")
         normalized[bar["date"]] = bar
     result = [normalized[key] for key in sorted(normalized)]
     if len(result) < 2:
