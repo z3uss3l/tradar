@@ -1134,6 +1134,7 @@ if(persistChannel)persistChannel.addEventListener('message',event=>{
  }
 });
 async function storageInit(){
+ for(const asset of Object.keys(marketDataFingerprints))delete marketDataFingerprints[asset];
  try{
   db=await new Promise((resolve,reject)=>{
    const request=indexedDB.open('quanttrend_research_v'+STORAGE_SCHEMA,2);
