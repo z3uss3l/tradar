@@ -74,14 +74,41 @@ class BridgeError(Exception):
     pass
 
 
+ALLOWED_PROVIDER_HOSTS = frozenset({"query1.finance.yahoo.com", "stooq.com"})
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Provider redirects are rejected; the local bridge never follows upstream URLs."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_PROVIDER_OPENER = urllib.request.build_opener(NoRedirectHandler)
+
+
 def fetch_url(url: str) -> bytes:
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise BridgeError("Ungültige Provider-URL.") from exc
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in ALLOWED_PROVIDER_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+        or parsed.fragment
+    ):
+        raise BridgeError("Provider-URL außerhalb der HTTPS-Allowlist.")
     req = urllib.request.Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/json,text/csv,*/*"},
         method="GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=25) as response:
+        with _PROVIDER_OPENER.open(req, timeout=25) as response:
             data = response.read(MAX_BODY + 1)
             if len(data) > MAX_BODY:
                 raise BridgeError("Provider-Antwort überschreitet 16 MiB.")
