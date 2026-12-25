@@ -13,7 +13,7 @@ function clean(rows,name='OOS-Reihe'){
   if(!Array.isArray(rows))throw Error(name+' muss ein Array sein.');
   const seen=new Set(),result=[];
   for(const row of rows){
-    if(!row||!Number.isSafeInteger(row.i))continue;
+    if(!row||!Number.isSafeInteger(row.i)||row.i<0)continue;
     if(seen.has(row.i))throw Error(name+' enthält doppelte Bar-Indizes: '+row.i+'.');
     seen.add(row.i);
     const probability=normalizeProbabilityVector(row.p);
@@ -89,7 +89,7 @@ function combine(models,method){
   });
 }
 
-function bootstrap(candidateRows,baseRows,horizon,seed){
+function pairRows(candidateRows,baseRows){
   const baseByIndex=new Map(baseRows.map(row=>[row.i,row]));
   const pairs=[];
   for(const candidate of candidateRows){
@@ -97,8 +97,12 @@ function bootstrap(candidateRows,baseRows,horizon,seed){
     if(!incumbent)continue;
     if(candidate.y!==incumbent.y)
       throw Error('Gepaarter Vergleich hat unterschiedliche Ziel-Labels bei Bar '+candidate.i+'.');
-    pairs.push({i:candidate.i,d:loss(candidate)-loss(incumbent)});
+    pairs.push({i:candidate.i,candidate,reference:incumbent,d:loss(candidate)-loss(incumbent)});
   }
+  return pairs;
+}
+
+function bootstrap(pairs,horizon,seed){
   if(pairs.length<20)return null;
   const n=pairs.length;
   const blockLength=clamp(Math.round(Math.sqrt(horizon*n/2)),2,Math.max(2,Math.floor(n/3)));
@@ -154,7 +158,7 @@ function evaluate(input){
 
   const holdout=input.holdout;
   if(!holdout||!Number.isSafeInteger(holdout.firstIndex)||
-     !Number.isSafeInteger(holdout.lastIndex)||holdout.firstIndex>holdout.lastIndex)
+     !Number.isSafeInteger(holdout.lastIndex)||holdout.firstIndex<0||holdout.lastIndex<0||holdout.firstIndex>holdout.lastIndex)
     throw Error('Kein gültiger, explizit definierter chronologischer Holdout. Research-Auswertung abgebrochen.');
   const horizon=Number.isFinite(input.horizon)&&input.horizon>0?
     clamp(Math.round(input.horizon),1,250):5;
@@ -200,8 +204,11 @@ function evaluate(input){
     throw Error('Der explizite Holdout enthält weniger als 20 gültige Referenzprognosen.');
   const results=candidates.map((candidate,index)=>{
     const holdoutRows=candidate.rows.filter(inHoldout);
+    const pairs=pairRows(holdoutRows,referenceHoldout);
+    const pairedCandidateRows=pairs.map(pair=>pair.candidate);
+    const pairedReferenceRows=pairs.map(pair=>pair.reference);
     const groups={};
-    for(const row of holdoutRows){
+    for(const row of pairedCandidateRows){
       const key=Number.isInteger(row.regimeState)?'Regime '+row.regimeState:'unbekannt';
       (groups[key]||=[]).push(row);
     }
@@ -210,9 +217,11 @@ function evaluate(input){
       label:candidate.label,
       family:candidate.family,
       all:metrics(candidate.rows,threshold),
-      holdout:metrics(holdoutRows,threshold),
+      holdout:metrics(pairedCandidateRows,threshold),
+      holdoutReference:candidate.id==='ensemble'?null:metrics(pairedReferenceRows,threshold),
+      pairedCoverage:referenceHoldout.length?pairs.length/referenceHoldout.length:0,
       byRegime:Object.fromEntries(Object.entries(groups).map(([key,rows])=>[key,metrics(rows,threshold)])),
-      paired:candidate.id==='ensemble'?null:bootstrap(holdoutRows,referenceHoldout,horizon,0x51f15e+index),
+      paired:candidate.id==='ensemble'?null:bootstrap(pairs,horizon,0x51f15e+index),
       lowerLogLossThanIncumbent:false
     };
   });
