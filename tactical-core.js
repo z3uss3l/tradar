@@ -56,24 +56,29 @@
       source:q.source||null,venue:q.venue||null,currency:q.currency||null,
       realQuote:q.realQuote===true};
   }
-  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=0,otherBps=0}){
+  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=0,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false}){
     if(!finite(notionalEUR)||notionalEUR<=0) throw new RangeError("notionalEUR muss positiv sein.");
     if(!["buy","sell"].includes(side)) throw new TypeError("side muss buy oder sell sein.");
     if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||!finite(venueFeeEUR)||venueFeeEUR<0||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
       throw new RangeError("Kostenparameter sind ungültig.");
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
-    const orderFeeEUR=Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
+    if(!["single_order","etf_savings_plan"].includes(executionType))
+      throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
+    if(executionType==="etf_savings_plan"&&(side!=="buy"||ingEtfSavingsPlanEligible!==true))
+      return {valid:false,reason:"Gebührenfreie ETF-Sparplanausführung ist nur für ausdrücklich als ING-sparplanfähig bestätigte Käufe zulässig."};
+    const orderFeeEUR=executionType==="etf_savings_plan"?0:Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
+    const effectiveVenueFeeEUR=executionType==="etf_savings_plan"?0:venueFeeEUR;
     const spreadCost=notionalEUR*(qm.spreadBps/20000);
     const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
-    return {valid:true,orderFeeEUR,venueFeeEUR,feeEUR:orderFeeEUR+venueFeeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
-      otherCostEUR:otherCost,totalEUR:orderFeeEUR+venueFeeEUR+spreadCost+fxCost+otherCost,
+    return {valid:true,executionType,orderFeeEUR,venueFeeEUR:effectiveVenueFeeEUR,feeEUR:orderFeeEUR+effectiveVenueFeeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
+      otherCostEUR:otherCost,totalEUR:orderFeeEUR+effectiveVenueFeeEUR+spreadCost+fxCost+otherCost,
       spreadBps:qm.spreadBps,mid:qm.mid,executionReference:side==="buy"?qm.ask:qm.bid};
   }
-  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0}){
+  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0,buyExecutionType="single_order",ingEtfSavingsPlanEligible=false}){
     const common={baseFeeEUR,variableFeeRate,feeCapEUR,otherBps};
     const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,venueFeeEUR:fromVenueFeeEUR,fxBps:fromFxBps,...common});
-    const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,venueFeeEUR:toVenueFeeEUR,fxBps:toFxBps,...common});
+    const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,venueFeeEUR:toVenueFeeEUR,fxBps:toFxBps,executionType:buyExecutionType,ingEtfSavingsPlanEligible,...common});
     if(!sell.valid||!buy.valid) return {valid:false,reason:sell.reason||buy.reason};
     return {valid:true,sell,buy,feesEUR:sell.feeEUR+buy.feeEUR,orderFeesEUR:sell.orderFeeEUR+buy.orderFeeEUR,venueFeesEUR:sell.venueFeeEUR+buy.venueFeeEUR,
       spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,fxEUR:sell.fxCostEUR+buy.fxCostEUR,
