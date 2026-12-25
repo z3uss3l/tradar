@@ -3255,12 +3255,14 @@ async function auditDigest(value){const bytes=new TextEncoder().encode(typeof va
  const H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225],size=Math.ceil((bytes.length+9)/64)*64,padded=new Uint8Array(size);padded.set(bytes);padded[bytes.length]=128;const view=new DataView(padded.buffer);view.setUint32(size-8,Math.floor(bytes.length/536870912));view.setUint32(size-4,bytes.length*8>>>0);const rr=(x,n)=>(x>>>n)|(x<<(32-n));
  for(let pos=0;pos<size;pos+=64){const w=new Int32Array(64);for(let i=0;i<16;i++)w[i]=view.getInt32(pos+i*4);for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(rr(a,7)^rr(a,18)^(a>>>3))+w[i-7]+(rr(b,17)^rr(b,19)^(b>>>10)))|0}let [a,b,c,d,e,f,g,h]=H;for(let i=0;i<64;i++){const t1=(h+(rr(e,6)^rr(e,11)^rr(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0,t2=((rr(a,2)^rr(a,13)^rr(a,22))+((a&b)^(a&c)^(b&c)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0}for(const [i,v] of [a,b,c,d,e,f,g,h].entries())H[i]=(H[i]+v)|0}return H.map(v=>(v>>>0).toString(16).padStart(8,'0')).join('');
 }
-let auditWorker=null, auditTrial=null;
+let auditWorker=null,auditWorkerUrl=null,auditTrial=null;
+function releaseAuditWorkerUrl(){if(auditWorkerUrl){URL.revokeObjectURL(auditWorkerUrl);auditWorkerUrl=null;}}
 function factorSignature(rows) {
     return JSON.stringify(rows.slice().sort((a,b)=>a.key.localeCompare(b.key)||a.available_at.localeCompare(b.available_at)||a.observed_at.localeCompare(b.observed_at)));
 }
 function auditFinish(status,error=null) {
     if(auditWorker){auditWorker.terminate();auditWorker=null;}
+    releaseAuditWorkerUrl();
     if(auditTrial){auditTrial.status=status;auditTrial.finishedAt=new Date().toISOString();if(error)auditTrial.error=error;}
     $('auditStart').disabled=false;$('auditCancel').disabled=true;
     save();renderAuditRegistry();
@@ -3309,9 +3311,10 @@ async function startAudit() {
         for(const key of ['bars','factors','engineSource','trainingConfig','parameters','execution','predictions','parents'])run.hashes[key]=await auditDigest(run.payload[key]);
         if(run.status!=='running')return;
         const source=run.payload.engineSource+'\nself.onmessage=function(e){try{const d=e.data;const report=extendedAudit(d.bars,d.cfg,d.factors,d.predictions,indicators(d.bars),d.execution,(value,msg)=>self.postMessage({type:"progress",value,msg}));self.postMessage({type:"result",report});}catch(error){self.postMessage({type:"error",message:error.message});}};';
-        const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
-        try{auditWorker=new Worker(url);}finally{URL.revokeObjectURL(url);}
+        auditWorkerUrl=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+        auditWorker=new Worker(auditWorkerUrl);
         auditWorker.onmessage=event=>{
+            releaseAuditWorkerUrl();
             if(event.data.type==='progress'){$('auditStatus').textContent=event.data.msg+' · '+Math.round(event.data.value)+' %';return;}
             if(event.data.type==='error'){auditFinish('failed',event.data.message);$('auditStatus').textContent='Prüfung fehlgeschlagen: '+event.data.message;return;}
             run.report=event.data.report;auditFinish('complete');showAudit(run);
