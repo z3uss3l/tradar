@@ -13,9 +13,13 @@ test('Relay diagnostics are disabled without a server-side high-entropy token',(
  assert.match(relay,/\(int\)\$rate\['count'\]>=6/);
 });
 
-test('Relay request locks do not serialize unrelated Yahoo symbols',()=>{
+test('Relay preserves per-URL concurrency but shares Yahoo rate-limit backoff across symbols',()=>{
  assert.match(relay,/\$group=\$host==='api\.gdeltproject\.org'\?'gdelt':\$key/);
  assert.doesNotMatch(relay,/finance\.yahoo\.com'\?'yahoo'/);
+ assert.match(relay,/function yahooProviderQuota\(string \$dir, \?array \$update=null\): array/);
+ assert.match(relay,/\$isYahoo=in_array\(\$host,\['query1\.finance\.yahoo\.com','query2\.finance\.yahoo\.com'\],true\)/);
+ assert.match(relay,/Yahoo-Providerlimit aktiv/);
+ assert.match(relay,/yahooProviderQuota\(\$dir,\['until'=>\$providerUntil,'strikes'=>\$providerStrikes,'last_limited'=>time\(\)\]\)/);
 });
 
 test('Local bridge rejects opaque origins and validates Host on both request methods',()=>{
@@ -37,12 +41,12 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
  assert.match(html,/let others=r\.oos\.map\(p=>\{try\{return E\.backtest/);
  assert.match(html,/renderDesk\(r,s,cfg,bt,others\)/);
  assert.doesNotMatch(html,/dsr=E\.dsr\(bt,others\)/);
- assert.match(html,/DSR wird nicht ausgewiesen: Die vollständigen OOS-Renditereihen aller getesteten Kandidaten/);
+ assert.match(html,/DSR wird derzeit nicht numerisch ausgewiesen: Es fehlen vollständige, gemeinsame OOS-Renditereihen aller tatsächlich getesteten Kandidaten/);
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
 });
 
 test('Dashboard, relay and bridge use the same release candidate version',()=>{
- assert.match(html,/12\.5\.25/);
- assert.match(relay,/QuantTrend\/12\.5\.25/);
- assert.match(bridge,/12\.5\.25/);
+ assert.match(html,/12\.5\.26/);
+ assert.match(relay,/QuantTrend\/12\.5\.26/);
+ assert.match(bridge,/12\.5\.26/);
 });
