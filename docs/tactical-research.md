@@ -37,7 +37,7 @@ The new tactical-core.js module introduces:
 - Explainable opportunity scoring with hard vetoes; a score can never override a failed data or cost gate.
 - Explicit manual-only output and no order-execution capability.
 
-The default broker is ING Direkt-Depot (ING-DiBa). The standard online order fee is modeled as EUR 4.90 plus 0.25% of order value, capped at EUR 69.90 per order. The default venue fee is EUR 0 and therefore represents ING Direkthandel only; exchange-specific venue fees must be passed explicitly (for example Xetra EUR 2.90 per order, according to the current ING fee schedule). Product spreads, FX costs, special ETF promotions, Investing-Programm benefits and customer-specific tax effects must be supplied from verified, current data. No promotional discount is assumed.
+The default broker is ING Direkt-Depot (ING-DiBa). A normal online order is modeled as EUR 4.90 plus 0.25% of order value, capped at EUR 69.90 per order. The default venue fee is EUR 0 and therefore represents ING Direkthandel only; exchange-specific venue fees must be passed explicitly (Xetra: EUR 2.90 per order; selected other German venues: EUR 1.90). For short-term or small-ticket decisions, the cost comparator also supports ING ETF savings-plan purchases at EUR 0 execution fee and EUR 0 venue fee, but only when the exact instrument is explicitly verified as savings-plan eligible and the selected execution is actually a savings-plan run. The ordinary sell order remains chargeable. This route is not treated as an instant one-off market order. Product spreads, FX costs, product costs, promotions and customer-specific tax effects remain separate and must be verified; no discount is assumed by default.
 
 ## Deliberate non-goals
 
@@ -47,14 +47,14 @@ The default broker is ING Direkt-Depot (ING-DiBa). The standard online order fee
 - No automatic conversion of bond-fund yield into a guaranteed return.
 - No promotion of a scoring model to production without chronological out-of-sample and prospective shadow validation.
 
-Official broker fee reference (checked 25 December 2026): [ING Direkt-Depot – Konditionen und Ordergebühren](https://www.ing.de/sparen-anlegen/direkt-depot/konditionen/). Standard online order: EUR 4.90 + 0.25% of order value, maximum EUR 69.90; venue fees range from EUR 0 (Direkthandel) to EUR 14.90 depending on venue. The code defaults to Direkthandel's zero venue fee and requires explicit venue-fee input for exchange orders. These are configurable estimates, not a live broker integration.\n\n## Remaining research and implementation work
+Official broker fee reference (checked 25 December 2026): [ING Direkt-Depot – Konditionen und Ordergebühren](https://www.ing.de/sparen-anlegen/direkt-depot/konditionen/). Standard online order: EUR 4.90 + 0.25% of order value, maximum EUR 69.90; venue fees range from EUR 0 (Direkthandel) to EUR 14.90 depending on venue. The code defaults to Direkthandel's zero venue fee and requires explicit venue-fee input for exchange orders. Eligible ETF savings-plan purchases have a separate, explicitly gated zero-execution-fee path; normal purchases and sales retain the regular fee model. These are configurable estimates, not a live broker integration.\n\n## Remaining research and implementation work
 
 1. Refresh ING's official fee schedule and product-specific trading conditions before displaying a cost estimate; distinguish Direkthandel, Xetra and other venues, ETF promotions and individual Investing-Programm benefits.
 2. Build an instrument master with ISIN, venue, currency, instrument type, maturity, coupon, issuer, rating, distribution policy and tradability metadata.
 3. Add source adapters for timestamped bid/ask quotes and historical bars; do not infer executable quotes from daily close prices.
 4. Implement bond cash-flow/yield-to-maturity calculations with accrued interest and redemption assumptions.
 5. Add event-driven portfolio simulation with next-available quote execution, partial-fill and market-hours constraints.
-6. Validate fee and spread calculations against manually reconstructed sample orders and the broker's actual execution confirmations.
+6. Validate fee and spread calculations against manually reconstructed sample orders and the broker's actual execution confirmations. Confirm savings-plan eligibility and actual execution type for each ISIN before applying the zero-fee route.
 7. Only then add the Tactical user interface and shadow candidate ranking.
 
 ## Test command
