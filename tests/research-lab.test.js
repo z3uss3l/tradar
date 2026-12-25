@@ -42,3 +42,12 @@ test('gepaarter Bootstrap liefert zentrierten Nulltest und reproduzierbare Grenz
  assert.ok(p.pValueRaw>=0&&p.pValueRaw<=1);
  assert.ok(p.ci95[0]<=p.delta&&p.delta<=p.ci95[1]);
 });
+
+test('Research Lab preregisters the actual candidate set and verifies worker output',()=>{
+ const lab=fs.readFileSync(path.join(__dirname,'..','research-lab.js'),'utf8');
+ assert.match(lab,/protocol:'qt-research-shadow\/1\.1'/);
+ assert.match(lab,/candidateCount:prereg\.candidateIds\.length/);
+ assert.match(lab,/result\.candidateCount!==rec\.prereg\?\.candidateIds\?\.length/);
+ assert.match(lab,/result\.holdout\?\.firstIndex!==expected\.firstIndex/);
+ assert.doesNotMatch(lab,/holdout:r\.holdoutBlock\|\|\{\}/);
+});
