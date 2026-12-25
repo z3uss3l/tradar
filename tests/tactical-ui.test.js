@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const html=fs.readFileSync('index.html','utf8');
 const ui=fs.readFileSync('tactical-ui.js','utf8');
+const docker=fs.readFileSync('Dockerfile','utf8');
 test('Tactical-Kostenprüfung ist in die produktive Oberfläche eingebunden',()=>{
  for(const id of ['tactical','qtTacticalBid','qtTacticalAsk','qtTacticalQuoteTime','qtTacticalQuoteSource','qtTacticalRealQuote','qtTacticalCalculate','qtTacticalResult'])assert.match(html,new RegExp('id="'+id+'"'));
  assert.match(html,/tactical-ui\.js/);
@@ -21,4 +22,13 @@ test('Tactical-Ansicht erzeugt keine synthetischen Quotes oder Renditeprognosen'
  assert.match(ui,/Geld- und Briefkurs fehlen/);
  assert.match(ui,/Kursquelle fehlt/);
  assert.match(ui,/nicht in erwartete Renditen umgerechnet/);
+});
+
+test('Produktionsimage und UI-Auslieferung enthalten alle Tactical-Module',()=>{
+ assert.match(docker,/index\.html tactical-core\.js tactical-ui\.js/);
+ assert.match(html,/12\.5\.24/);
+ assert.ok(!html.includes('</script>\\\\n<script src="./tactical-ui.js"'));
+ assert.match(ui,/assetMeta\[2\]!=='EUR'/);
+ assert.match(ui,/FX-Umrechnung inklusive ING-Devisenkosten/);
+ assert.match(ui,/instrumentType,instrument/);
 });
