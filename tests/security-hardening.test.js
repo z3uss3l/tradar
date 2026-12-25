@@ -63,6 +63,13 @@ test('IndexedDB refuses market-data records with invalid structure or fingerprin
  assert.match(html,/keine Kursreihe geladen/);
 });
 
+test('Audit worker Blob URL is revoked only after load or termination',()=>{
+ assert.match(html,/let auditWorker=null,auditWorkerUrl=null,auditTrial=null/);
+ assert.match(html,/auditWorker=new Worker\(auditWorkerUrl\)/);
+ assert.match(html,/function releaseAuditWorkerUrl\(\)/);
+ assert.doesNotMatch(html,/try\{auditWorker=new Worker\(url\);\}finally\{URL\.revokeObjectURL\(url\);\}/);
+});
+
 test('Imported training recovery cannot execute a modified engine source',()=>{
  assert.match(html,/engineSource:validateTrainingEngineSource\(resumeSnapshot\.engineSource\)/);
  assert.match(html,/function validateTrainingEngineSource\(source\)/);
