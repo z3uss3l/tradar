@@ -103,3 +103,19 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  assert.equal(context.circuit.has('query1.finance.yahoo.com'),false);
  assert.match(html,/circuit\.get\(providerCircuitKey\(u\.host\)\)\|\|circuit\.get\(u\.host\)/);
 }
+
+{
+ const start=html.indexOf('function sameMarketSeries(');
+ const end=html.indexOf('\nfunction marketDataFresh',start);
+ assert.ok(start>=0&&end>start,'market series compatibility helper exists');
+ const context={};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__same=sameMarketSeries;',context);
+ const route={p:'yahoo',source:'Yahoo Finance EUNL.DE',basis:'unknown'};
+ assert.equal(context.__same({source:route.source,basis:'adjusted'},route),true,
+  'Yahoo adjusted basis is resolved by the parser, so the unknown route hint must not force a full five-year backfill');
+ assert.equal(context.__same({source:route.source,basis:'unknown'},route),true);
+ assert.equal(context.__same({source:route.source,basis:'raw'},route),false);
+ assert.equal(context.__same({source:'Stooq EUNL.DE',basis:'unknown'},route),false);
+ assert.equal(context.__same({source:'Twelve Data EUNL',basis:'adjusted'},{p:'twelve',source:'Twelve Data EUNL',basis:'unknown'}),false,
+  'unknown basis is a wildcard only for Yahoo, whose adapter can resolve adjusted OHLC');
+}
