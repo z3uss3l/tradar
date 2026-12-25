@@ -9,3 +9,36 @@ test('Holm-Korrektur ist monoton und begrenzt',()=>{const r=execute(fixture()).r
 test('OOS-Eingabedaten bleiben unverändert',()=>{const d=fixture(),before=JSON.stringify(d);execute(d);assert.equal(JSON.stringify(d),before);});
 test('ungültige Wahrscheinlichkeitsvektoren werden verworfen',()=>{const d=fixture();d.ensemble[120].p=[2,-1,0];const r=execute(d);assert.equal(r.type,'result');assert.ok(r.result.results.find(x=>x.id==='ensemble').holdout.n<60);});
 test('Index, Docker und Pages liefern Worker und Runtime aus',()=>{const root=path.join(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),docker=fs.readFileSync(path.join(root,'Dockerfile'),'utf8'),pages=fs.readFileSync(path.join(root,'.github','workflows','deploy-pages.yml'),'utf8');assert.match(html,/<script src="\.\/research-lab\.js" defer><\/script>/);assert.match(docker,/research-lab\.js research-lab-worker\.js/);assert.match(pages,/cp (?:tactical-core\.js )?research-lab\.js research-lab-worker\.js _site\//);});
+
+test('fehlende oder ungültige Holdout-Grenzen brechen fail-closed ab',()=>{
+ const missing=fixture();delete missing.holdout;
+ const a=execute(missing);assert.equal(a.type,'error');assert.match(a.message,/explizit definierter chronologischer Holdout/);
+ const reversed=fixture();reversed.holdout={firstIndex:179,lastIndex:120};
+ const b=execute(reversed);assert.equal(b.type,'error');assert.match(b.message,/explizit definierter chronologischer Holdout/);
+});
+test('doppelte OOS-Bar-Indizes werden nicht stillschweigend zusammengeführt',()=>{
+ const d=fixture();d.models[0].push({...d.models[0][0]});
+ const r=execute(d);assert.equal(r.type,'error');assert.match(r.message,/doppelte Bar-Indizes/);
+});
+test('gepaarte Kandidaten mit unterschiedlichen Ziel-Labels werden abgewiesen',()=>{
+ const d=fixture();d.ensemble[120]={...d.ensemble[120],y:(d.ensemble[120].y+1)%3};
+ const r=execute(d);assert.equal(r.type,'error');assert.match(r.message,/unterschiedliche Ziel-Labels/);
+});
+test('Kandidatenzahl entspricht dem tatsächlich registrierten Kandidatensatz',()=>{
+ const d=fixture();d.adaptive=[];
+ const r=execute(d);assert.equal(r.type,'result');assert.equal(r.result.candidateCount,14);
+});
+test('ungeordnete OOS-Reihen werden vor Blockresampling chronologisch sortiert',()=>{
+ const d=fixture();d.models=d.models.map(rows=>rows.slice().reverse());d.ensemble=d.ensemble.slice().reverse();
+ const r=execute(d);assert.equal(r.type,'result',r.message);
+ const base=r.result.results.find(x=>x.id==='ensemble');
+ assert.equal(base.holdout.n,60);
+ assert.equal(r.result.holdout.firstIndex,120);
+});
+test('gepaarter Bootstrap liefert zentrierten Nulltest und reproduzierbare Grenzen',()=>{
+ const r=execute(fixture());const p=r.result.results.find(x=>x.id==='base-0').paired;
+ assert.equal(p.method,'paired-circular-block-bootstrap-centered-null');
+ assert.equal(p.bootstrapSamples,2000);
+ assert.ok(p.pValueRaw>=0&&p.pValueRaw<=1);
+ assert.ok(p.ci95[0]<=p.delta&&p.delta<=p.ci95[1]);
+});
