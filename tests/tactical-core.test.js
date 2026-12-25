@@ -139,4 +139,5 @@ test('Ungültige Qualitätsgrenzwerte, Zeitreferenz und Instrumentprofile sperre
  assert.equal(T.assessDataQuality({...base,now:NaN}).eligible,false);
  assert.equal(T.quoteMetrics(quote(),NaN).valid,false);
  assert.ok(T.assessDataQuality({...base,instrumentType:'equity_fund'}).reasons.some(reason=>reason.includes('Instrumenttyp')));
+ assert.ok(T.assessDataQuality({...base,instrumentType:'unknown'}).reasons.some(reason=>reason.includes('Prüfprofil')));
 });
