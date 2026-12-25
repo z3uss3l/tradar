@@ -52,6 +52,12 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
  assert.doesNotMatch(html,/DSR ist eine Näherung aus fünf OOS-Modell-Sharpes/);
 });
 
+test('Research Lab exposes paired holdout coverage in the results table',()=>{
+ assert.match(html,/<th>Paarabdeckung<\/th>/);
+ assert.match(html,/colspan="12">Noch keine Ergebnisse/);
+ assert.match(fs.readFileSync('research-lab.js','utf8'),/pct\(r\.pairedCoverage\)/);
+});
+
 test('Dataset rolling 252-bar window does not copy every historical prefix',()=>{
  assert.match(html,/w252=b\.slice\(Math\.max\(0,i-251\),i\+1\)/);
  assert.doesNotMatch(html,/hist=b\.slice\(0,i\+1\),w252=hist\.slice\(-252\)/);
