@@ -134,3 +134,17 @@ test('Dashboard, relay, bridge and documentation use the same release version',(
  assert.match(bridge,/QuantTrendBridge\/\{VERSION\}/);
  assert.ok(readme.includes('Aktueller Main-Stand:** '+version));
 });
+
+test('Relay cache reads reject symlinks, oversized files and unapproved content types',()=>{
+ assert.match(relay,/if\(is_link\(\$file\)\|\|!is_file\(\$file\)\)return null/);
+ assert.match(relay,/\$size>20\*1024\*1024\+65536/);
+ assert.match(relay,/application\/json; charset=utf-8/);
+ assert.match(relay,/function writeLockedJson/);
+ assert.match(relay,/if\(is_link\(\$lockPath\)\)/);
+});
+test('State sync bounds stored-record reads and rejects symlinked lock files',()=>{
+ assert.match(sync,/QT_SYNC_MAX_BYTES = 32 \* 1024 \* 1024/);
+ assert.match(sync,/filesize\(\$path\)/);
+ assert.match(sync,/is_link\(\$lockPath\)/);
+ assert.match(sync,/\$lockPermissions===false/);
+});
