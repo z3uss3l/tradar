@@ -1,10 +1,16 @@
-# QuantTrend 12.5.36
+# QuantTrend 12.5.37
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.36
+**Aktueller Main-Stand:** 12.5.37
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.37
+
+- Reverse-Proxy-Header werden in Event-API und State-Synchronisierung ausschließlich bei explizit freigegebenen `QT_TRUSTED_PROXY_CIDRS` ausgewertet.
+- Die lokale HTTP-Ausnahme der State-Synchronisierung basiert auf der tatsächlichen Socket-Peer-Adresse (`REMOTE_ADDR`), nicht auf dem manipulierbaren `Host`-Header.
+- Regressionstests decken direkte Header-Spoofing-Versuche, ungültige CIDR-Listen und explizit vertrauenswürdige Proxy-Verbindungen ab.
 
 ## Kernfunktionen
 
