@@ -843,10 +843,11 @@ function backtest(b,ind,pred,cfg){
     const guard=stress?(cfg.regimeMargin??0):0;
     const side=p[2]>=cfg.buy+guard&&p[2]>p[0]?1:cfg.short&&p[0]>=cfg.sell+guard&&p[0]>p[2]?-1:0;
     const conformalAllowed=cfg.conformalEnabled!==true || (Array.isArray(record.conformalSet)&&record.conformalSet.length===1&&record.conformalSet[0]===(side===1?2:0));
-    if(side && conformalAllowed && (cfg.oodEnabled===false || record.oodScale===undefined || record.oodScale>0)){
+    const oodAllowed=cfg.oodEnabled===false || (Number.isFinite(record.oodScale)&&record.oodScale>0&&record.oodScale<=1);
+    if(side && conformalAllowed && oodAllowed){
      if(cash<=0)throw Error('Das simulierte Kapital ist aufgebraucht.');
      let notional=cash*cfg.allocation;
-     if(cfg.oodEnabled!==false && record.oodScale!==undefined)notional*=clamp(record.oodScale,0,1);
+     if(cfg.oodEnabled!==false)notional*=record.oodScale;
      if(cfg.forecastSizing)notional*=Math.min(1,Math.abs(p[2]-p[0]));
      if(cfg.metaSizing&&Number.isFinite(record.metaProbability))notional*=record.metaProbability;
      if(volSizing){const v=volSizing[i-1]?.ewma;notional=Number.isFinite(v)&&v>0?Math.min(notional,cash*cfg.volTarget/v):0;}
