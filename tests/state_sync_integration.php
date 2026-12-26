@@ -63,6 +63,13 @@ try {
     [$status,$corrupt]=request_api($url,'GET','default',$token);
     check($status===500 && ($corrupt['ok']??true)===false,'corrupt canonical JSON is rejected rather than silently replaced');
 
+    $oversized=fopen($statePath,'wb');
+    check($oversized!==false,'test opens state file for sparse oversized-record fixture');
+    check(ftruncate($oversized,32*1024*1024+65537),'test creates sparse oversized state record');
+    fclose($oversized);
+    [$status,$tooLarge]=request_api($url,'GET','default',$token);
+    check($status===500 && ($tooLarge['ok']??true)===false,'oversized persisted JSON is rejected before reading its contents');
+
     $lockPath=$private.'/private/state-'.hash('sha256','default').'.lock';
     $lockTarget=$private.'/outside-lock-target';
     file_put_contents($lockTarget,'must not be followed');
