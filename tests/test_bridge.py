@@ -147,6 +147,22 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(basis, "unknown")
         self.assertEqual(tz, timezone_name)
 
+    def test_legacy_stooq_cache_migrates_timezone_but_legacy_yahoo_cache_is_rejected(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        digest = hashlib.sha256(B._canonical_bars(history)).hexdigest()
+        stooq_key = "stooq|spy.us|0"
+        stooq_path = B.cache_dir() / (hashlib.sha256(stooq_key.encode()).hexdigest() + ".json")
+        stooq_path.write_text(json.dumps({"schema": 1, "fetched_at": time.time(), "basis": "unknown",
+                                          "bars": history, "sha256": digest}), encoding="utf-8")
+        migrated = B.cache_load(stooq_key)
+        self.assertEqual(migrated["timezone"], "America/New_York")
+
+        yahoo_key = "yahoo|SPY|0"
+        yahoo_path = B.cache_dir() / (hashlib.sha256(yahoo_key.encode()).hexdigest() + ".json")
+        yahoo_path.write_text(json.dumps({"schema": 1, "fetched_at": time.time(), "basis": "unknown",
+                                          "bars": history, "sha256": digest}), encoding="utf-8")
+        self.assertIsNone(B.cache_load(yahoo_key))
+
     def test_only_explicitly_allowed_origins_pass(self):
         self.assertTrue(B.allowed_origin("https://trade.erdgebunden.de"))
         self.assertTrue(B.allowed_origin("https://quanttrend-tradar-preview.onrender.com"))
