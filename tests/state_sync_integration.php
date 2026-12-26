@@ -62,6 +62,9 @@ try {
     putenv('QT_TRUSTED_PROXY_CIDRS=invalid-cidr');
     [$status]=request_api($url,'GET','default',$token,null,null,'https',(string)$port);
     check($status===503,'malformed trusted proxy configuration fails closed');
+    putenv('QT_TRUSTED_PROXY_CIDRS=127.0.0.1/32,invalid-cidr');
+    [$status]=request_api($url,'GET','default',$token,null,null,'https',(string)$port);
+    check($status===503,'the complete trusted proxy CIDR list is validated even after an earlier CIDR matches');
     putenv('QT_TRUSTED_PROXY_CIDRS=127.0.0.1/32');
     [$status,$proxied]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$port,'https',(string)$port);
     check($status===200 && ($proxied['exists']??null)===true,'explicitly trusted reverse-proxy HTTPS scheme and external port are honored for same-origin sync');
