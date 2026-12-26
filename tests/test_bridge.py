@@ -106,7 +106,7 @@ class BridgeCacheTests(unittest.TestCase):
         calls = []
         def fake(symbol, adjusted, span="5y"):
             calls.append(span)
-            return (rebased, "unknown", "America/New_York") if span != "5y" else (bars(date.today() - timedelta(days=220), 140), "unknown", "America/New_York")
+            return (rebased, "unknown", "America/New_York") if span != "5y" else (bars(date.today() - timedelta(days=260), 190), "unknown", "America/New_York")
         with mock.patch.object(B, "yahoo_bars", side_effect=fake):
             record, meta = B.get_bars("yahoo", "SPY", False)
         self.assertEqual(calls[-1], "5y")
