@@ -1,8 +1,8 @@
-# QuantTrend 12.5.33
+# QuantTrend 12.5.34
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.33
+**Aktueller Main-Stand:** 12.5.34
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -39,7 +39,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 
 Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjustierte Reihen inkrementelle Aktualisierungen mit überlappender Historie aus. Stimmen mindestens zwei überlappende Bars nicht in ihren OHLC-Werten überein, wird die Delta-Aktualisierung verworfen und die vollständige Historie neu geladen. Ein Full-Backfill ersetzt den Cache nur, wenn er jeden bisher gespeicherten Handelstag enthält und den bisherigen Zeitraum vollständig abdeckt; sonst bleibt der alte Bestand explizit stale. Adjustierte Yahoo-Reihen werden wegen rückwirkender Corporate-Action-Anpassungen stets vollständig neu geladen. Provider-Kontingente werden pro UTC-Tag lokal geführt. HTTP-429-Antworten lösen einen persistenten, providerbezogenen exponentiellen Cooldown mit Beachtung von `Retry-After` aus; während der Pause werden keine weiteren Provideranfragen gesendet. Yahoo-Zeitzonen werden mit Python `zoneinfo` ausgewertet; unter Windows muss bei fehlender IANA-Zeitzonendatenbank das Paket `tzdata` verfügbar sein (`python -m pip install tzdata`). Die Bridge fällt bei fehlender Zeitzone nicht stillschweigend auf UTC zurück. Ein Cache-Fallback wird im Antwortobjekt explizit als `stale` markiert; die Browseroberfläche lehnt solche Daten vor Installation und Training ab. Der PHP-Relay gibt weiterhin keine abgelaufenen Cache-Antworten als aktuelle Marktdaten aus.
 
-## Robustheitskorrekturen in 12.5.33
+## Robustheitskorrekturen in 12.5.34
 
 - Research- und Trainings-Worker besitzen jetzt Fehlerkanäle für nicht deserialisierbare Nachrichten sowie Inaktivitäts-Watchdogs. Der Trainings-Watchdog wird bei Fortschrittsmeldungen zurückgesetzt; der Research-Worker wird nach 120 Sekunden ohne Abschlussmeldung beendet.
 - Research-Abschlüsse bleiben auch bei fehlgeschlagenem SHA-256-Digest speicherbar. Digest- und Persistenzfehler werden explizit ausgewiesen; sie hinterlassen keinen unbehandelten Promise-Fehler und keinen dauerhaft blockierten Laufzustand.
