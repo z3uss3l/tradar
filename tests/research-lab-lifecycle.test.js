@@ -91,7 +91,7 @@ test('Research Lab digest failure does not strand completion or skip persistence
  const ids=['base-0','base-1','base-2','base-3','base-4','ensemble','log-opinion-pool','median-pool','entropy-pool','prior','prior-shrink-0.10','prior-shrink-0.20','temperature-0.8','temperature-1.2'];
  const metrics={n:20,logloss:.5,brier:.2,ece:.1,accuracy:.7,coverage:.8,selectiveAccuracy:.7};
  const result={
-  protocol:'qt-research-shadow/1.1',asset:'SPY',candidateCount:ids.length,candidateIds:ids,
+  protocol:'qt-research-shadow/1.3',asset:'SPY',candidateCount:ids.length,candidateIds:ids,
   holdout:{firstIndex:0,lastIndex:100,n:20},
   results:ids.map(id=>({id,label:id,holdout:metrics,paired:id==='ensemble'?null:{delta:0,ci95:[-.1,.1],pValueHolm:.5},pairedCoverage:1,lowerLogLossThanIncumbent:false})),
   interpretation:'test',limitations:[]
@@ -126,7 +126,7 @@ test('Research Lab rejects a completed result if the underlying market-data fing
  h.state.sets.SPY.fingerprint='changed-fingerprint';
  const ids=['base-0','base-1','base-2','base-3','base-4','ensemble','log-opinion-pool','median-pool','entropy-pool','prior','prior-shrink-0.10','prior-shrink-0.20','temperature-0.8','temperature-1.2'];
  const metrics={n:20,logloss:.5,brier:.2,ece:.1,accuracy:.7,coverage:.8,selectiveAccuracy:.7};
- const result={protocol:'qt-research-shadow/1.1',asset:'SPY',candidateCount:ids.length,candidateIds:ids,holdout:{firstIndex:0,lastIndex:100,n:20},results:ids.map(id=>({id,label:id,holdout:metrics,paired:null,pairedCoverage:1,lowerLogLossThanIncumbent:false})),interpretation:'test',limitations:[]};
+ const result={protocol:'qt-research-shadow/1.3',asset:'SPY',candidateCount:ids.length,candidateIds:ids,holdout:{firstIndex:0,lastIndex:100,n:20},results:ids.map(id=>({id,label:id,holdout:metrics,paired:null,pairedCoverage:1,lowerLogLossThanIncumbent:false})),interpretation:'test',limitations:[]};
  worker.onmessage({data:{type:'result',result}});
  await h.flush();await h.flush();
  assert.equal(h.state.researchLab.runs[0].status,'failed');
