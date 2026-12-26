@@ -164,3 +164,17 @@ test('Research Lab preserves malformed optional collections for recovery and rem
  assert.equal(Array.isArray(h.state.researchLab.hypotheses),true);
  assert.equal(h.state.researchLab.hypotheses.length,4,'default hypotheses are seeded after recovery');
 });
+
+test('Research Lab releases its startup lock after a preparation exception',async()=>{
+ const h=harness(),confidence=h.getElementById('confidence');
+ Object.defineProperty(confidence,'value',{configurable:true,get(){throw Error('simulated setup exception');}});
+ await assert.rejects(h.context.window.__QT_RESEARCH_LAB__.run(),/simulated setup exception/);
+ assert.equal(vm.runInContext('starting',h.context),false);
+ assert.equal(vm.runInContext('active',h.context),null);
+ Object.defineProperty(confidence,'value',{configurable:true,writable:true,value:'0.65'});
+ const worker=await start(h);
+ assert.equal(worker.terminated,false);
+ await h.context.window.__QT_RESEARCH_LAB__.stop();
+ await h.flush();
+ assert.equal(worker.terminated,true);
+});
