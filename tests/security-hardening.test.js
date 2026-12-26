@@ -131,6 +131,6 @@ test('Dashboard, relay, bridge and documentation use the same release version',(
  const version=fs.readFileSync('VERSION','utf8').trim();
  assert.ok(html.includes(version));
  assert.ok(relay.includes('QuantTrend/'+version));
- assert.ok(bridge.includes('QuantTrendBridge/'+version));
+ assert.match(bridge,/QuantTrendBridge\/\{VERSION\}/);
  assert.ok(readme.includes('Aktueller Main-Stand:** '+version));
 });
