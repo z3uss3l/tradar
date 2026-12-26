@@ -2364,6 +2364,20 @@ function marketDataFresh(set,maxAgeDays=4){
  const age=(Date.now()-Date.parse(last+'T23:59:59Z'))/864e5;
  return Number.isFinite(age)&&age>=-1&&age<=maxAgeDays;
 }
+function validateIncrementalOverlap(oldBars,newBars,tolerance=.005,minimumOverlap=2){
+ if(!Array.isArray(oldBars)||!Array.isArray(newBars)||!Number.isFinite(tolerance)||tolerance<0||!Number.isSafeInteger(minimumOverlap)||minimumOverlap<1)return {ok:false,overlap:0,reason:'Ungültige Überlappungsprüfung.'};
+ const oldByDate=new Map(oldBars.map(bar=>[bar.date,bar]));let overlap=0;
+ for(const bar of newBars){
+  const previous=oldByDate.get(bar.date);if(!previous)continue;overlap++;
+  for(const field of ['open','high','low','close']){
+   const left=Number(previous[field]),right=Number(bar[field]);
+   if(!Number.isFinite(left)||!Number.isFinite(right)||Math.abs(left-right)/Math.max(Math.abs(left),Math.abs(right),1e-12)>tolerance)
+    return {ok:false,overlap,reason:'Abweichende '+field.toUpperCase()+'-Werte am '+bar.date+'.'};
+  }
+ }
+ if(overlap<minimumOverlap)return {ok:false,overlap,reason:'Zu wenige gemeinsame Bars ('+overlap+'/'+minimumOverlap+').'};
+ return {ok:true,overlap,reason:null};
+}
 function incrementalMarketRoute(route,lastDate){
  const from=new Date(Date.parse(lastDate+'T00:00:00Z')-7*864e5).toISOString().slice(0,10),to=dateNow(),url=new URL(route.url);
  if(route.p==='yahoo'){url.searchParams.delete('range');url.searchParams.set('period1',String(Math.floor(Date.parse(from+'T00:00:00Z')/1000)));url.searchParams.set('period2',String(Math.floor(Date.now()/1000)));}
@@ -2388,18 +2402,34 @@ async function loadMarket(options={}){
   for(const baseRoute of routes){
    if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
    const old=state.sets[asset],sameSeries=old&&old.source===baseRoute.source&&old.basis===baseRoute.basis;
-   const route=sameSeries?incrementalMarketRoute(baseRoute,old.bars.at(-1).date):baseRoute;
+   let route=sameSeries?incrementalMarketRoute(baseRoute,old.bars.at(-1).date):baseRoute,forceReplace=false;
    const entry={provider:route.source+' · '+new URL(route.url).host,status:route.incremental?'inkrementell ab '+route.from+' lädt …':'historischer Backfill lädt …'};
    h.attempts.push(entry);renderMarketHealth();
    try{
-    const data=await fetchText(route.url,route.json),raw=route.parse(data),basis=raw.__quanttrendBasis||route.basis,timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset),checked=validateBars(raw,timezone);
+    let data=await fetchText(route.url,route.json),raw=route.parse(data),basis=raw.__quanttrendBasis||route.basis,timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset),checked=validateBars(raw,timezone);
     if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
-    const current=state.sets[asset],compatible=current&&current.source===route.source&&current.basis===basis;
-    const mergedCount=compatible?new Set([...current.bars.map(b=>b.date),...checked.bars.map(b=>b.date)]).size:checked.bars.length;
+    let current=state.sets[asset],compatible=current&&current.source===route.source&&current.basis===basis;
+    if(route.incremental&&compatible){
+     const overlap=validateIncrementalOverlap(current.bars,checked.bars);
+     if(!overlap.ok){
+      entry.status='Inkrementalantwort nicht konsistent ('+overlap.reason+'); vollständiger Backfill wird angefordert.';
+      log('warn',route.source+': '+entry.status);
+      route=baseRoute;
+      data=await fetchText(route.url,route.json);raw=route.parse(data);
+      basis=raw.__quanttrendBasis||route.basis;timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset);checked=validateBars(raw,timezone);
+      if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
+      current=state.sets[asset];compatible=current&&current.source===route.source&&current.basis===basis;
+      const fullCoverage=compatible&&checked.bars.length>=current.bars.length&&
+       checked.bars[0].date<=current.bars[0].date&&checked.bars.at(-1).date>=current.bars.at(-1).date;
+      if(!fullCoverage)throw Error('Vollständiger Backfill deckt den bestehenden Datenbestand nicht vollständig ab; keine gemischte Kursreihe installiert.');
+      forceReplace=true;
+     }
+    }
+    const mergedCount=compatible&&!forceReplace?new Set([...current.bars.map(b=>b.date),...checked.bars.map(b=>b.date)]).size:checked.bars.length;
     if(ETF_PRIORITY.includes(asset)&&mergedCount<500)throw Error('Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; nach Zusammenführung wären es nur '+mergedCount+'. Nächste Datenquelle wird geprüft.');
     if(current&&checked.bars.at(-1).date<current.bars.at(-1).date)throw Error('Antwort ist älter als der gespeicherte Datenstand; nicht übernommen.');
     if(current&&!compatible&&checked.bars.length<Math.max(500,current.bars.length))throw Error('Alternative Quelle liefert keine vollständige, mindestens gleich lange Historie; bestehender Datenbestand bleibt unverändert.');
-    changed=await install(raw,route.source,basis,true,asset);
+    changed=await install(raw,route.source,basis,!forceReplace,asset);
     const installed=state.sets[asset];
     if(ETF_PRIORITY.includes(asset)&&installed.bars.length<500)throw Error('Persistierte Prioritäts-Historie unterschreitet 500 Bars; Installation wird verworfen.');
     entry.status='OK · '+checked.bars.length+' neue/überlappende Bars · Bestand '+installed.bars.length+' · '+basis;
