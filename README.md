@@ -1,10 +1,16 @@
-# QuantTrend 12.5.37
+# QuantTrend 12.5.38
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.37
+**Aktueller Main-Stand:** 12.5.38
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.38
+
+- Tactical-Quote-Mittelpunkte werden über eine überlaufsichere Berechnung bestimmt.
+- Nicht endliche Spread-/Altersberechnungen werden fail-closed abgelehnt.
+- Regressionstests decken extreme endliche Bid-/Ask-Werte und den Schutz vor einem fälschlich als null ausgewiesenen Spread ab.
 
 ## Release 12.5.37
 
