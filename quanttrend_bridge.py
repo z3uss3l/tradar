@@ -443,6 +443,18 @@ def delta_span(gap_days: int) -> str | None:
     return None
 
 
+def full_history_covers(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> bool:
+    if not old or not new:
+        return False
+    new_dates = {bar.get("date") for bar in new}
+    old_dates = [bar.get("date") for bar in old]
+    return (
+        new[0]["date"] <= old_dates[0]
+        and new[-1]["date"] >= old_dates[-1]
+        and all(day in new_dates for day in old_dates)
+    )
+
+
 def merge_delta(old: list[dict[str, Any]], new: list[dict[str, Any]], timezone_name: str = 'UTC') -> list[dict[str, Any]] | None:
     old_by_date = {bar["date"]: bar for bar in old}
     overlap = 0
@@ -507,6 +519,8 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
                         status = "delta"
             if bars is None:
                 bars, basis, timezone_name = full_refresh()
+                if record is not None and not full_history_covers(record["bars"], bars):
+                    raise BridgeError("Vollständiger Provider-Backfill lässt bestehende Handelstage aus oder deckt den gespeicherten Zeitraum nicht ab.")
                 status = "miss"
             new_record = {"fetched_at": time.time(), "basis": basis, "timezone": timezone_name, "bars": bars}
             try:
