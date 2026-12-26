@@ -16,6 +16,7 @@ import os
 import threading
 import re
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -130,6 +131,8 @@ def fetch_url(url: str) -> bytes:
 
 
 def finite_number(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise BridgeError(f"Ungültiger Zahlenwert in {field}.")
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
@@ -154,7 +157,7 @@ def validate_bars(rows: list[dict[str, Any]], as_of_date: date | None = None) ->
             bar[key] = finite_number(row.get(key), key)
         volume = row.get("volume")
         try:
-            volume = float(volume) if volume not in (None, "") else None
+            volume = float(volume) if volume not in (None, "") and not isinstance(volume, bool) else None
         except (TypeError, ValueError):
             volume = None
         bar["volume"] = volume if volume is not None and math.isfinite(volume) and volume >= 0 else None
@@ -196,6 +199,8 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
     rows = []
     for index, stamp in enumerate(timestamps):
         try:
+            if isinstance(stamp, bool) or int(stamp) <= 0:
+                continue
             dt = datetime.fromtimestamp(int(stamp), timezone.utc).astimezone(exchange_tz).date().isoformat()
             values = {key: fields[key][index] if index < len(fields[key]) else None for key in fields}
             if any(values[k] is None for k in ("open", "high", "low", "close")):
@@ -299,18 +304,22 @@ def _canonical_bars(bars: list[dict[str, Any]]) -> bytes:
 
 
 def _atomic_write(path: Path, payload: dict[str, Any]) -> None:
-    temporary = path.with_name(path.name + f".tmp.{os.getpid()}.{threading.get_ident()}")
+    descriptor, temporary_name = tempfile.mkstemp(prefix=path.name + ".tmp.", dir=path.parent)
+    temporary = Path(temporary_name)
     try:
-        temporary.write_text(json.dumps(payload, separators=(",", ":"), allow_nan=False), encoding="utf-8")
-        temporary.chmod(0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, separators=(",", ":"), allow_nan=False)
+        os.chmod(temporary, 0o600)
         os.replace(temporary, path)
-        path.chmod(0o600)
+        os.chmod(path, 0o600)
     finally:
         temporary.unlink(missing_ok=True)
 
 
 def cache_load(key: str) -> dict[str, Any] | None:
     path = cache_dir() / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+    if path.is_symlink():
+        return None
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(record, dict) or record.get("schema") != 1:
@@ -370,6 +379,8 @@ def cache_store(key: str, record: dict[str, Any]) -> None:
 
 def take_quota(provider: str) -> bool:
     path = cache_dir() / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
+    if path.is_symlink():
+        raise BridgeError("Bridge-Providerkontingent darf kein symbolischer Link sein.")
     with _io_lock:
         try:
             used = json.loads(path.read_text(encoding="utf-8"))
@@ -380,7 +391,7 @@ def take_quota(provider: str) -> bool:
         except (OSError, ValueError) as exc:
             raise BridgeError("Bridge-Providerkontingent ist beschädigt; Fail-Closed.") from exc
         current = used.get(provider, 0)
-        if not isinstance(current, int) or current < 0:
+        if isinstance(current, bool) or not isinstance(current, int) or current < 0:
             raise BridgeError("Bridge-Providerkontingent ist ungültig; Fail-Closed.")
         if current >= DAILY_LIMIT:
             return False
