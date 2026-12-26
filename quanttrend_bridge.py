@@ -293,6 +293,9 @@ def cache_load(key: str) -> dict[str, Any] | None:
         fetched_at = record.get("fetched_at")
         if not isinstance(fetched_at, (int, float)) or not math.isfinite(fetched_at):
             return None
+        # A future timestamp must never make an old or tampered cache entry appear fresh.
+        if fetched_at > time.time() + 60:
+            return None
         if record.get("basis") not in ("unknown", "adjusted", "raw"):
             return None
         bars = validate_bars(record.get("bars"))
