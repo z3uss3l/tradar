@@ -170,6 +170,7 @@ function qtEventsConsumeRateLimit(
         }
 
         // Validate every record before pruning; malformed state never silently resets a quota.
+        $stateChanged = false;
         foreach ($state as $key => $record) {
             if (!is_string($key) || !preg_match('/^[a-f0-9]{64}$/D', $key)
                 || !is_array($record) || array_is_list($record)) {
@@ -182,7 +183,10 @@ function qtEventsConsumeRateLimit(
                 || !is_int($record['count']) || $record['count'] < 0 || $record['count'] > 1000000) {
                 throw new QTEventError('Ereignisrate-Zustand enthält ungültige Werte; Fail-Closed.', 503);
             }
-            if ($now - $record['window'] >= 60) unset($state[$key]);
+            if ($now - $record['window'] >= 60) {
+                unset($state[$key]);
+                $stateChanged = true;
+            }
         }
 
         $clientKey = hash('sha256', $ip);
@@ -195,9 +199,11 @@ function qtEventsConsumeRateLimit(
             }
             $record['count']++;
             $state[$clientKey] = $record;
+            $stateChanged = true;
             $retryAfter = 0;
         }
 
+        if (!$stateChanged) return $retryAfter;
         try { $json = json_encode($state, JSON_THROW_ON_ERROR); }
         catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand kann nicht serialisiert werden.', 503); }
         if (strlen($json) > 2097152) throw new QTEventError('Ereignisrate-Zustand überschreitet die Speichergrenze.', 503);
