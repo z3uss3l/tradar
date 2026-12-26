@@ -44,6 +44,7 @@ Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjust
 - Research- und Trainings-Worker besitzen jetzt Fehlerkanäle für nicht deserialisierbare Nachrichten sowie Inaktivitäts-Watchdogs. Der Trainings-Watchdog wird bei Fortschrittsmeldungen zurückgesetzt; der Research-Worker wird nach 120 Sekunden ohne Abschlussmeldung beendet.
 - Research-Abschlüsse bleiben auch bei fehlgeschlagenem SHA-256-Digest speicherbar. Digest- und Persistenzfehler werden explizit ausgewiesen; sie hinterlassen keinen unbehandelten Promise-Fehler und keinen dauerhaft blockierten Laufzustand.
 - Bridge-Cache-Einträge mit ungültigen oder mehr als 60 Sekunden in der Zukunft liegenden Zeitstempeln werden verworfen.
+- Yahoo-Tageskerzen werden anhand von `exchangeTimezoneName` auf den lokalen Handelstag der Börse abgebildet; die Zeitzone bleibt im Browser- und Bridge-Cache erhalten. Alte Yahoo-Bridge-Caches ohne Zeitzonenmetadaten werden einmalig verworfen und neu geladen; Stooq-Caches können ihre Börsenzeitzone aus dem Symbol ableiten.
 - CSV-Import unterstützt deutsche Dezimalkommas und eindeutig gruppierte US-Werte wie `1,234.56`. Mehrdeutige Werte werden nicht automatisch als US-Tausender interpretiert.
 
 ## Marktdatenversorgung und Mindesthistorie
