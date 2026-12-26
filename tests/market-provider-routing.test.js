@@ -170,7 +170,9 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  assert.equal(rejected.missing,1);
 }
 
-\n// Alpha Vantage Premium OHLC is adjusted from the provider's adjusted-close factor; Free data stays raw.\n
+
+// Alpha Vantage Premium OHLC is adjusted from the provider's adjusted-close factor; Free data stays raw.
+
 {
  const start=html.indexOf('function alphaBars(');
  const end=html.indexOf('function binanceBars(',start);
