@@ -51,8 +51,20 @@ try {
     check($status===401,'invalid bearer token is rejected');
     [$status]=request_api($url,'GET','default',$token,null,'https://attacker.example');
     check($status===403,'cross-origin request is rejected');
+    putenv('QT_TRUSTED_PROXY_CIDRS');
+    [$status]=request_api($url,'GET','default',$token,null,null,'https',(string)$port);
+    check($status===400,'untrusted direct clients cannot spoof X-Forwarded-Proto to bypass HTTPS enforcement');
+    [$status]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$port,'https',(string)$port);
+    check($status===403,'untrusted forwarded headers cannot bypass the same-origin scheme check');
+    putenv('QT_TRUSTED_PROXY_CIDRS=192.168.10.0/24');
+    [$status]=request_api($url,'GET','default',$token,null,null,'https',(string)$port);
+    check($status===400,'a private but unconfigured peer cannot assert trusted proxy headers');
+    putenv('QT_TRUSTED_PROXY_CIDRS=invalid-cidr');
+    [$status]=request_api($url,'GET','default',$token,null,null,'https',(string)$port);
+    check($status===503,'malformed trusted proxy configuration fails closed');
+    putenv('QT_TRUSTED_PROXY_CIDRS=127.0.0.1/32');
     [$status,$proxied]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$port,'https',(string)$port);
-    check($status===200 && ($proxied['exists']??null)===true,'trusted reverse-proxy HTTPS scheme and external port are honored for same-origin sync');
+    check($status===200 && ($proxied['exists']??null)===true,'explicitly trusted reverse-proxy HTTPS scheme and external port are honored for same-origin sync');
 
     [$status]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>1,'payload'=>$payload,'digest'=>str_repeat('0',64)]);
     check($status===400,'tampered payload digest is rejected');
