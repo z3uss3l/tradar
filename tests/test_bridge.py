@@ -183,6 +183,9 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(B.timezone_for_symbol("bz.f"), "America/Chicago")
         self.assertEqual(B.timezone_for_symbol("gc.f"), "America/Chicago")
         self.assertEqual(B.timezone_for_symbol("cb.f"), "Europe/London")
+        self.assertEqual(B.timezone_for_symbol("btcusd"), "UTC")
+        with self.assertRaisesRegex(B.BridgeError, "Keine verifizierte Börsen-Zeitzone"):
+            B.timezone_for_symbol("custom.f")
 
     def test_missing_iana_timezone_data_fails_with_actionable_bridge_error(self):
         with mock.patch.object(B, "ZoneInfo", side_effect=B.ZoneInfoNotFoundError("missing")):
