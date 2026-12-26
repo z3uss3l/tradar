@@ -189,5 +189,7 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  const raw=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},false);
  assert.equal(raw.__quanttrendBasis,'raw');
  assert.equal(raw[0].close,100);
+ const missingVolume=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. adjusted close':'95','6. volume':undefined}}},true);
+ assert.equal(missingVolume[0].volume,null,'missing provider volume remains unknown instead of becoming NaN');
  assert.throws(()=>context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},true),/keine vollständigen Adjusted-Close-Werte/);
 }
