@@ -231,7 +231,9 @@ def timezone_for_symbol(symbol: str) -> str:
         return 'America/Chicago'
     if normalized == 'cb.f':
         return 'Europe/London'
-    return 'UTC'
+    if normalized == 'btcusd':
+        return 'UTC'
+    raise BridgeError(f"Keine verifizierte Börsen-Zeitzone für Stooq-Symbol {symbol}; Abruf wird abgebrochen.")
 
 
 def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, Any]], str, str]:
