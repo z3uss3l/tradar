@@ -46,6 +46,23 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(meta["status"], "hit")
 
+    def test_oversized_cache_and_quota_files_are_rejected_before_reading(self):
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            key = "yahoo|SPY|0"
+            cache_path = directory / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+            with cache_path.open("wb") as stream:
+                stream.truncate(B.MAX_CACHE_BYTES + 1)
+            with mock.patch.object(B, "cache_dir", return_value=directory):
+                self.assertIsNone(B.cache_load(key))
+
+            quota_path = directory / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
+            with quota_path.open("wb") as stream:
+                stream.truncate(B.MAX_QUOTA_BYTES + 1)
+            with mock.patch.object(B, "cache_dir", return_value=directory):
+                with self.assertRaisesRegex(B.BridgeError, "überschreitet die zulässige Dateigröße"):
+                    B.take_quota("yahoo")
+
     def test_cache_path_conflict_returns_actionable_bridge_error(self):
         with tempfile.TemporaryDirectory() as root:
             blocker = Path(root) / "not-a-directory"
