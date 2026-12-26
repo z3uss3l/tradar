@@ -52,6 +52,19 @@ test('Wechselkosten addieren Verkauf und Kauf separat; Steuern bleiben unbekannt
  assert.equal(c.taxStatus,'not-estimated');
  assert.ok(c.totalEUR>2);
 });
+test('Quote-Mittelpunkt und Spread bleiben bei großen endlichen Preisen numerisch stabil',()=>{
+ const extreme=T.quoteMetrics(quote(1e308,1.1e308),now);
+ assert.equal(extreme.valid,true);
+ assert.ok(Number.isFinite(extreme.mid));
+ assert.ok(Number.isFinite(extreme.spreadBps));
+ assert.ok(extreme.spreadBps>80);
+ const quality=T.assessDataQuality({bars:bars(),quote:quote(1e308,1.1e308),now});
+ assert.equal(quality.eligible,false,'an overflowed midpoint must not turn a wide spread into zero basis points');
+ assert.ok(quality.reasons.some(x=>x.includes('Spread über Grenzwert')));
+ const tiny=T.quoteMetrics(quote(Number.MIN_VALUE,Number.MIN_VALUE*2),now);
+ assert.equal(tiny.valid,true);
+ assert.ok(Number.isFinite(tiny.mid));
+});
 test('Fehlende, veraltete oder nicht echte Quotes blockieren fail-closed',()=>{
  assert.equal(T.quoteMetrics(null,now).valid,false);
  const old={...quote(),timestamp:now-3600000};
