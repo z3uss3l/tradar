@@ -146,5 +146,5 @@ test('State sync bounds stored-record reads and rejects symlinked lock files',()
  assert.match(sync,/QT_SYNC_MAX_BYTES = 32 \* 1024 \* 1024/);
  assert.match(sync,/filesize\(\$path\)/);
  assert.match(sync,/is_link\(\$lockPath\)/);
- assert.match(sync,/\$lockPermissions===false/);
+ assert.match(sync,/\$lockPermissions\s*===\s*false/);
 });
