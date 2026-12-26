@@ -342,7 +342,14 @@ def cache_load(key: str) -> dict[str, Any] | None:
 
 
 def cache_store(key: str, record: dict[str, Any]) -> None:
-    bars = validate_bars(record["bars"], as_of_date=datetime.now(ZoneInfo(record["timezone"])).date())
+    timezone_name = record.get('timezone')
+    if not isinstance(timezone_name, str) or not timezone_name:
+        raise BridgeError('Börsen-Zeitzone für Bridge-Cache fehlt.')
+    try:
+        exchange_tz = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise BridgeError('Ungültige Börsen-Zeitzone für Bridge-Cache.') from exc
+    bars = validate_bars(record["bars"], as_of_date=datetime.now(exchange_tz).date())
     if record.get("basis") not in ("unknown", "adjusted", "raw"):
         raise BridgeError("Unbekannte Preisbasis für Bridge-Cache.")
     payload = {
@@ -543,7 +550,7 @@ class Handler(BaseHTTPRequestHandler):
                 "asset": asset,
                 "source": f"{provider.title()} {symbol}",
                 "basis": basis,
-                "timezone": record.get('timezone') or timezone_name,
+                "timezone": record.get('timezone') or timezone_for_symbol(symbol),
                 "bars": bars,
                 "flags": data_flags(bars),
                 "sha256": hashlib.sha256(canonical).hexdigest(),
