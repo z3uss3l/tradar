@@ -40,9 +40,9 @@ function qtEventsIpInCidr(string $ip, string $cidr): bool {
 }
 
 /**
- * Resolves the client address behind a trusted private reverse proxy.
+ * Resolves the client address behind a trusted reverse proxy.
  * The proxy must append the connecting client address to X-Forwarded-For.
- * Public/untrusted REMOTE_ADDR values never cause forwarded headers to be trusted.
+ * Forwarded headers are ignored unless REMOTE_ADDR matches a configured trusted proxy CIDR.
  */
 function qtEventsClientIp(array $server): string {
     $remote = $server['REMOTE_ADDR'] ?? '';
@@ -94,7 +94,7 @@ function qtEventsClientIp(array $server): string {
 
 /**
  * Persistent per-client request limiter for computational Event Intelligence POST actions.
- * Uses REMOTE_ADDR only; forwarded headers are deliberately not trusted here.
+ * The caller must pass the socket peer address or the client address resolved through a trusted proxy.
  * Returns zero when admitted, otherwise the number of seconds until the fixed window resets.
  * Storage failures and malformed state fail closed with HTTP 503 at the endpoint.
  */
@@ -1070,7 +1070,7 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
                 throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.',403);
         }
         // Rate-limit computational POST actions after origin validation and before reading the body.
-        // REMOTE_ADDR is used intentionally; client-supplied X-Forwarded-For is not trusted.
+        // X-Forwarded-For is used only when REMOTE_ADDR matches a trusted proxy CIDR.
         $retryAfter = qtEventsConsumeRateLimit(qtEventsClientIp($_SERVER));
         if ($retryAfter > 0) {
             throw new QTEventError('Ereignis-API-Rate-Limit erreicht. Bitte nach Ablauf von Retry-After erneut versuchen.', 429, $retryAfter);
