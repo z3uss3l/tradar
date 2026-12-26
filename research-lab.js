@@ -70,7 +70,9 @@ async function finish(s,result,error){
   const currentSet=state.sets?.[rec.asset];
   if(!currentSet||currentSet.fingerprint!==rec.fingerprint||currentSet.source!==rec.source||currentSet.basis!==rec.basis){s='failed';result=null;error='Research-Ergebnis verworfen: Kursdaten-Fingerprint, Quelle oder Preisbasis haben sich während der Auswertung geändert.';}
   const expected=rec.prereg?.holdout||{};
-  if(!result||result.protocol!==rec.protocol||result.asset!==rec.asset||
+  if(!result){
+   s='failed';error=error||'Research-Worker lieferte kein Ergebnis.';
+  }else if(result.protocol!==rec.protocol||result.asset!==rec.asset||
      result.candidateCount!==rec.prereg?.candidateIds?.length||
      !Array.isArray(result.candidateIds)||JSON.stringify(result.candidateIds)!==JSON.stringify(rec.prereg?.candidateIds)||
      !Array.isArray(result.results)||result.results.length!==result.candidateCount||
