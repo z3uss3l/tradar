@@ -288,13 +288,21 @@ _key_locks_guard = threading.Lock()
 def cache_dir() -> Path:
     raw = os.environ.get("QUANTTREND_BRIDGE_CACHE") or (Path.home() / ".cache" / "quanttrend-bridge")
     path = Path(raw).expanduser()
-    if path.is_symlink():
-        raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if path.is_symlink():
-        raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
-    path.chmod(0o700)
-    return path.resolve()
+    try:
+        if path.is_symlink():
+            raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if path.is_symlink():
+            raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
+        path.chmod(0o700)
+        resolved = path.resolve(strict=True)
+        if not resolved.is_dir():
+            raise BridgeError("Bridge-Cache-Pfad ist kein Verzeichnis.")
+        return resolved
+    except BridgeError:
+        raise
+    except OSError as exc:
+        raise BridgeError(f"Bridge-Cache-Verzeichnis ist nicht verfügbar: {exc.strerror or exc}") from exc
 
 
 def _key_lock(key: str) -> threading.Lock:
@@ -588,8 +596,10 @@ class Handler(BaseHTTPRequestHandler):
                 "retrieved_at": datetime.fromtimestamp(record["fetched_at"], timezone.utc).isoformat(),
                 "cache": cache,
             })
-        except (BridgeError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        except BridgeError as exc:
             self.send_json(502, {"error": str(exc)})
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            self.send_json(503, {"error": f"Lokale Bridge-Ressource nicht verfügbar: {exc}"})
 
 
 def main() -> int:
