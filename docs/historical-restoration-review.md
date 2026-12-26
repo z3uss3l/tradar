@@ -40,3 +40,17 @@ Historische Implementierungen werden nicht wegen ihres Alters oder Umfangs über
 - Zielversion: **12.5.33**
 - Die Änderungen bewahren Free-Tier-Default, Sitzungsschlüssel, Mindesthistorie, Backfill-/Overlap-Prüfungen, getrennte Datenquellen und die Grenze ohne Orderausführung.
 - Tests für Provider-Routen, Adjustierungsbasis, Alpha-Parser und inkrementelle Requests wurden ergänzt. Der CI-Lauf muss nach dem Branch-Push noch erfolgreich abgeschlossen werden.
+
+## Weitere geprüfte Branches und Regressionen
+
+| Branch / Änderung | Befund im aktuellen Main | Entscheidung |
+|---|---|---|
+| `feat/qt12-beginner-ui-startup-recovery` | Startup-/Recovery-Oberfläche und Browser-Persistenztests sind vorhanden. | Nicht zurückkopiert; aktueller Lifecycle ist maßgeblich. |
+| `feat/three-etf-dependency-diagnostics` | Abhängigkeitsanalyse mit gemeinsamen Handelstagen, logarithmischen Renditen, Beta und Lead-Lag ist vorhanden. | Beibehalten; ältere Branch-Version ist kein Ersatz für die aktuelle Implementierung. |
+| `fix/priority-data-diagnostics-deeplinks` | Providerfehler, ETF-Diagnosecodes, priorisierte Refresh-Aktion und Asset-Deep-Links sind im Main und in Integrationstests abgedeckt. | Bereits integriert. |
+| `fix/mobile-render-and-persistence-pressure` | Main enthält den serialisierten Trainingsstart, den ETF-Lauf-Vorrang und ein engeres 8-MiB-Limit für externe Antworten. | Bereits weiterentwickelt; keine Rückübernahme des älteren Patches. |
+| `fix/checkpoint-retention-copy-and-ci-runtime` | Main verwendet Node 22/24, aktuelle Actions-Runtime und Checkpoint-/Persistenztests. | Bereits integriert. |
+| `feat/quanttrend-12.4.2-versioned-checkpoints`, `feat/persistence-hardening-sync` | Versionierte Checkpoints, Fingerprints, Recovery-Prüfungen und optionale State-Synchronisierung sind vorhanden. | Bereits integriert; keine ältere Persistenzimplementierung zurücksetzen. |
+| `fix/auto-refresh-training-crash`, `fix/training-start-concurrency-lock`, `fix/qt12-current-result-validation`, `fix/qt12-force-training-in-portfolio-run` | Diese Branches liegen hinter Main und enthalten keine zusätzlichen Commits, die gegenüber Main zurückzuholen wären. | Kein Rollback. |
+
+Die Prüfung unterscheidet damit zwischen **historisch vorhanden**, **heute bereits integriert** und **tatsächlich fehlend**. Ein alter Branch wird nicht als fehlende Funktion gezählt, wenn Main die Funktion bereits in einer strengeren oder getesteten Form enthält.
