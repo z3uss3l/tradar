@@ -37,7 +37,6 @@ jobs:
           node --test tests/dashboard-script-syntax.test.js
           node --test tests/version-consistency.test.js
           node --test tests/csv-locale.test.js tests/research-lab-lifecycle.test.js
-          node --test tests/csv-locale.test.js tests/research-lab-lifecycle.test.js
       - name: Relay and local bridge security regression tests
         run: |
           node --test tests/security-hardening.test.js
@@ -67,12 +66,16 @@ jobs:
 
   server-persistence:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.1', '8.3']
     steps:
       - uses: actions/checkout@v7
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php-version }}
           coverage: none
       - name: PHP syntax checks
         run: |
