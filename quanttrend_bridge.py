@@ -190,7 +190,7 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
     try:
         exchange_tz = ZoneInfo(timezone_name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise BridgeError("Yahoo lieferte eine unbekannte Börsen-Zeitzone.") from exc
+        raise BridgeError(f"IANA-Zeitzonendaten für Yahoo-Börse {timezone_name} fehlen oder sind ungültig.") from exc
     today_exchange = datetime.now(exchange_tz).date()
     timestamps = result.get("timestamp") or []
     quote = ((result.get("indicators") or {}).get("quote") or [{}])[0]
@@ -236,7 +236,10 @@ def timezone_for_symbol(symbol: str) -> str:
 
 def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, Any]], str, str]:
     timezone_name = timezone_for_symbol(symbol)
-    exchange_tz = ZoneInfo(timezone_name)
+    try:
+        exchange_tz = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise BridgeError(f"IANA-Zeitzonendaten für {timezone_name} fehlen oder sind ungültig.") from exc
     today_exchange = datetime.now(exchange_tz).date()
     encoded = urllib.parse.quote(symbol.lower(), safe=".")
     url = f"https://stooq.com/q/d/l/?s={encoded}&i=d"
