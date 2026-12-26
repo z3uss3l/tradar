@@ -201,10 +201,11 @@ qtAssert($rateBase !== false, 'Temporary directory is available for Event API ra
 $rateIp = '192.0.2.10';
 $rateNow = 2000000000;
 $rateDir = $rateBase . '/qt-events-rate-test-' . bin2hex(random_bytes(8));
+$admitted = true;
 for ($i = 0; $i < 30; $i++) {
-    qtAssert(qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow) === 0,
-        'Event API admits requests below the per-IP minute limit');
+    if (qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow) !== 0) $admitted = false;
 }
+qtAssert($admitted, 'Event API admits requests below the per-IP minute limit');
 $retryAfter = qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow);
 qtAssert($retryAfter === 60, 'Event API rejects the first request above the per-IP minute limit with a 60-second retry');
 $rateError = new QTEventError('rate limited', 429, $retryAfter);
@@ -237,6 +238,30 @@ try {
     $invalidIpRejected = $e->status === 503;
 }
 qtAssert($invalidIpRejected, 'Event API rate limiter rejects invalid client address data');
+
+qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '203.0.113.9',
+    'HTTP_X_FORWARDED_FOR' => '198.51.100.77'
+]) === '203.0.113.9',
+    'Event API ignores spoofable forwarded headers from untrusted public peers');
+qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '10.0.0.5',
+    'HTTP_X_FORWARDED_FOR' => '198.51.100.77, 10.0.0.4'
+]) === '198.51.100.77',
+    'Event API resolves the client address through a trusted private proxy chain');
+$invalidForwardedRejected = false;
+try {
+    qtEventsClientIp([
+        'REMOTE_ADDR' => '10.0.0.5',
+        'HTTP_X_FORWARDED_FOR' => 'not-an-ip'
+    ]);
+} catch (QTEventError $e) {
+    $invalidForwardedRejected = $e->status === 503;
+}
+qtAssert($invalidForwardedRejected, 'Event API fails closed on malformed forwarded client address data');
+qtAssert(qtEventsIpInCidr('2001:db8::1', '2001:db8::/32')
+    && !qtEventsIpInCidr('2001:db9::1', '2001:db8::/32'),
+    'Event API trusted-proxy CIDR matching supports IPv6 prefixes');
 
 if (function_exists('proc_open')) {
     $parallelDir = $rateBase . '/qt-events-rate-parallel-' . bin2hex(random_bytes(8));
