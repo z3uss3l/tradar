@@ -218,6 +218,28 @@ class BridgeCacheTests(unittest.TestCase):
             self.assertEqual(retained["generation"], 1)
             self.assertGreater(retained["until"], time.time())
 
+    def test_legacy_pause_state_is_compatible_and_generation_survives_reset(self):
+        path = B.cache_dir() / "pause-yahoo.json"
+        path.write_text(json.dumps({
+            "until": time.time() - 1,
+            "strikes": 3,
+            "last_limited": time.time() - 120
+        }), encoding="utf-8")
+
+        legacy = B.provider_pause_state("yahoo")
+        self.assertEqual(legacy["generation"], 0, "legacy pause files default to generation zero")
+        B.clear_provider_pause("yahoo", legacy["generation"])
+
+        cleared = B.provider_pause_state("yahoo")
+        self.assertEqual(cleared["generation"], 0, "successful reset retains the generation tombstone")
+        self.assertEqual(cleared["until"], 0.0)
+        self.assertEqual(cleared["strikes"], 0)
+
+        B.record_provider_limited("yahoo", 60)
+        next_pause = B.provider_pause_state("yahoo")
+        self.assertEqual(next_pause["generation"], 1, "the next 429 must advance rather than reuse a cleared generation")
+        self.assertEqual(next_pause["strikes"], 1)
+
     def test_quota_fallback_is_explicitly_stale(self):
         old = bars(date.today() - timedelta(days=100), 65)
         B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "timezone": "America/New_York", "bars": old})
