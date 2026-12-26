@@ -43,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
             curl_setopt_array($ch,[
                 CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>18,
                 CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
-                CURLOPT_USERAGENT=>'QuantTrend/12.5.26 production-diagnostics',
+                CURLOPT_USERAGENT=>'QuantTrend/12.5.27 production-diagnostics',
                 CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){
                     if(strlen($body)+strlen($chunk)>2*1024*1024){$tooLarge=true;return 0;}
                     $body.=$chunk;return strlen($chunk);
@@ -55,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
         } elseif(filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOLEAN)) {
             $ctx=stream_context_create([
                 'http'=>['method'=>'GET','timeout'=>18,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,
-                    'header'=>"User-Agent: QuantTrend/12.5.26 production-diagnostics\r\nAccept: application/json,text/csv\r\n"],
+                    'header'=>"User-Agent: QuantTrend/12.5.27 production-diagnostics\r\nAccept: application/json,text/csv\r\n"],
                 'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false]
             ]);
             $stream=@fopen($url,'rb',false,$ctx);
@@ -160,10 +160,37 @@ if (in_array($host,['www.deutschlandfunk.de','www.tagesschau.de','www.ecb.europa
 if ($host==='api.gdeltproject.org'&&(($params['mode']??'')!=='artlist'||($params['format']??'')!=='json'||!is_scalar($params['maxrecords']??null)||(int)$params['maxrecords']>20)) reply(400,'Nur GDELT-Artikellisten mit maximal 20 Treffern.');
 ksort($params);$url='https://'.$host.$path.($params?'?'.http_build_query($params,'','&',PHP_QUERY_RFC3986):'');
 $dir=rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).'/quanttrend-'.substr(hash('sha256',__DIR__),0,20);
+if(is_link($dir)) reply(503,'Cache-Verzeichnis darf kein symbolischer Link sein.');
 if(!is_dir($dir)&&!@mkdir($dir,0700,true)&&!is_dir($dir)) reply(503,'Cache-Verzeichnis nicht beschreibbar.');
+if(!@chmod($dir,0700)) reply(503,'Private Cache-Berechtigungen können nicht gesetzt werden.');
+$resolvedCacheDir=realpath($dir);$cachePermissions=$resolvedCacheDir!==false?@fileperms($resolvedCacheDir):false;
+if($resolvedCacheDir===false||is_link($resolvedCacheDir)||$cachePermissions===false||($cachePermissions&0777)!==0700) reply(503,'Cache-Verzeichnis ist nicht sicher oder nicht privat (0700).');
+$dir=$resolvedCacheDir;
 $key=hash('sha256',$url);$cache=$dir.'/'.$key.'.json';
 $ttl=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com','stooq.com'],true)?3600:
     (in_array($host,['news.google.com','www.deutschlandfunk.de','www.tagesschau.de'],true)?600:900);
+function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=false, ?float $expectedLastLimited=null): array {
+    $path=$dir.'/yahoo-provider-quota.lock';
+    if(is_link($path)) reply(503,'Yahoo-Quota-Sperre ist ungültig.');
+    $handle=@fopen($path,'c+');
+    if(!$handle) reply(503,'Yahoo-Quota-Sperre kann nicht geöffnet werden.');
+    @chmod($path,0600);
+    if(!flock($handle,LOCK_EX)){fclose($handle);reply(503,'Yahoo-Quota-Sperre kann nicht gesetzt werden.');}
+    rewind($handle);$state=json_decode((string)stream_get_contents($handle),true);
+    if(!is_array($state))$state=[];
+    if($reset && $expectedLastLimited!==null
+        && (int)($state['last_limited']??0)===$expectedLastLimited
+        && (float)($state['until']??0)<=microtime(true)){$state['until']=0;$state['strikes']=0;}
+    elseif($retryAfter!==null){
+        $strikes=min(5,(int)($state['strikes']??0)+1);
+        $pause=max(max(0,$retryAfter),min(1800,60*(2**($strikes-1))));
+        $state['until']=max((float)($state['until']??0),microtime(true)+$pause);
+        $state['strikes']=$strikes;$state['last_limited']=microtime(true);
+    }
+    rewind($handle);ftruncate($handle,0);fwrite($handle,json_encode($state));fflush($handle);
+    flock($handle,LOCK_UN);fclose($handle);
+    return $state;
+}
 function cached(string $file,int $ttl): ?array {if(!is_file($file)||time()-(int)filemtime($file)>$ttl)return null;$d=json_decode((string)@file_get_contents($file),true);return is_array($d)&&isset($d['body'],$d['type'])?$d:null;}
 function outputData(array $data,string $status): void {header('Content-Type: '.$data['type']);header('X-QuantTrend-Cache: '.$status);echo $data['body'];exit;}
 if($d=cached($cache,$ttl))outputData($d,'HIT');
@@ -179,18 +206,21 @@ function remember($lock,array $state): void {rewind($lock);ftruncate($lock,0);fw
 $now=microtime(true);$until=(float)($state['until']??0);
 if($until>$now)reply(429,'Anbieter pausiert bis '.gmdate('c',(int)ceil($until)).'. Cache und vorhandene Daten bleiben erhalten.',(int)ceil($until-$now));
 $isGdelt=$host==='api.gdeltproject.org';
+$isYahoo=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com'],true);
+$quotaLastLimited=0;
+if($isYahoo){$quota=yahooProviderQuota($dir);$quotaLastLimited=(float)($quota['last_limited']??0);$quotaUntil=(float)($quota['until']??0);if($quotaUntil>$now)reply(429,'Yahoo-Providerlimit aktiv; gemeinsame Pause für alle Yahoo-Hosts und Symbole bis '.gmdate('c',(int)ceil($quotaUntil)).'.',(int)ceil($quotaUntil-$now));}
 if($isGdelt&&$now-(float)($state['last']??0)<6)reply(429,'Zentrale GDELT-Abfragepause aktiv.',(int)ceil(6-($now-(float)$state['last'])));
 $state['last']=$now;remember($lock,$state);
 $body='';$headers=[];$tooLarge=false;$status=0;$ok=false;
 if(extension_loaded('curl')){
     $ch=curl_init($url);
-    curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_USERAGENT=>'QuantTrend/12.5.26 (personal research; cached public data)',CURLOPT_ENCODING=>'',CURLOPT_HEADERFUNCTION=>function($c,$line)use(&$headers){$pair=explode(':',$line,2);if(count($pair)===2)$headers[strtolower(trim($pair[0]))]=trim($pair[1]);return strlen($line);},CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){if(strlen($body)+strlen($chunk)>20*1024*1024){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
+    curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_USERAGENT=>'QuantTrend/12.5.27 (personal research; cached public data)',CURLOPT_ENCODING=>'',CURLOPT_HEADERFUNCTION=>function($c,$line)use(&$headers){$pair=explode(':',$line,2);if(count($pair)===2)$headers[strtolower(trim($pair[0]))]=trim($pair[1]);return strlen($line);},CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){if(strlen($body)+strlen($chunk)>20*1024*1024){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
     $ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
 }else{
     // No redirects, no compression, verified TLS, fixed HTTPS allowlist and bounded read.
     $context=stream_context_create([
         'http'=>['method'=>'GET','timeout'=>30,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,
-            'protocol_version'=>1.1,'header'=>"User-Agent: QuantTrend/12.5.26 (personal research; cached public data)\r\nAccept-Encoding: identity\r\n"],
+            'protocol_version'=>1.1,'header'=>"User-Agent: QuantTrend/12.5.27 (personal research; cached public data)\r\nAccept-Encoding: identity\r\n"],
         'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false,'SNI_enabled'=>true,'peer_name'=>$host]
     ]);
     $stream=@fopen($url,'rb',false,$context);
@@ -204,11 +234,11 @@ if(extension_loaded('curl')){
     }
 }
 $limited=$status===429||($isGdelt&&preg_match('/please limit requests|too many requests|one (?:request )?every (?:5|five) seconds/i',$body));
-if($limited){$strikes=min(5,(int)($state['strikes']??0)+1);$retry=$headers['retry-after']??'';$seconds=is_numeric($retry)?(float)$retry:max(0,(strtotime($retry)?:0)-time());$pause=max($seconds,min(1800,60*(2**($strikes-1))));$state['until']=microtime(true)+$pause;$state['strikes']=$strikes;remember($lock,$state);reply(429,'Anbieter-Abfragelimit. Zentrale Pause aktiv; kein erneuter Abruf vor '.gmdate('c',(int)ceil($state['until'])).'.',(int)ceil($pause));}
+if($limited){$retry=$headers['retry-after']??'';$seconds=is_numeric($retry)?(float)$retry:max(0,(strtotime($retry)?:0)-time());if($isYahoo){$shared=yahooProviderQuota($dir,$seconds);$state['until']=(float)$shared['until'];$state['strikes']=(int)$shared['strikes'];$pause=max(1,(int)ceil($state['until']-microtime(true)));}else{$strikes=min(5,(int)($state['strikes']??0)+1);$pause=max($seconds,min(1800,60*(2**($strikes-1))));$state['until']=microtime(true)+$pause;$state['strikes']=$strikes;}remember($lock,$state);reply(429,($isYahoo?'Yahoo-Providerlimit aktiv.':'Anbieter-Abfragelimit.') .' Zentrale Pause aktiv; kein erneuter Abruf vor '.gmdate('c',(int)ceil($state['until'])).'.',(int)ceil($pause));}
 if($ok===false||$status!==200||$body===''){$state['until']=microtime(true)+30;remember($lock,$state);reply(502,$tooLarge?'Anbieterantwort überschreitet 20 MB.':'Quelle derzeit nicht abrufbar'.($status?' (HTTP '.$status.')':' (Verbindung/Zeitlimit)').'.',30);}
 if($isGdelt){$j=json_decode($body,true);if(!is_array($j)||!isset($j['articles'])||!is_array($j['articles'])){$state['until']=microtime(true)+60;remember($lock,$state);reply(502,'GDELT liefert keine gültige Artikelliste.',60);}}
 $type='text/plain; charset=utf-8';$trim=ltrim($body);if(str_starts_with($trim,'{')||str_starts_with($trim,'['))$type='application/json; charset=utf-8';elseif(str_starts_with($trim,'<')){if(preg_match('/<(?:!doctype\\s+html|html)\\b/i',$trim))reply(502,'Anbieter liefert HTML statt Daten.');$type='application/xml; charset=utf-8';}
-$state['until']=0;$state['strikes']=0;remember($lock,$state);
+$state['until']=0;$state['strikes']=0;remember($lock,$state);if($isYahoo)yahooProviderQuota($dir,null,true,$quotaLastLimited);
 $data=['body'=>$body,'type'=>$type];$tmp=tempnam($dir,'write-');if($tmp!==false){chmod($tmp,0600);if(file_put_contents($tmp,json_encode($data,JSON_INVALID_UTF8_SUBSTITUTE))!==false)rename($tmp,$cache);else @unlink($tmp);}
 // Bounded cleanup of expired cache entries; locks are never removed.
 if(random_int(1,20)===1){$n=0;foreach(glob($dir.'/*.json')?:[] as $old){if(++$n>200)break;if(time()-(int)filemtime($old)>86400)@unlink($old);}}

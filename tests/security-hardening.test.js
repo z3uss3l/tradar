@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const relay=fs.readFileSync('relay.php','utf8');
+const sync=fs.readFileSync('state-sync.php','utf8');
 const events=fs.readFileSync('events.php','utf8');
 const bridge=fs.readFileSync('quanttrend_bridge.py','utf8');
 const html=fs.readFileSync('index.html','utf8');
@@ -107,9 +108,22 @@ test('Apache production image emits baseline security headers and hides server d
  assert.match(docker,/Header always set Permissions-Policy/);
 });
 
+
+test('Relay teilt Yahoo-429-Backoff host- und symbolübergreifend und schützt den Cache',()=>{
+ assert.match(relay,/function yahooProviderQuota\(string \$dir, \?float \$retryAfter=null, bool \$reset=false, \?float \$expectedLastLimited=null\): array/);
+ assert.match(relay,/Yahoo-Providerlimit aktiv/);
+ assert.match(relay,/is_link\(\$dir\)/);
+ assert.match(relay,/\(\$cachePermissions&0777\)!==0700/);
+});
+test('State sync begrenzt Request-Reads und erzwingt isolierten privaten Speicher',()=>{
+ assert.match(sync,/stream_get_contents\(\$input, \$maxBytes \+ 65537\)/);
+ assert.match(sync,/function qt_storage_dir_is_unsafe\(string \$path, string \$docRoot\): bool/);
+ assert.match(sync,/is_link\(\$dir\)/);
+ assert.match(sync,/\(\$permissions & 0777\) !== 0700/);
+});
 test('Dashboard, relay, bridge and documentation use the same release version',()=>{
- assert.match(html,/12\.5\.26/);
- assert.match(relay,/QuantTrend\/12\.5\.26/);
- assert.match(bridge,/12\.5\.26/);
- assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.26/);
+ assert.match(html,/12\.5\.27/);
+ assert.match(relay,/QuantTrend\/12\.5\.27/);
+ assert.match(bridge,/12\.5\.27/);
+ assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.27/);
 });

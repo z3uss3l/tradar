@@ -23,6 +23,22 @@ function qt_reply(int $status, array $body): never {
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
+function qt_storage_dir_is_unsafe(string $path, string $docRoot): bool {
+    $temporaryRoots = array_filter([
+        '/tmp', '/var/tmp', realpath(sys_get_temp_dir()) ?: sys_get_temp_dir()
+    ]);
+    foreach ($temporaryRoots as $root) {
+        $root = rtrim($root, DIRECTORY_SEPARATOR);
+        if ($path === $root) return true;
+    }
+    if ($path === DIRECTORY_SEPARATOR || in_array($path, ['/var','/home','/root'], true)) return true;
+    if ($docRoot !== '') {
+        $root = rtrim($docRoot, DIRECTORY_SEPARATOR);
+        if ($path === $root || str_starts_with($path, $root.DIRECTORY_SEPARATOR)
+            || str_starts_with($root, rtrim($path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)) return true;
+    }
+    return false;
+}
 function qt_config(): array {
     $usersRaw = getenv('QUANTTREND_SYNC_USERS') ?: '';
     $dir = getenv('QUANTTREND_SYNC_DIR') ?: '';
@@ -37,14 +53,17 @@ function qt_config(): array {
         }
     }
     $docRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '';
+    if (is_link($dir)) qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis darf kein symbolischer Link sein.']);
     $resolved = realpath($dir);
-    if ($resolved !== false && $docRoot !== '' && ($resolved === $docRoot || str_starts_with($resolved, rtrim($docRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR))) {
+    if ($resolved !== false && qt_storage_dir_is_unsafe($resolved, $docRoot)) {
         qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis liegt innerhalb des öffentlich erreichbaren DocumentRoot.']);
     }
     if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) qt_reply(503, ['ok'=>false,'error'=>'Privates JSON-Speicherverzeichnis kann nicht angelegt werden.']);
-    @chmod($dir, 0700);
+    if (!@chmod($dir, 0700)) qt_reply(503, ['ok'=>false,'error'=>'Private Berechtigungen für das JSON-Speicherverzeichnis können nicht gesetzt werden.']);
     $resolved = realpath($dir);
-    if ($resolved === false || ($docRoot !== '' && ($resolved === $docRoot || str_starts_with($resolved, rtrim($docRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)))) {
+    $permissions = $resolved !== false ? @fileperms($resolved) : false;
+    if ($resolved === false || qt_storage_dir_is_unsafe($resolved, $docRoot)
+        || $permissions === false || ($permissions & 0777) !== 0700) {
         qt_reply(503, ['ok'=>false,'error'=>'JSON-Speicherverzeichnis ist nicht sicher außerhalb des DocumentRoot.']);
     }
     return [$users, $resolved];
@@ -170,7 +189,10 @@ if ($method === 'GET') {
     }
 }
 
-$raw = file_get_contents('php://input');
+$input = fopen('php://input', 'rb');
+if ($input === false) qt_reply(400, ['ok'=>false,'error'=>'Sync-Anfrage kann nicht gelesen werden.']);
+$raw = stream_get_contents($input, $maxBytes + 65537);
+fclose($input);
 if (!is_string($raw) || strlen($raw) > $maxBytes + 65536) qt_reply(413, ['ok'=>false,'error'=>'Sync-Anfrage überschreitet 32 MiB.']);
 $request = json_decode($raw, true);
 if (!is_array($request) || !isset($request['schema'],$request['expectedRevision'],$request['payload'],$request['digest'])

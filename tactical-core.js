@@ -163,6 +163,7 @@
   }
   function scoreOpportunity(input,config={}){
     const cfg={...DEFAULTS,...config},veto=[];
+    if(!input?.instrument)veto.push("Instrumentenidentität fehlt; Opportunity-Scoring wird fail-closed abgebrochen.");
     const data=assessDataQuality({...input,instrumentType:input&&input.instrumentType||(input&&input.instrument&&input.instrument.type),config:cfg});
     veto.push(...data.reasons);
     const s=input&&input.signals||{};
