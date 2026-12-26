@@ -12,6 +12,8 @@ import hashlib
 import io
 import json
 import math
+import os
+import threading
 import re
 import sys
 import time
@@ -19,13 +21,26 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from urllib.request import HTTPRedirectHandler, build_opener
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-USER_AGENT = "QuantTrendLocalBridge/12.5.29 (+localhost; read-only)"
+def _read_version() -> str:
+    try:
+        version = (Path(__file__).resolve().parent / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "dev"
+    return version if re.fullmatch(r"\d+\.\d+\.\d+", version) else "dev"
+
+
+VERSION = _read_version()
+USER_AGENT = f"QuantTrendLocalBridge/{VERSION} (+localhost; read-only)"
+TTL_SECONDS = int(os.environ.get("QUANTTREND_BRIDGE_TTL", "3600"))
+MAX_STALE_SECONDS = int(os.environ.get("QUANTTREND_BRIDGE_MAX_STALE", str(7 * 86400)))
+DAILY_LIMIT = int(os.environ.get("QUANTTREND_BRIDGE_DAILY", "300"))
 MAX_BODY = 16 * 1024 * 1024
 ASSET_SYMBOLS = {
     "SPY": {"yahoo": "SPY", "stooq": "spy.us"},
@@ -57,7 +72,7 @@ SYMBOL_RE = re.compile(r"^[A-Za-z0-9.^=_-]{1,32}$")
 
 
 def allowed_origin(origin: str) -> bool:
-    if origin == "https://trade.erdgebunden.de":
+    if origin in ("https://trade.erdgebunden.de", "https://quanttrend-tradar-preview.onrender.com"):
         return True
     match = re.fullmatch(r"http://(?:localhost|127\.0\.0\.1):(\d{1,5})", origin)
     if not match:
@@ -155,9 +170,9 @@ def validate_bars(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def yahoo_bars(symbol: str, adjusted: bool) -> tuple[list[dict[str, Any]], str]:
+def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict[str, Any]], str]:
     encoded = urllib.parse.quote(symbol, safe="")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range=5y&interval=1d&events=div%2Csplits"
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range={span}&interval=1d&events=div%2Csplits"
     payload = json.loads(fetch_url(url).decode("utf-8"))
     chart = payload.get("chart") or {}
     if chart.get("error"):
@@ -192,9 +207,11 @@ def yahoo_bars(symbol: str, adjusted: bool) -> tuple[list[dict[str, Any]], str]:
     return validate_bars(rows), "adjusted" if adjusted else "unknown"
 
 
-def stooq_bars(symbol: str) -> tuple[list[dict[str, Any]], str]:
+def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, Any]], str]:
     encoded = urllib.parse.quote(symbol.lower(), safe=".")
     url = f"https://stooq.com/q/d/l/?s={encoded}&i=d"
+    if since is not None:
+        url += f"&d1={since:%Y%m%d}&d2={datetime.now(timezone.utc):%Y%m%d}"
     text = fetch_url(url).decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(text))
     if not reader.fieldnames or not {"Date", "Open", "High", "Low", "Close"}.issubset(reader.fieldnames):
@@ -227,8 +244,192 @@ def data_flags(bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return flags
 
 
+
+# Persistent cache and provider budgets. Stale data is exposed only as an explicit
+# diagnostic fallback; the browser refuses to install it into the active dataset.
+_io_lock = threading.RLock()
+_key_locks: dict[str, threading.Lock] = {}
+_key_locks_guard = threading.Lock()
+
+
+def cache_dir() -> Path:
+    raw = os.environ.get("QUANTTREND_BRIDGE_CACHE") or (Path.home() / ".cache" / "quanttrend-bridge")
+    path = Path(raw).expanduser()
+    if path.is_symlink():
+        raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.is_symlink():
+        raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
+    path.chmod(0o700)
+    return path.resolve()
+
+
+def _key_lock(key: str) -> threading.Lock:
+    with _key_locks_guard:
+        return _key_locks.setdefault(key, threading.Lock())
+
+
+def _canonical_bars(bars: list[dict[str, Any]]) -> bytes:
+    return json.dumps(bars, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+def _atomic_write(path: Path, payload: dict[str, Any]) -> None:
+    temporary = path.with_name(path.name + f".tmp.{os.getpid()}.{threading.get_ident()}")
+    try:
+        temporary.write_text(json.dumps(payload, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+        temporary.chmod(0o600)
+        os.replace(temporary, path)
+        path.chmod(0o600)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def cache_load(key: str) -> dict[str, Any] | None:
+    path = cache_dir() / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or record.get("schema") != 1:
+            return None
+        fetched_at = record.get("fetched_at")
+        if not isinstance(fetched_at, (int, float)) or not math.isfinite(fetched_at):
+            return None
+        if record.get("basis") not in ("unknown", "adjusted", "raw"):
+            return None
+        bars = validate_bars(record.get("bars"))
+        if len(bars) != len(record["bars"]):
+            return None
+        digest = hashlib.sha256(_canonical_bars(bars)).hexdigest()
+        if digest != record.get("sha256"):
+            return None
+        return {**record, "bars": bars}
+    except (OSError, ValueError, TypeError, KeyError, BridgeError):
+        return None
+
+
+def cache_store(key: str, record: dict[str, Any]) -> None:
+    bars = validate_bars(record["bars"])
+    if record.get("basis") not in ("unknown", "adjusted", "raw"):
+        raise BridgeError("Unbekannte Preisbasis für Bridge-Cache.")
+    payload = {
+        "schema": 1,
+        "fetched_at": float(record["fetched_at"]),
+        "basis": record["basis"],
+        "bars": bars,
+        "sha256": hashlib.sha256(_canonical_bars(bars)).hexdigest(),
+    }
+    path = cache_dir() / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+    with _io_lock:
+        _atomic_write(path, payload)
+
+
+def take_quota(provider: str) -> bool:
+    path = cache_dir() / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
+    with _io_lock:
+        try:
+            used = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(used, dict):
+                raise ValueError("invalid quota record")
+        except FileNotFoundError:
+            used = {}
+        except (OSError, ValueError) as exc:
+            raise BridgeError("Bridge-Providerkontingent ist beschädigt; Fail-Closed.") from exc
+        current = used.get(provider, 0)
+        if not isinstance(current, int) or current < 0:
+            raise BridgeError("Bridge-Providerkontingent ist ungültig; Fail-Closed.")
+        if current >= DAILY_LIMIT:
+            return False
+        used[provider] = current + 1
+        _atomic_write(path, used)
+        for old in cache_dir().glob("quota-*.json"):
+            if old != path:
+                old.unlink(missing_ok=True)
+        return True
+
+
+def delta_span(gap_days: int) -> str | None:
+    for limit, span in ((25, "1mo"), (85, "3mo"), (170, "6mo"), (350, "1y")):
+        if gap_days <= limit:
+            return span
+    return None
+
+
+def merge_delta(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    old_by_date = {bar["date"]: bar for bar in old}
+    overlap = 0
+    for bar in new:
+        previous = old_by_date.get(bar["date"])
+        if previous is None:
+            continue
+        overlap += 1
+        for field in ("open", "high", "low", "close"):
+            left, right = float(previous[field]), float(bar[field])
+            if not math.isfinite(left) or not math.isfinite(right):
+                return None
+            if abs(left - right) / max(abs(left), abs(right), 1e-12) > 0.005:
+                return None
+    if overlap < 2:
+        return None
+    merged = dict(old_by_date)
+    merged.update({bar["date"]: bar for bar in new})
+    try:
+        return validate_bars([merged[d] for d in sorted(merged)])
+    except BridgeError:
+        return None
+
+
+def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any], dict[str, Any]]:
+    key = f"{provider}|{symbol}|{int(adjusted)}"
+    with _key_lock(key):
+        record = cache_load(key)
+        now = time.time()
+        age = None if record is None else max(0.0, now - float(record["fetched_at"]))
+        if record is not None and age <= TTL_SECONDS:
+            return record, {"status": "hit", "age_seconds": round(age)}
+        stale_ok = record is not None and age <= MAX_STALE_SECONDS
+
+        def serve_stale(reason: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            return record, {"status": "stale", "age_seconds": round(age or 0), "stale_reason": reason}  # type: ignore[return-value]
+
+        def full_refresh() -> tuple[list[dict[str, Any]], str]:
+            if not take_quota(provider):
+                raise BridgeError("Tageskontingent erreicht.")
+            return yahoo_bars(symbol, adjusted) if provider == "yahoo" else stooq_bars(symbol)
+
+        try:
+            bars: list[dict[str, Any]] | None = None
+            basis = record["basis"] if record else "unknown"
+            status = "miss"
+            if record is not None and not adjusted:
+                last = date.fromisoformat(record["bars"][-1]["date"])
+                gap = max(0, (datetime.now(timezone.utc).date() - last).days)
+                span = delta_span(gap) if provider == "yahoo" else ("delta" if gap <= 350 else None)
+                if span is not None:
+                    if not take_quota(provider):
+                        raise BridgeError("Tageskontingent erreicht.")
+                    if provider == "yahoo":
+                        recent, new_basis = yahoo_bars(symbol, False, span)
+                    else:
+                        recent, new_basis = stooq_bars(symbol, last - timedelta(days=10))
+                    if new_basis == basis:
+                        bars = merge_delta(record["bars"], recent)
+                    if bars is not None:
+                        status = "delta"
+            if bars is None:
+                bars, basis = full_refresh()
+                status = "miss"
+            new_record = {"fetched_at": time.time(), "basis": basis, "bars": bars}
+            cache_store(key, new_record)
+            return cache_load(key) or new_record, {"status": status, "age_seconds": 0}
+        except (BridgeError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+            if stale_ok:
+                return serve_stale(str(exc))
+            if isinstance(exc, BridgeError):
+                raise
+            raise BridgeError(f"Providerdaten konnten nicht sicher verarbeitet werden: {exc}") from exc
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "QuantTrendBridge/12.5.29"
+    server_version = f"QuantTrendBridge/{VERSION}"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         sys.stderr.write("[QuantTrendBridge] " + (fmt % args) + "\n")
@@ -256,6 +457,10 @@ class Handler(BaseHTTPRequestHandler):
         if not allowed_host(self.headers.get("Host", ""), self.server.server_port):
             self.send_json(421, {"error": "Host-Header ist für die Loopback-Bridge nicht freigegeben."})
             return
+        origin = self.headers.get("Origin", "")
+        if origin and not allowed_origin(origin):
+            self.send_json(403, {"error": "Origin ist für die Loopback-Bridge nicht freigegeben."})
+            return
         self.send_response(204)
         self.cors()
         self.end_headers()
@@ -264,9 +469,13 @@ class Handler(BaseHTTPRequestHandler):
         if not allowed_host(self.headers.get("Host", ""), self.server.server_port):
             self.send_json(421, {"error": "Host-Header ist für die Loopback-Bridge nicht freigegeben."})
             return
+        origin = self.headers.get("Origin", "")
+        if origin and not allowed_origin(origin):
+            self.send_json(403, {"error": "Origin ist für die Loopback-Bridge nicht freigegeben."})
+            return
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path == "/health":
-            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.29", "bind": HOST})
+            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": VERSION, "bind": HOST})
             return
         if parsed.path != "/bars":
             self.send_json(404, {"error": "Unbekannter Endpunkt. Verfügbar: /health und /bars."})
@@ -290,7 +499,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Adjusted OHLC ist nur für Yahoo verfügbar."})
             return
         try:
-            bars, basis = yahoo_bars(symbol, adjusted) if provider == "yahoo" else stooq_bars(symbol)
+            record, cache = get_bars(provider, symbol, adjusted)
+            bars, basis = record["bars"], record["basis"]
             canonical = json.dumps(bars, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
             self.send_json(200, {
                 "asset": asset,
@@ -299,7 +509,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bars": bars,
                 "flags": data_flags(bars),
                 "sha256": hashlib.sha256(canonical).hexdigest(),
-                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "retrieved_at": datetime.fromtimestamp(record["fetched_at"], timezone.utc).isoformat(),
+                "cache": cache,
             })
         except (BridgeError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             self.send_json(502, {"error": str(exc)})
@@ -313,7 +524,7 @@ def main() -> int:
         parser.error("Port muss zwischen 1024 und 65535 liegen.")
     server = ThreadingHTTPServer((HOST, args.port), Handler)
     server.daemon_threads = True
-    print(f"QuantTrend Local Bridge 12.5.29 läuft ausschließlich auf http://{HOST}:{args.port}")
+    print(f"QuantTrend Local Bridge {VERSION} läuft ausschließlich auf http://{HOST}:{args.port}")
     print("Read-only: Yahoo Finance / Stooq. Beenden mit Ctrl+C.")
     try:
         server.serve_forever(poll_interval=0.5)
