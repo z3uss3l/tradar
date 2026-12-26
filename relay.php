@@ -179,7 +179,7 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
     rewind($handle);$state=json_decode((string)stream_get_contents($handle),true);
     if(!is_array($state))$state=[];
     if($reset && $expectedLastLimited!==null
-        && (int)($state['last_limited']??0)===$expectedLastLimited
+        && (float)($state['last_limited']??0)===$expectedLastLimited
         && (float)($state['until']??0)<=microtime(true)){$state['until']=0;$state['strikes']=0;}
     elseif($retryAfter!==null){
         $strikes=min(5,(int)($state['strikes']??0)+1);
