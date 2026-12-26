@@ -1,0 +1,45 @@
+name: One-time cleanup of obsolete branches
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    if: github.event.head_commit.message == 'chore: one-time cleanup obsolete branches after 12.5.34 merge'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify merged release and absence of open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_RELEASE_MERGE: ece81146fbbb5f0545376927917e10be5ff458f5
+        run: |
+          set -euo pipefail
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=100 origin main
+          git merge-base --is-ancestor "$EXPECTED_RELEASE_MERGE" FETCH_HEAD
+
+          open_prs="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq 'length')"
+          if [[ "$open_prs" != "0" ]]; then
+            echo "Refusing branch cleanup: ${open_prs} open pull request(s) remain."
+            exit 1
+          fi
+
+          mapfile -t branches < <(gh api "repos/${GITHUB_REPOSITORY}/branches?per_page=100" --jq '.[].name')
+          deleted=0
+          for branch in "${branches[@]}"; do
+            [[ "$branch" == "main" ]] && continue
+            echo "Deleting refs/heads/$branch"
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/$branch"
+            deleted=$((deleted + 1))
+          done
+
+          remaining="$(gh api "repos/${GITHUB_REPOSITORY}/branches?per_page=100" --jq '[.[] | select(.name != "main")] | length')"
+          echo "Deleted $deleted non-main branch(es); remaining non-main branches: $remaining"
+          [[ "$remaining" == "0" ]]
