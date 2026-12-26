@@ -138,6 +138,7 @@ test('Dashboard, relay, bridge and documentation use the same release version',(
 test('Relay cache reads reject symlinks, oversized files and unapproved content types',()=>{
  assert.match(relay,/if\(is_link\(\$file\)\|\|!is_file\(\$file\)\)return null/);
  assert.match(relay,/\$size>20\*1024\*1024\+65536/);
+ assert.match(relay,/\$modified>\$now\+60/);
  assert.match(relay,/application\/json; charset=utf-8/);
  assert.match(relay,/function writeLockedJson/);
  assert.match(relay,/Yahoo-Quota-Sperre enthält ungültige Werte; Fail-Closed/);
