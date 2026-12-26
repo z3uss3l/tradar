@@ -1,8 +1,8 @@
-# QuantTrend 12.5.29
+# QuantTrend 12.5.30
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.29
+**Aktueller Main-Stand:** 12.5.30
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -35,6 +35,10 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 | `tests/` | automatisierte Engine-, UI-, Datenrouting-, Persistenz- und PHP-Tests |
 | `docs/` | Architektur, Betrieb, Testberichte und archivierte Entwicklungsunterlagen |
 
+## Lokale Bridge: Cache, Aktualisierung und Datenfrische
+
+Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjustierte Reihen inkrementelle Aktualisierungen mit überlappender Historie aus. Stimmen mindestens zwei überlappende Bars nicht in ihren OHLC-Werten überein, wird die Delta-Aktualisierung verworfen und die vollständige Historie neu geladen. Adjustierte Yahoo-Reihen werden wegen rückwirkender Corporate-Action-Anpassungen stets vollständig neu geladen. Provider-Kontingente werden pro UTC-Tag lokal geführt. Ein Cache-Fallback wird im Antwortobjekt explizit als `stale` markiert; die Browseroberfläche lehnt solche Daten vor Installation und Training ab. Der PHP-Relay gibt weiterhin keine abgelaufenen Cache-Antworten als aktuelle Marktdaten aus.
+
 ## Marktdatenversorgung und Mindesthistorie
 
 Die drei priorisierten ETFs benötigen mindestens 500 abgeschlossene Tagesbars. Die automatische Prioritätsroute überspringt Alpha Vantage im Free-Tier, weil `outputsize=compact` höchstens 100 Tagespunkte liefert. Twelve Data wird zuerst mit Börsensymbol und MIC abgefragt; der ISIN-Fallback verwendet das `symbol`-Feld und setzt freigeschalteten ISIN-Zugang voraus. Providerantworten unterhalb der Mindesthistorie werden nicht übernommen. Ein grüner CI-Lauf bestätigt keine Live-Datenverfügbarkeit; diese muss im Diagnoseprotokoll der Laufzeitumgebung nachgewiesen werden.
@@ -64,7 +68,7 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 
 ## Sicherheits- und Entscheidungsgrenze
 
-QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, validiert Provider-URLs und verfolgt keine Redirects; der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider. Das Apache-Image ergänzt grundlegende Response-Security-Header. Die State-Synchronisierung berücksichtigt bei Same-Origin-Prüfungen das vom TLS-terminierenden Proxy gesetzte öffentliche Schema und den öffentlichen Port. Der Relay teilt Yahoo-429-Backoff host- und symbolübergreifend, schützt sein Cache-Verzeichnis gegen Symlinks und erzwingt private Berechtigungen. Die State-Synchronisierung begrenzt bereits das Einlesen des Request-Bodys, lehnt unsichere Speicherpfade ab und prüft Modus 0700. Tactical-Opportunity-Scoring bleibt ohne vollständige Instrumentenidentität gesperrt; ungültige Kalenderdaten werden in der Event-Analyse nicht normalisiert.
+QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, validiert Host, Origin und Provider-URLs und verfolgt keine Redirects; der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider. Das Apache-Image ergänzt grundlegende Response-Security-Header. Die State-Synchronisierung berücksichtigt bei Same-Origin-Prüfungen das vom TLS-terminierenden Proxy gesetzte öffentliche Schema und den öffentlichen Port. Der Relay teilt Yahoo-429-Backoff host- und symbolübergreifend, schützt sein Cache-Verzeichnis gegen Symlinks und erzwingt private Berechtigungen. Die State-Synchronisierung begrenzt bereits das Einlesen des Request-Bodys, lehnt unsichere Speicherpfade ab und prüft Modus 0700. Tactical-Opportunity-Scoring bleibt ohne vollständige Instrumentenidentität gesperrt; ungültige Kalenderdaten werden in der Event-Analyse nicht normalisiert.
 
 ### Relay-Diagnose
 

@@ -1,0 +1,106 @@
+"""Offline tests for local bridge cache, incremental refresh and freshness guards."""
+import os
+import sys
+import tempfile
+import time
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest import mock
+
+TMP = tempfile.mkdtemp(prefix="qt-bridge-test-")
+os.environ["QUANTTREND_BRIDGE_CACHE"] = TMP
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import quanttrend_bridge as B
+
+
+def bars(start, count, base=100.0):
+    rows, day, i = [], start, 0
+    while len(rows) < count:
+        if day.weekday() < 5:
+            close = base + i * 0.1
+            rows.append({"date": day.isoformat(), "open": close, "high": close + 1,
+                         "low": close - 1, "close": close, "volume": 1000.0})
+            i += 1
+        day += timedelta(days=1)
+    return rows
+
+
+class BridgeCacheTests(unittest.TestCase):
+    def setUp(self):
+        for item in Path(TMP).glob("*"):
+            if item.is_file():
+                item.unlink()
+        B.TTL_SECONDS = 3600
+        B.MAX_STALE_SECONDS = 7 * 86400
+        B.DAILY_LIMIT = 300
+
+    def test_fresh_cache_skips_provider(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown")) as fetch:
+            B.get_bars("yahoo", "SPY", False)
+            _, meta = B.get_bars("yahoo", "SPY", False)
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(meta["status"], "hit")
+
+    def test_incremental_refresh_requires_ohlc_overlap(self):
+        old = bars(date.today() - timedelta(days=100), 65)
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "bars": old})
+        last = date.fromisoformat(old[-1]["date"])
+        recent = old[-8:] + bars(last + timedelta(days=1), 4, old[-1]["close"] + 0.1)
+        with mock.patch.object(B, "yahoo_bars", return_value=(recent, "unknown")) as fetch:
+            record, meta = B.get_bars("yahoo", "SPY", False)
+        self.assertEqual(meta["status"], "delta")
+        self.assertIn(fetch.call_args.args[2], ("1mo", "3mo", "6mo", "1y"))
+        self.assertEqual(len(record["bars"]), len(old) + 4)
+
+    def test_overlap_mismatch_forces_full_refresh(self):
+        old = bars(date.today() - timedelta(days=100), 65)
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "bars": old})
+        rebased = [{**b, "open": b["open"] / 2, "high": b["high"] / 2,
+                    "low": b["low"] / 2, "close": b["close"] / 2} for b in old[-8:]]
+        calls = []
+        def fake(symbol, adjusted, span="5y"):
+            calls.append(span)
+            return (rebased, "unknown") if span != "5y" else (bars(date.today() - timedelta(days=220), 140), "unknown")
+        with mock.patch.object(B, "yahoo_bars", side_effect=fake):
+            record, meta = B.get_bars("yahoo", "SPY", False)
+        self.assertEqual(calls[-1], "5y")
+        self.assertEqual(meta["status"], "miss")
+        self.assertGreater(len(record["bars"]), len(old))
+
+    def test_adjusted_series_always_refetches_full_history(self):
+        old = bars(date.today() - timedelta(days=100), 65)
+        B.cache_store("yahoo|SPY|1", {"fetched_at": time.time() - 7200, "basis": "adjusted", "bars": old})
+        with mock.patch.object(B, "yahoo_bars", return_value=(old, "adjusted")) as fetch:
+            B.get_bars("yahoo", "SPY", True)
+        self.assertEqual(fetch.call_args.args, ("SPY", True))
+
+    def test_quota_fallback_is_explicitly_stale(self):
+        old = bars(date.today() - timedelta(days=100), 65)
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "bars": old})
+        B.DAILY_LIMIT = 0
+        _, meta = B.get_bars("yahoo", "SPY", False)
+        self.assertEqual(meta["status"], "stale")
+        self.assertIn("Tageskontingent", meta["stale_reason"])
+
+    def test_quota_without_cache_fails_closed(self):
+        B.DAILY_LIMIT = 0
+        with self.assertRaises(B.BridgeError):
+            B.get_bars("stooq", "spy.us", False)
+
+    def test_corrupt_cache_is_rejected(self):
+        import hashlib
+        cache = B.cache_dir() / (hashlib.sha256(b"yahoo|SPY|0").hexdigest() + ".json")
+        cache.write_text('{"schema":1,"fetched_at":9999999999,"basis":"unknown","bars":[],"sha256":"bad"}')
+        self.assertIsNone(B.cache_load("yahoo|SPY|0"))
+
+    def test_only_explicitly_allowed_origins_pass(self):
+        self.assertTrue(B.allowed_origin("https://trade.erdgebunden.de"))
+        self.assertTrue(B.allowed_origin("https://quanttrend-tradar-preview.onrender.com"))
+        self.assertFalse(B.allowed_origin("https://evil.example"))
+        self.assertFalse(B.allowed_origin("null"))
+
+
+if __name__ == "__main__":
+    unittest.main()

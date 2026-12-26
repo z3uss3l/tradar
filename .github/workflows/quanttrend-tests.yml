@@ -35,6 +35,7 @@ jobs:
         run: |
           for file in tests/*.js; do node --check "$file"; done
           node --test tests/dashboard-script-syntax.test.js
+          node --test tests/version-consistency.test.js
       - name: Relay and local bridge security regression tests
         run: |
           node --test tests/security-hardening.test.js
