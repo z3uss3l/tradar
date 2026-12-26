@@ -2361,6 +2361,7 @@ function renderDataPreflight(){
 }
 function renderMarketHealth(){if(!$('marketStatus'))return;let set=active(),health=state.marketHealth?.[state.asset],daysOld=set?Math.max(0,Math.floor((Date.now()-Date.parse(set.bars.at(-1).date))/864e5)):null,live=!!set?.fingerprint&&health?.mode==='live'&&sessionMarketFetches.get(state.asset)===set?.fingerprint,modeLabel=health?.mode==='loading'?'⟳ Aktualisierung':set?.snapshotRetrievedAt?'○ Snapshot (kein Live)':live?'● Live-Abruf':set?.source?.startsWith('Import ')?'○ Dateiimport (kein Live)':'○ Cache';$('marketStatus').textContent=set?`${modeLabel} · ${set.source} · letzter Kurstag ${set.bars.at(-1).date} · ${daysOld} Kalendertage alt. ${health?.error||''}`:'Keine geprüften Kursdaten. Online laden oder Datei importieren. '+(health?.error||'');$('marketStatus').className='notice '+(daysOld!==null&&daysOld>30?'warn':live?'ok':'');$('marketAccess').textContent=marketAccessHints().join(' ');$('marketAccess').classList.toggle('hidden',!$('marketAccess').textContent);$('marketAttempts').textContent=(health?.attempts||[]).map(a=>`${a.provider}: ${a.status}`).join('\n');marketLinks()}
 function sameMarketSeries(set,route){return !!set&&set.source===route.source&&(set.basis===route.basis||(route.p==='yahoo'&&route.basis==='unknown'&&['adjusted','unknown'].includes(set.basis)))}
+function marketBasisCompatible(current,incoming){return current?.basis!=='adjusted'||incoming==='adjusted'}
 function marketDataFresh(set,maxAgeDays=4){
  const last=set?.bars?.at(-1)?.date;if(!last)return false;
  const age=(Date.now()-Date.parse(last+'T23:59:59Z'))/864e5;
@@ -2417,6 +2418,7 @@ async function loadMarket(options={}){
    h.attempts.push(entry);renderMarketHealth();
    try{
     let data=await fetchText(route.url,route.json),raw=route.parse(data),basis=raw.__quanttrendBasis||route.basis,timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset),checked=validateBars(raw,timezone);
+    if(!marketBasisCompatible(state.sets[asset],basis))throw Error('Provider liefert keine bestätigte Adjustierung; die vorhandene adjustierte Kursreihe bleibt erhalten.');
     if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
     let current=state.sets[asset],compatible=current&&current.source===route.source&&current.basis===basis;
     if(route.incremental&&current){
