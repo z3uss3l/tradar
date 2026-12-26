@@ -2364,6 +2364,13 @@ function marketDataFresh(set,maxAgeDays=4){
  const age=(Date.now()-Date.parse(last+'T23:59:59Z'))/864e5;
  return Number.isFinite(age)&&age>=-1&&age<=maxAgeDays;
 }
+function validateFullBackfillCoverage(oldBars,newBars){
+ if(!Array.isArray(oldBars)||!oldBars.length||!Array.isArray(newBars)||!newBars.length)return {ok:false,missing:oldBars?.length||0,reason:'Alter oder neuer Datenbestand ist leer oder ungültig.'};
+ const dates=new Set(newBars.map(bar=>bar?.date).filter(date=>typeof date==='string'));
+ const missing=oldBars.filter(bar=>!dates.has(bar?.date)).map(bar=>bar?.date);
+ const covered=newBars[0].date<=oldBars[0].date&&newBars.at(-1).date>=oldBars.at(-1).date;
+ return {ok:covered&&missing.length===0,missing:missing.length,reason:!covered?'Historischer Anfang oder letzter Bestandstag fehlt.':missing.length?'Fehlende bestehende Handelstage: '+missing.slice(0,5).join(', '):null};
+}
 function validateIncrementalOverlap(oldBars,newBars,tolerance=.005,minimumOverlap=2){
  if(!Array.isArray(oldBars)||!Array.isArray(newBars)||!Number.isFinite(tolerance)||tolerance<0||!Number.isSafeInteger(minimumOverlap)||minimumOverlap<1)return {ok:false,overlap:0,reason:'Ungültige Überlappungsprüfung.'};
  const oldByDate=new Map(oldBars.map(bar=>[bar.date,bar]));let overlap=0;
@@ -2419,9 +2426,8 @@ async function loadMarket(options={}){
       basis=raw.__quanttrendBasis||route.basis;timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset);checked=validateBars(raw,timezone);
       if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
       current=state.sets[asset];compatible=current&&current.source===route.source&&current.basis===basis;
-      const fullCoverage=!!current&&Array.isArray(current.bars)&&current.bars.length>0&&checked.bars.length>=current.bars.length&&
-       checked.bars[0].date<=current.bars[0].date&&checked.bars.at(-1).date>=current.bars.at(-1).date;
-      if(!fullCoverage)throw Error('Vollständiger Backfill deckt den bestehenden Datenbestand nicht vollständig ab; keine gemischte Kursreihe installiert.');
+      const coverage=validateFullBackfillCoverage(current?.bars,checked.bars);
+      if(!coverage.ok)throw Error('Vollständiger Backfill deckt den bestehenden Datenbestand nicht vollständig ab ('+coverage.reason+'); keine gemischte Kursreihe installiert.');
       forceReplace=true;
      }
     }
