@@ -122,8 +122,8 @@ test('State sync begrenzt Request-Reads und erzwingt isolierten privaten Speiche
  assert.match(sync,/\(\$permissions & 0777\) !== 0700/);
 });
 test('Dashboard, relay, bridge and documentation use the same release version',()=>{
- assert.match(html,/12\.5\.26/);
- assert.match(relay,/QuantTrend\/12\.5\.26/);
- assert.match(bridge,/12\.5\.26/);
- assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.26/);
+ assert.match(html,/12\.5\.27/);
+ assert.match(relay,/QuantTrend\/12\.5\.27/);
+ assert.match(bridge,/12\.5\.27/);
+ assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.27/);
 });
