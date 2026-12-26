@@ -143,3 +143,23 @@ test('Research Lab Worker runtime errors are prevented and settled exactly once'
  assert.equal(h.counts().saveCalls,2);
  assert.equal(worker.terminated,true);
 });
+
+test('Research Lab recovers malformed persisted containers while retaining their raw values',async()=>{
+ const h=harness();h.state.researchLab='corrupt-research-state';
+ const worker=await start(h);
+ assert.equal(h.state.researchLabCorruptBackup,'corrupt-research-state');
+ assert.equal(Array.isArray(h.state.researchLab.runs),true);
+ assert.equal(h.state.researchLab.runs.length,1);
+ await h.context.window.__QT_RESEARCH_LAB__.stop();
+ await h.flush();
+ assert.equal(h.state.researchLab.runs[0].status,'cancelled');
+ assert.equal(worker.terminated,true);
+});
+
+test('Research Lab preserves malformed optional collections for recovery and remains renderable',async()=>{
+ const h=harness();h.state.researchLab.hypotheses={legacy:'kept'};h.state.researchLab.runs=[];
+ await h.flush();
+ h.context.window.__QT_RESEARCH_LAB__.render();
+ assert.deepEqual(h.state.researchLab.invalidHypotheses,{legacy:'kept'});
+ assert.deepEqual(Array.from(h.state.researchLab.hypotheses),[]);
+});
