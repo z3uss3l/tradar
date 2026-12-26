@@ -200,7 +200,15 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
     rewind($handle);$raw=stream_get_contents($handle,65537);
     if(!is_string($raw)||strlen($raw)>65536){flock($handle,LOCK_UN);fclose($handle);reply(503,'Yahoo-Quota-Sperre ist zu gross.');}
     $state=$raw===''?[]:json_decode($raw,true);
-    if(!is_array($state)){flock($handle,LOCK_UN);fclose($handle);reply(503,'Yahoo-Quota-Sperre ist beschädigt; Fail-Closed.');}
+    if(!is_array($state)||($state!==[]&&array_is_list($state))){
+        flock($handle,LOCK_UN);fclose($handle);reply(503,'Yahoo-Quota-Sperre ist beschädigt; Fail-Closed.');
+    }
+    $until=$state['until']??0.0;$strikes=$state['strikes']??0;$lastLimited=$state['last_limited']??0.0;
+    if(is_bool($until)||!is_numeric($until)||!is_finite((float)$until)||(float)$until<0
+        ||!is_int($strikes)||$strikes<0||$strikes>5
+        ||is_bool($lastLimited)||!is_numeric($lastLimited)||!is_finite((float)$lastLimited)||(float)$lastLimited<0){
+        flock($handle,LOCK_UN);fclose($handle);reply(503,'Yahoo-Quota-Sperre enthält ungültige Werte; Fail-Closed.');
+    }
     if($reset && $expectedLastLimited!==null
         && (float)($state['last_limited']??0)===$expectedLastLimited
         && (float)($state['until']??0)<=microtime(true)){$state['until']=0;$state['strikes']=0;}
