@@ -2419,7 +2419,7 @@ async function loadMarket(options={}){
       basis=raw.__quanttrendBasis||route.basis;timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset);checked=validateBars(raw,timezone);
       if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
       current=state.sets[asset];compatible=current&&current.source===route.source&&current.basis===basis;
-      const fullCoverage=checked.bars.length>=current.bars.length&&
+      const fullCoverage=!!current&&Array.isArray(current.bars)&&current.bars.length>0&&checked.bars.length>=current.bars.length&&
        checked.bars[0].date<=current.bars[0].date&&checked.bars.at(-1).date>=current.bars.at(-1).date;
       if(!fullCoverage)throw Error('Vollständiger Backfill deckt den bestehenden Datenbestand nicht vollständig ab; keine gemischte Kursreihe installiert.');
       forceReplace=true;
