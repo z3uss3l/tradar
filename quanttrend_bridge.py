@@ -92,6 +92,10 @@ class BridgeError(Exception):
     pass
 
 
+class BridgeStorageError(BridgeError):
+    pass
+
+
 class RejectRedirectHandler(HTTPRedirectHandler):
     """Provider redirects are rejected; the bridge never follows a new host or path."""
 
@@ -292,19 +296,19 @@ def cache_dir() -> Path:
     path = Path(raw).expanduser()
     try:
         if path.is_symlink():
-            raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
+            raise BridgeStorageError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
         if path.is_symlink():
             raise BridgeError("Bridge-Cache-Verzeichnis darf kein symbolischer Link sein.")
         path.chmod(0o700)
         resolved = path.resolve(strict=True)
         if not resolved.is_dir():
-            raise BridgeError("Bridge-Cache-Pfad ist kein Verzeichnis.")
+            raise BridgeStorageError("Bridge-Cache-Pfad ist kein Verzeichnis.")
         return resolved
     except BridgeError:
         raise
     except OSError as exc:
-        raise BridgeError(f"Bridge-Cache-Verzeichnis ist nicht verfügbar: {exc.strerror or exc}") from exc
+        raise BridgeStorageError(f"Bridge-Cache-Verzeichnis ist nicht verfügbar: {exc.strerror or exc}") from exc
 
 
 def _key_lock(key: str) -> threading.Lock:
@@ -598,6 +602,8 @@ class Handler(BaseHTTPRequestHandler):
                 "retrieved_at": datetime.fromtimestamp(record["fetched_at"], timezone.utc).isoformat(),
                 "cache": cache,
             })
+        except BridgeStorageError as exc:
+            self.send_json(503, {"error": str(exc)})
         except BridgeError as exc:
             self.send_json(502, {"error": str(exc)})
         except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
