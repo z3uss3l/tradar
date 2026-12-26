@@ -829,7 +829,7 @@ function backtest(b,ind,pred,cfg){
  const delay=cfg.executionDelay??0;
  if(!Number.isInteger(delay)||delay<0||delay>10)throw Error('Ungültige Ausführungsverzögerung.');
  const signals=new Map(pred.map(r=>[r.i+delay,r]));
- const start=pred[0]?.i+1,end=Math.min(pred.at(-1)?.i+cfg.h,b.length-1);
+ const start=pred[0]?.i+1,end=Math.min(pred.at(-1)?.i+delay+cfg.h,b.length-1);
  if(!Number.isSafeInteger(start)||start<1||!Number.isSafeInteger(end)||end<start)return null;
  const volSizing=cfg.volTarget===undefined?null:researchVolatility(b,20,cfg.annual);
  if(volSizing&&(!Number.isFinite(cfg.volTarget)||cfg.volTarget<=0||cfg.volTarget>1))throw Error('Ungültiges Volatilitätsbudget.');
