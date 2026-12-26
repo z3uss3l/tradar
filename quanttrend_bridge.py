@@ -342,6 +342,9 @@ def cache_load(key: str) -> dict[str, Any] | None:
 
 
 def cache_store(key: str, record: dict[str, Any]) -> None:
+    fetched_at = record.get('fetched_at')
+    if isinstance(fetched_at, bool) or not isinstance(fetched_at, (int, float)) or not math.isfinite(fetched_at) or fetched_at < 0 or fetched_at > time.time() + 60:
+        raise BridgeError('Ungültiger oder zukünftiger Zeitstempel für Bridge-Cache.')
     timezone_name = record.get('timezone')
     if not isinstance(timezone_name, str) or not timezone_name:
         raise BridgeError('Börsen-Zeitzone für Bridge-Cache fehlt.')
@@ -354,7 +357,7 @@ def cache_store(key: str, record: dict[str, Any]) -> None:
         raise BridgeError("Unbekannte Preisbasis für Bridge-Cache.")
     payload = {
         "schema": 1,
-        "fetched_at": float(record["fetched_at"]),
+        "fetched_at": float(fetched_at),
         "basis": record["basis"],
         "timezone": record["timezone"],
         "bars": bars,
@@ -445,7 +448,7 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
             status = "miss"
             if record is not None and not adjusted:
                 last = date.fromisoformat(record["bars"][-1]["date"])
-                gap = max(0, (datetime.now(timezone.utc).date() - last).days)
+                gap = max(0, (datetime.now(ZoneInfo(timezone_name)).date() - last).days)
                 span = delta_span(gap) if provider == "yahoo" else ("delta" if gap <= 350 else None)
                 if span is not None:
                     if not take_quota(provider):
