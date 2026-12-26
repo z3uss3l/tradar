@@ -169,7 +169,7 @@ $dir=$resolvedCacheDir;
 $key=hash('sha256',$url);$cache=$dir.'/'.$key.'.json';
 $ttl=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com','stooq.com'],true)?3600:
     (in_array($host,['news.google.com','www.deutschlandfunk.de','www.tagesschau.de'],true)?600:900);
-function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=false, ?int $expectedLastLimited=null): array {
+function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=false, ?float $expectedLastLimited=null): array {
     $path=$dir.'/yahoo-provider-quota.lock';
     if(is_link($path)) reply(503,'Yahoo-Quota-Sperre ist ungültig.');
     $handle=@fopen($path,'c+');
@@ -185,7 +185,7 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
         $strikes=min(5,(int)($state['strikes']??0)+1);
         $pause=max(max(0,$retryAfter),min(1800,60*(2**($strikes-1))));
         $state['until']=max((float)($state['until']??0),microtime(true)+$pause);
-        $state['strikes']=$strikes;$state['last_limited']=time();
+        $state['strikes']=$strikes;$state['last_limited']=microtime(true);
     }
     rewind($handle);ftruncate($handle,0);fwrite($handle,json_encode($state));fflush($handle);
     flock($handle,LOCK_UN);fclose($handle);
@@ -208,7 +208,7 @@ if($until>$now)reply(429,'Anbieter pausiert bis '.gmdate('c',(int)ceil($until)).
 $isGdelt=$host==='api.gdeltproject.org';
 $isYahoo=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com'],true);
 $quotaLastLimited=0;
-if($isYahoo){$quota=yahooProviderQuota($dir);$quotaLastLimited=(int)($quota['last_limited']??0);$quotaUntil=(float)($quota['until']??0);if($quotaUntil>$now)reply(429,'Yahoo-Providerlimit aktiv; gemeinsame Pause für alle Yahoo-Hosts und Symbole bis '.gmdate('c',(int)ceil($quotaUntil)).'.',(int)ceil($quotaUntil-$now));}
+if($isYahoo){$quota=yahooProviderQuota($dir);$quotaLastLimited=(float)($quota['last_limited']??0);$quotaUntil=(float)($quota['until']??0);if($quotaUntil>$now)reply(429,'Yahoo-Providerlimit aktiv; gemeinsame Pause für alle Yahoo-Hosts und Symbole bis '.gmdate('c',(int)ceil($quotaUntil)).'.',(int)ceil($quotaUntil-$now));}
 if($isGdelt&&$now-(float)($state['last']??0)<6)reply(429,'Zentrale GDELT-Abfragepause aktiv.',(int)ceil(6-($now-(float)$state['last'])));
 $state['last']=$now;remember($lock,$state);
 $body='';$headers=[];$tooLarge=false;$status=0;$ok=false;
