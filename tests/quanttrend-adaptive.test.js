@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const engineMatch = html.match(/<script id="engine" type="text\/plain">([\s\S]*?)<\/script>/);
 assert.ok(engineMatch, 'embedded QuantTrend engine must exist');
 const engine = engineMatch[1];
-const E = new Function(engine + ';return {RESULT_VERSION,run,dataset,metrics,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
+const E = new Function(engine + ';return {RESULT_VERSION,run,dataset,metrics,backtest,regimeAdaptiveEnsemble,conformalPredictionAudit,isProbabilityVector,shrinkageCovariance,equalRiskContribution};')();
 const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
 const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
@@ -36,6 +36,30 @@ function fixture() {
 
 test('engine version is 12.4.2', () => {
   assert.equal(E.RESULT_VERSION, '12.4.2');
+});
+
+test('backtest preserves the full holding horizon when execution is delayed', () => {
+  const bars = Array.from({ length: 10 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    open: 100, high: 100.5, low: 99.5, close: 100 + i * 0.1, volume: 100000
+  }));
+  const indicators = bars.map(() => ({ atr: 1 }));
+  const prediction = [{ i: 2, p: [0.1, 0.1, 0.8], oodScale: 1 }];
+  const config = {
+    capital: 10000, allocation: 1, h: 2, k: 5, buy: 0.6, sell: 0.6,
+    short: false, regimeMargin: 0, conformalEnabled: false, oodEnabled: false,
+    forecastSizing: false, metaSizing: false, kelly: 0, riskFraction: 0,
+    cost: 0.001, impactY: 0, maxParticipation: 1, borrowApr: 0,
+    annual: 252, trailing: false
+  };
+  for (const delay of [0, 1, 2]) {
+    const result = E.backtest(bars, indicators, prediction, { ...config, executionDelay: delay });
+    assert.equal(result.trades.length, 1, 'the delayed signal must still be executed');
+    assert.equal(result.trades[0].signal, bars[2].date);
+    assert.equal(result.trades[0].entryDate, bars[3 + delay].date);
+    assert.equal(result.trades[0].exitDate, bars[4 + delay].date);
+    assert.equal(result.trades[0].reason, 'Zeitablauf');
+  }
 });
 
 test('dataset feature names include every external factor in model order', () => {
