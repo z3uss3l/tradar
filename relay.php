@@ -224,8 +224,8 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
 }
 function cached(string $file,int $ttl): ?array {
     if(is_link($file)||!is_file($file))return null;
-    $size=@filesize($file);
-    if($size===false||$size>20*1024*1024+65536||time()-(int)@filemtime($file)>$ttl)return null;
+    $size=@filesize($file);$modified=@filemtime($file);$now=time();
+    if($size===false||$modified===false||$size>20*1024*1024+65536||$modified>$now+60||$now-$modified>$ttl)return null;
     $raw=@file_get_contents($file,false,null,0,20*1024*1024+65537);
     if(!is_string($raw)||strlen($raw)>20*1024*1024+65536)return null;
     $data=json_decode($raw,true);
