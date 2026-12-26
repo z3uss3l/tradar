@@ -25,7 +25,7 @@ from typing import Any
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-USER_AGENT = "QuantTrendLocalBridge/12.5.28 (+localhost; read-only)"
+USER_AGENT = "QuantTrendLocalBridge/12.5.29 (+localhost; read-only)"
 MAX_BODY = 16 * 1024 * 1024
 ASSET_SYMBOLS = {
     "SPY": {"yahoo": "SPY", "stooq": "spy.us"},
@@ -228,7 +228,7 @@ def data_flags(bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "QuantTrendBridge/12.5.28"
+    server_version = "QuantTrendBridge/12.5.29"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         sys.stderr.write("[QuantTrendBridge] " + (fmt % args) + "\n")
@@ -266,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path == "/health":
-            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.28", "bind": HOST})
+            self.send_json(200, {"ok": True, "service": "QuantTrend Local Bridge", "version": "12.5.29", "bind": HOST})
             return
         if parsed.path != "/bars":
             self.send_json(404, {"error": "Unbekannter Endpunkt. Verfügbar: /health und /bars."})
@@ -313,7 +313,7 @@ def main() -> int:
         parser.error("Port muss zwischen 1024 und 65535 liegen.")
     server = ThreadingHTTPServer((HOST, args.port), Handler)
     server.daemon_threads = True
-    print(f"QuantTrend Local Bridge 12.5.28 läuft ausschließlich auf http://{HOST}:{args.port}")
+    print(f"QuantTrend Local Bridge 12.5.29 läuft ausschließlich auf http://{HOST}:{args.port}")
     print("Read-only: Yahoo Finance / Stooq. Beenden mit Ctrl+C.")
     try:
         server.serve_forever(poll_interval=0.5)

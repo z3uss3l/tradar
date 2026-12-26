@@ -76,9 +76,13 @@ jobs:
           php -l state-sync.php
           php -l events.php
           php -l relay.php
+          php -l relay-validation.php
+          php -l tests/relay-validation.php
           php -l tests/state_sync_integration.php
           php -l tests/events-regression.php
       - name: Event intelligence regression suite
-        run: php tests/events-regression.php
+        run: |
+          php tests/relay-validation.php
+          php tests/events-regression.php
       - name: Authenticated JSON file persistence integration
         run: php tests/state_sync_integration.php
