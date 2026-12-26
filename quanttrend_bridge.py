@@ -488,7 +488,7 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
             new_record = {"fetched_at": time.time(), "basis": basis, "timezone": timezone_name, "bars": bars}
             cache_store(key, new_record)
             return cache_load(key) or new_record, {"status": status, "age_seconds": 0}
-        except (BridgeError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+        except (BridgeError, json.JSONDecodeError, UnicodeDecodeError, ValueError, OSError) as exc:
             if stale_ok:
                 return serve_stale(str(exc))
             if isinstance(exc, BridgeError):
