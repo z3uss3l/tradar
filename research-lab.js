@@ -97,7 +97,7 @@ async function finish(s,result,error){
   if(digestError)rec.digestError=digestError;
   try{
    rec.recordDigest=await digestSHA256(JSON.stringify({id:rec.id,createdAt:rec.createdAt,protocol:rec.protocol,asset:rec.asset,fingerprint:rec.fingerprint,source:rec.source,basis:rec.basis,preregDigest:rec.preregDigest,inputDigest:rec.inputDigest,digestError:rec.digestError||null,candidateCount:rec.candidateCount,status:rec.status,completedAt:rec.completedAt,resultDigest:rec.resultDigest||null,error:rec.error}));
-  }catch(e){rec.recordDigest=null;digestError=(digestError?digestError+' · ':'')+'Protokoll-Digest fehlgeschlagen: '+String(e?.message||e);}
+  }catch(e){rec.recordDigest=null;digestError=(digestError?digestError+' · ':'')+'Protokoll-Digest fehlgeschlagen: '+String(e?.message||e);rec.digestError=digestError;}
   try{await save();}
   catch(e){persistError=e;log('error','Research Lab konnte den abgeschlossenen Lauf nicht persistieren: '+String(e?.message||e));}
   try{renderHistory();}catch(e){log('error','Research Lab Historie: '+String(e?.message||e));}
