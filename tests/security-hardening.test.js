@@ -121,11 +121,14 @@ test('Relay teilt Yahoo-429-Backoff host- und symbolübergreifend und schützt d
  assert.match(relay,/is_link\(\$dir\)/);
  assert.match(relay,/\(\$cachePermissions&0777\)!==0700/);
 });
-test('State sync begrenzt Request-Reads und erzwingt isolierten privaten Speicher',()=>{
+test('State sync begrenzt Request-Reads, isoliert privaten Speicher und vertraut Forwarded-Headern nur expliziten Proxies',()=>{
  assert.match(sync,/stream_get_contents\(\$input, \$maxBytes \+ 65537\)/);
  assert.match(sync,/function qt_storage_dir_is_unsafe\(string \$path, string \$docRoot\): bool/);
  assert.match(sync,/is_link\(\$dir\)/);
  assert.match(sync,/\(\$permissions & 0777\) !== 0700/);
+ assert.match(sync,/function qt_sync_trusts_forwarded_headers\(\): bool/);
+ assert.match(sync,/qt_sync_ip_in_cidr\(\$remote, \$cidr\)/);
+ assert.match(sync,/getenv\('QT_TRUSTED_PROXY_CIDRS'\)/);
 });
 test('Dashboard, relay, bridge and documentation use the same release version',()=>{
  const version=fs.readFileSync('VERSION','utf8').trim();
