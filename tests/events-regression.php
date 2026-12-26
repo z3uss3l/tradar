@@ -239,20 +239,28 @@ try {
 }
 qtAssert($invalidIpRejected, 'Event API rate limiter rejects invalid client address data');
 
+$previousProxyConfig = getenv('QT_TRUSTED_PROXY_CIDRS');
+putenv('QT_TRUSTED_PROXY_CIDRS');
 qtAssert(qtEventsClientIp([
     'REMOTE_ADDR' => '192.168.1.25'
 ]) === '192.168.1.25',
     'Event API preserves direct private-network clients when no proxy chain is supplied');
 qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '192.168.1.25',
+    'HTTP_X_FORWARDED_FOR' => '198.51.100.77'
+]) === '192.168.1.25',
+    'Event API ignores spoofable forwarded headers from private direct peers when proxy trust is not configured');
+qtAssert(qtEventsClientIp([
     'REMOTE_ADDR' => '203.0.113.9',
     'HTTP_X_FORWARDED_FOR' => '198.51.100.77'
 ]) === '203.0.113.9',
     'Event API ignores spoofable forwarded headers from untrusted public peers');
+putenv('QT_TRUSTED_PROXY_CIDRS=10.0.0.0/8,fc00::/7');
 qtAssert(qtEventsClientIp([
     'REMOTE_ADDR' => '10.0.0.5',
     'HTTP_X_FORWARDED_FOR' => '198.51.100.77, 10.0.0.4'
 ]) === '198.51.100.77',
-    'Event API resolves the client address through a trusted private proxy chain');
+    'Event API resolves the client address only through explicitly configured trusted proxy CIDRs');
 $invalidForwardedRejected = false;
 try {
     qtEventsClientIp([
@@ -263,6 +271,8 @@ try {
     $invalidForwardedRejected = $e->status === 503;
 }
 qtAssert($invalidForwardedRejected, 'Event API fails closed on malformed forwarded client address data');
+if ($previousProxyConfig === false) putenv('QT_TRUSTED_PROXY_CIDRS');
+else putenv('QT_TRUSTED_PROXY_CIDRS='.$previousProxyConfig);
 qtAssert(qtEventsIpInCidr('2001:db8::1', '2001:db8::/32')
     && !qtEventsIpInCidr('2001:db9::1', '2001:db8::/32'),
     'Event API trusted-proxy CIDR matching supports IPv6 prefixes');

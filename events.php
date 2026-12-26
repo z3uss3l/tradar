@@ -50,10 +50,16 @@ function qtEventsClientIp(array $server): string {
         throw new QTEventError('Client-IP für Ereignisrate fehlt oder ist ungültig; Fail-Closed.', 503);
     }
     $configured = getenv('QT_TRUSTED_PROXY_CIDRS');
+    // Never infer proxy trust from address class alone: private addresses are also
+    // valid direct peers on LANs and can otherwise spoof X-Forwarded-For.
+    // Forwarded headers remain disabled unless the operator explicitly configures
+    // the exact proxy CIDRs via QT_TRUSTED_PROXY_CIDRS.
     $cidrs = $configured === false || trim($configured) === ''
-        ? ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10']
+        ? []
         : preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
-    if (!is_array($cidrs) || !$cidrs) throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+    if (!is_array($cidrs) || ($configured !== false && trim($configured) !== '' && !$cidrs)) {
+        throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+    }
 
     $trustedRemote = false;
     foreach ($cidrs as $cidr) {
