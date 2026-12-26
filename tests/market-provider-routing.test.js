@@ -104,3 +104,20 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  assert.deepEqual(Array.from(parsed,row=>row.date),['2026-01-06','2026-01-07']);
  assert.equal(parsed.__quanttrendTimezone,'Europe/Berlin');
 }
+
+// Incremental OHLC updates must have at least two matching bars and stay within the 0.5% revision tolerance.
+{
+ const start=html.indexOf('function validateIncrementalOverlap(');
+ const end=html.indexOf('function incrementalMarketRoute(',start);
+ assert.ok(start>=0&&end>start,'incremental overlap validator exists');
+ const context={Map,Number,Math};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.check=validateIncrementalOverlap;',context);
+ const oldBars=Array.from({length:5},(_,i)=>({date:'2026-01-0'+(i+1),open:100+i,high:102+i,low:99+i,close:101+i}));
+ const matching=oldBars.slice(3).map((bar,i)=>({...bar,close:bar.close+(i===0?.1:0)}));
+ assert.equal(context.check(oldBars,matching).ok,true,'consistent overlapping OHLC values are accepted');
+ assert.equal(context.check(oldBars,matching.slice(0,1)).ok,false,'one overlapping bar is insufficient');
+ const revised=oldBars.slice(3).map(bar=>({...bar,close:bar.close*1.01}));
+ const mismatch=context.check(oldBars,revised);
+ assert.equal(mismatch.ok,false,'historical OHLC revisions above 0.5% are rejected');
+ assert.match(mismatch.reason,/CLOSE/);
+}
