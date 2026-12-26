@@ -140,6 +140,7 @@ test('Relay cache reads reject symlinks, oversized files and unapproved content 
  assert.match(relay,/\$size>20\*1024\*1024\+65536/);
  assert.match(relay,/application\/json; charset=utf-8/);
  assert.match(relay,/function writeLockedJson/);
+ assert.match(relay,/Yahoo-Quota-Sperre enthält ungültige Werte; Fail-Closed/);
  assert.match(relay,/if\(is_link\(\$lockPath\)\)/);
 });
 test('State sync bounds stored-record reads and rejects symlinked lock files',()=>{
