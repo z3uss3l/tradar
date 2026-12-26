@@ -52,6 +52,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
         'SPY'=>['yahoo'=>'SPY','stooq'=>'spy.us']
     ];
     $requested=$_GET['asset']??'';
+    if(!is_string($requested))reply(400,'Diagnose-Asset muss ein einzelnes Symbol sein.');
     if ($requested!=='' && !isset($assets[$requested])) reply(400,'Unbekanntes Diagnose-Asset.');
     $selected=$requested!==''?[$requested=>$assets[$requested]]:$assets;
     $probe=function(string $url): array {
