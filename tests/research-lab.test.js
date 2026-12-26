@@ -72,7 +72,7 @@ test('negative Holdout-Indizes werden fail-closed abgewiesen',()=>{
 test('Research Lab input digest covers the actual OOS input, not only preregistration metadata',()=>{
  const lab=fs.readFileSync(path.join(__dirname,'..','research-lab.js'),'utf8');
  assert.match(lab,/record\.inputDigest=await digestSHA256\(JSON\.stringify\(input\)\)/);
- assert.match(lab,/preregDigest:await digestSHA256\(JSON\.stringify\(prereg\)\)/);
+ assert.match(lab,/record\.preregDigest=await digestSHA256\(JSON\.stringify\(prereg\)\)/);
  assert.match(lab,/preregDigest:rec\.preregDigest,inputDigest:rec\.inputDigest/);
 });
 
