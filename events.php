@@ -57,7 +57,9 @@ function qtEventsClientIp(array $server): string {
     $cidrs = $configured === false || trim($configured) === ''
         ? []
         : preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
-    if (!is_array($cidrs) || !$cidrs) throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+    if (!is_array($cidrs) || ($configured !== false && trim($configured) !== '' && !$cidrs)) {
+        throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+    }
 
     $trustedRemote = false;
     foreach ($cidrs as $cidr) {
