@@ -485,7 +485,10 @@ def clear_provider_pause(provider: str, expected_generation: int) -> None:
         # older requests are still in flight.
         state["until"] = 0.0
         state["strikes"] = 0
-        _atomic_write(path, state)
+        try:
+            _atomic_write(path, state)
+        except OSError as exc:
+            raise BridgeStorageError("Bridge-Providerpause konnte nicht zurückgesetzt werden.") from exc
 
 
 def reserve_provider_quota(provider: str) -> int | None:
