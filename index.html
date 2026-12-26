@@ -2409,8 +2409,8 @@ async function loadMarket(options={}){
     let data=await fetchText(route.url,route.json),raw=route.parse(data),basis=raw.__quanttrendBasis||route.basis,timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset),checked=validateBars(raw,timezone);
     if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
     let current=state.sets[asset],compatible=current&&current.source===route.source&&current.basis===basis;
-    if(route.incremental&&compatible){
-     const overlap=validateIncrementalOverlap(current.bars,checked.bars);
+    if(route.incremental&&current){
+     const overlap=compatible?validateIncrementalOverlap(current.bars,checked.bars):{ok:false,overlap:0,reason:'Quelle oder Preisbasis hat sich geändert.'};
      if(!overlap.ok){
       entry.status='Inkrementalantwort nicht konsistent ('+overlap.reason+'); vollständiger Backfill wird angefordert.';
       log('warn',route.source+': '+entry.status);
@@ -2419,7 +2419,7 @@ async function loadMarket(options={}){
       basis=raw.__quanttrendBasis||route.basis;timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset);checked=validateBars(raw,timezone);
       if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
       current=state.sets[asset];compatible=current&&current.source===route.source&&current.basis===basis;
-      const fullCoverage=compatible&&checked.bars.length>=current.bars.length&&
+      const fullCoverage=checked.bars.length>=current.bars.length&&
        checked.bars[0].date<=current.bars[0].date&&checked.bars.at(-1).date>=current.bars.at(-1).date;
       if(!fullCoverage)throw Error('Vollständiger Backfill deckt den bestehenden Datenbestand nicht vollständig ab; keine gemischte Kursreihe installiert.');
       forceReplace=true;
