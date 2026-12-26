@@ -33,6 +33,7 @@ test('Relay request locks do not serialize unrelated Yahoo symbols',()=>{
 
 test('Local bridge rejects opaque origins and validates Host on both request methods',()=>{
  assert.match(bridge,/def allowed_origin\(origin: str\) -> bool/);
+ assert.match(bridge,/if origin and not allowed_origin\(origin\):/)
  assert.doesNotMatch(bridge,/origin in \("null"/);
  assert.match(bridge,/def allowed_host\(host: str, port: int\) -> bool/);
  assert.match(bridge,/if not allowed_host\(self\.headers\.get\("Host", ""\), self\.server\.server_port\):/);
@@ -43,6 +44,8 @@ test('Research reports ambiguous-label coverage and suppresses an unsupported DS
  assert.match(html,/labelAudit=\{eligible:eligible\.length,ambiguous,unlabelled:rows\.length-labelled,labelled,coverage:/);
  assert.match(html,/d\.result\.labelAudit\.ambiguousRate/);
  assert.match(html,/function dsr\(\)\{\/\* Fail closed:/);
+ assert.match(html,/x-quanttrend-cache/);
+ assert.match(html,/payload\.cache\?\.status==='stale'/)
  assert.match(html,/metricCard\('DSR','nicht belastbar'/);
 });
 
@@ -125,8 +128,11 @@ test('State sync begrenzt Request-Reads und erzwingt isolierten privaten Speiche
  assert.match(sync,/\(\$permissions & 0777\) !== 0700/);
 });
 test('Dashboard, relay, bridge and documentation use the same release version',()=>{
- assert.match(html,/12\.5\.29/);
- assert.match(relay,/QuantTrend\/12\.5\.29/);
- assert.match(bridge,/12\.5\.29/);
- assert.match(readme,/Aktueller Main-Stand:\*\* 12\.5\.29/);
+ const version=fs.readFileSync('VERSION','utf8').trim();
+ assert.ok(html.includes(version));
+ assert.ok(relay.includes('QuantTrend/'+version));
+ assert.ok(bridge.includes('QuantTrendBridge/'+version));
+ assert.match(readme,new RegExp('Aktueller Main-Stand:\\*\\* '+version.replace(/\\./g,'\\\\.')+'\\s*
+});
+,'m'));
 });
