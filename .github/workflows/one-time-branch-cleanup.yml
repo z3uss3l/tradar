@@ -2,8 +2,7 @@ name: One-time cleanup of obsolete branches
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: write
@@ -11,15 +10,21 @@ permissions:
 
 jobs:
   cleanup:
-    if: github.event.head_commit.message == 'chore: one-time cleanup obsolete branches after 12.5.34 merge'
     runs-on: ubuntu-latest
     steps:
-      - name: Verify merged release and absence of open pull requests
+      - name: Delete all non-main branches after verified 12.5.34 merge
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           EXPECTED_RELEASE_MERGE: ece81146fbbb5f0545376927917e10be5ff458f5
         run: |
           set -euo pipefail
+          expected_message="chore: one-time cleanup obsolete branches after 12.5.34 merge"
+          if [[ "$HEAD_COMMIT_MESSAGE" != "$expected_message" ]]; then
+            echo "Not the authorized cleanup commit; no branch deletion performed."
+            exit 0
+          fi
+
           git init -q
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch --no-tags --depth=100 origin main
