@@ -105,7 +105,30 @@ function pairRows(candidateRows,baseRows){
 function bootstrap(pairs,horizon,seed){
   if(pairs.length<20)return null;
   const n=pairs.length;
-  const blockLength=clamp(Math.round(Math.sqrt(horizon*n/2)),2,Math.max(2,Math.floor(n/3)));
+  let blockLength=clamp(Math.round(Math.sqrt(horizon*n/2)),2,Math.max(2,Math.floor(n/3)));
+  const findBlockStarts=length=>{
+    const starts=[];
+    for(let start=0;start<=n-length;start++){
+      let contiguous=true;
+      for(let offset=1;offset<length;offset++){
+        if(pairs[start+offset].i!==pairs[start+offset-1].i+1){contiguous=false;break;}
+      }
+      if(contiguous)starts.push(start);
+    }
+    return starts;
+  };
+  let blockStarts=findBlockStarts(blockLength);
+  while(blockLength>=2&&blockStarts.length<2){
+    blockLength--;
+    blockStarts=findBlockStarts(blockLength);
+  }
+  if(blockLength<2||blockStarts.length<2)return null;
+  let contiguousRuns=0,inRun=false;
+  for(let i=0;i<n;i++){
+    const contiguous=i>0&&pairs[i].i===pairs[i-1].i+1;
+    if(!inRun||!contiguous)contiguousRuns++;
+    inRun=true;
+  }
   const bootstrapSamples=2000,means=[];
   let randomState=seed>>>0;
   const random=()=>{
@@ -118,25 +141,27 @@ function bootstrap(pairs,horizon,seed){
   for(let sample=0;sample<bootstrapSamples;sample++){
     let sum=0,count=0;
     while(count<n){
-      const start=Math.floor(random()*n);
-      for(let offset=0;offset<blockLength&&count<n;offset++,count++)
-        sum+=pairs[(start+offset)%n].d;
+      const start=blockStarts[Math.floor(random()*blockStarts.length)];
+      const length=Math.min(blockLength,n-count);
+      for(let offset=0;offset<length;offset++,count++)
+        sum+=pairs[start+offset].d;
     }
     means.push(sum/n);
   }
   means.sort((a,b)=>a-b);
   const lower=means[Math.floor(.025*(bootstrapSamples-1))];
   const upper=means[Math.floor(.975*(bootstrapSamples-1))];
-  // Test H0: mean paired loss difference = 0 by centering the bootstrap
-  // distribution around zero. Using raw resampled means would not produce
-  // a null distribution and would understate uncertainty in one-sided samples.
+  // Test H0: mean paired loss difference = 0 by centering the moving-block
+  // bootstrap distribution around zero. Blocks never cross missing bar indices.
   const centered=means.map(value=>value-observed);
   const extreme=centered.filter(value=>Math.abs(value)>=Math.abs(observed)).length;
   const pValue=Math.min(1,2*(extreme+1)/(bootstrapSamples+1));
   return {
-    method:'paired-circular-block-bootstrap-centered-null',
+    method:'paired-moving-block-bootstrap-centered-null',
     n,
     blockLength,
+    contiguousRuns,
+    validBlockStarts:blockStarts.length,
     bootstrapSamples,
     ci95:[lower,upper],
     pValueRaw:pValue,
@@ -263,7 +288,7 @@ function evaluate(input){
       'Block-Bootstrap- und p-Werte sind Näherungen; Kandidaten und Zeitfenster sind abhängig.',
       'Wahrscheinlichkeitsgüte ist kein Renditenachweis.',
       'Keine automatische Modellpromotion oder Produktionswirkung.',
-      'Die Blocklänge arbeitet auf der sortierten Folge gültiger Prognosen; ausgelassene Bar-Indizes können die zeitliche Abhängigkeit zusätzlich beeinflussen.'
+      'Moving-Block-Resampling verwendet ausschließlich Fenster mit aufeinanderfolgenden Bar-Indizes; wenn weniger als zwei gültige Blockstarts existieren, wird kein Bootstrap-Signal ausgegeben.'
     ]
   };
 }
