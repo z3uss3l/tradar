@@ -104,10 +104,11 @@ for ($i=0; $i<80; $i++) {
 $bootstrapStudy = $engine->study(['cases'=>$bootstrapCases,'cost_bps'=>5,'basis_verified'=>true]);
 $bootstrapKey = array_key_first($bootstrapStudy['results']);
 $bootstrap = $bootstrapStudy['results'][$bootstrapKey]['untouched_test']['block_bootstrap'] ?? [];
-$expectedP = min(1.0, 2.0*(($bootstrap['null_exceedances']??0)+1)/(($bootstrap['draws']??0)+1));
+$expectedP = min(1.0, (($bootstrap['null_exceedances']??0)+1)/(($bootstrap['draws']??0)+1));
 qtAssert(($bootstrap['n']??0)>=20 && ($bootstrap['draws']??0)===500 &&
+    ($bootstrap['p_two_sided_method']??'')==='centered-two-sided-add-one' &&
     abs(($bootstrap['p_two_sided']??-1)-$expectedP)<1e-12,
-    'Event moving-block bootstrap reports a correctly doubled two-sided centered-null p-value');
+    'Event moving-block bootstrap counts both tails around the centered null exactly once with add-one correction');
 
 $neutralHeadline = 'Fed raises rates and Fed cuts rates';
 $neutralClassification = $engine->classify([
