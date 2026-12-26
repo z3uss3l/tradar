@@ -1,8 +1,8 @@
-# QuantTrend 12.5.28
+# QuantTrend 12.5.29
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.28
+**Aktueller Main-Stand:** 12.5.29
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -26,7 +26,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 | `research-lab.js`, `research-lab-worker.js` | isolierte Shadow-Evaluation im Web Worker |
 | `tactical-core.js`, `tactical-ui.js` | ING-Tactical-Kern und sichtbare Kosten-/Datenprüfung mit manuell bestätigten echten Bid/Ask-Quotes; keine Orderausführung |
 | `events.php`, `event_catalog.json` | Ereignisintelligenz und validierter Ereigniskatalog |
-| `relay.php` | kontrollierter Same-Origin-Relay für freigegebene HTTPS-Ziele |
+| `relay.php`, `relay-validation.php` | kontrollierter Same-Origin-Relay und strikt validierte Provider-Parameter für freigegebene HTTPS-Ziele |
 | `state-sync.php` | optionale private State-Synchronisierung |
 | `quanttrend_bridge.py` | lokale, read-only Daten-/Markt-Bridge |
 | `start_quanttrend_bridge.sh`, `start_quanttrend_bridge.bat` | Startskripte für Linux/macOS-Shell und Windows |
