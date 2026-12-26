@@ -95,6 +95,11 @@ class BridgeCacheTests(unittest.TestCase):
         cache.write_text('{"schema":1,"fetched_at":9999999999,"basis":"unknown","bars":[],"sha256":"bad"}')
         self.assertIsNone(B.cache_load("yahoo|SPY|0"))
 
+    def test_future_cache_timestamp_is_rejected(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() + 3600, "basis": "unknown", "bars": history})
+        self.assertIsNone(B.cache_load("yahoo|SPY|0"))
+
     def test_only_explicitly_allowed_origins_pass(self):
         self.assertTrue(B.allowed_origin("https://trade.erdgebunden.de"))
         self.assertTrue(B.allowed_origin("https://quanttrend-tradar-preview.onrender.com"))
