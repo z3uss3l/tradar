@@ -29,7 +29,7 @@ function qt_storage_dir_is_unsafe(string $path, string $docRoot): bool {
     ]);
     foreach ($temporaryRoots as $root) {
         $root = rtrim($root, DIRECTORY_SEPARATOR);
-        if ($path === $root || str_starts_with($path, $root.DIRECTORY_SEPARATOR)) return true;
+        if ($path === $root) return true;
     }
     if ($path === DIRECTORY_SEPARATOR || in_array($path, ['/var','/home','/root'], true)) return true;
     if ($docRoot !== '') {
