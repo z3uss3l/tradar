@@ -79,17 +79,61 @@ function qt_user(array $users): string {
     }
     return $name;
 }
+function qt_sync_ip_in_cidr(string $ip, string $cidr): bool {
+    $parts = explode('/', trim($cidr), 2);
+    $address = @inet_pton($ip);
+    $network = @inet_pton($parts[0] ?? '');
+    if ($address === false || $network === false || strlen($address) !== strlen($network)
+        || !isset($parts[1]) || !ctype_digit($parts[1])) return false;
+    $bits = strlen($address) * 8;
+    $prefix = (int)$parts[1];
+    if ($prefix < 0 || $prefix > $bits) return false;
+    $wholeBytes = intdiv($prefix, 8);
+    $remainingBits = $prefix % 8;
+    if (substr($address, 0, $wholeBytes) !== substr($network, 0, $wholeBytes)) return false;
+    if ($remainingBits === 0) return true;
+    $mask = (0xff << (8 - $remainingBits)) & 0xff;
+    return (ord($address[$wholeBytes]) & $mask) === (ord($network[$wholeBytes]) & $mask);
+}
+function qt_sync_trusts_forwarded_headers(): bool {
+    $forwarded = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) || isset($_SERVER['HTTP_X_FORWARDED_PORT']);
+    if (!$forwarded) return false;
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+    if (!is_string($remote) || filter_var($remote, FILTER_VALIDATE_IP) === false) return false;
+    $configured = getenv('QT_TRUSTED_PROXY_CIDRS');
+    if ($configured === false || trim($configured) === '') return false;
+    $cidrs = preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($cidrs) || !$cidrs) {
+        qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-Konfiguration ungültig.']);
+    }
+    foreach ($cidrs as $cidr) {
+        if (!is_string($cidr) || !str_contains($cidr, '/')) {
+            qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-CIDR ungültig.']);
+        }
+        [$network, $prefix] = explode('/', $cidr, 2);
+        $packed = @inet_pton($network);
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+            qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-CIDR ungültig.']);
+        }
+        if (qt_sync_ip_in_cidr($remote, $cidr)) return true;
+    }
+    return false;
+}
 function qt_request_scheme(): string {
-    $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
-    if (in_array(strtolower($forwarded), ['http','https'], true)) return strtolower($forwarded);
+    if (qt_sync_trusts_forwarded_headers()) {
+        $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+        if (in_array(strtolower($forwarded), ['http','https'], true)) return strtolower($forwarded);
+    }
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 }
 function qt_request_port(string $scheme): int {
-    $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
-    if (in_array(strtolower($forwarded), ['http','https'], true)) {
-        $external = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))[0]);
-        if (ctype_digit($external) && (int)$external >= 1 && (int)$external <= 65535) return (int)$external;
-        return $scheme === 'https' ? 443 : 80;
+    if (qt_sync_trusts_forwarded_headers()) {
+        $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+        if (in_array(strtolower($forwarded), ['http','https'], true)) {
+            $external = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))[0]);
+            if (ctype_digit($external) && (int)$external >= 1 && (int)$external <= 65535) return (int)$external;
+            return $scheme === 'https' ? 443 : 80;
+        }
     }
     $host = parse_url('http://'.(string)($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_PORT);
     return is_int($host) ? $host : (int)($_SERVER['SERVER_PORT'] ?? ($scheme === 'https' ? 443 : 80));
