@@ -7,6 +7,8 @@ import tempfile
 import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
+from email.message import Message
+from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from unittest import mock
@@ -127,6 +129,20 @@ class BridgeCacheTests(unittest.TestCase):
         with mock.patch.object(B, "yahoo_bars", return_value=(old, "adjusted", "America/New_York")) as fetch:
             B.get_bars("yahoo", "SPY", True)
         self.assertEqual(fetch.call_args.args, ("SPY", True))
+
+    def test_http_429_retry_after_header_is_preserved(self):
+        headers = Message()
+        headers["Retry-After"] = "90"
+        error = HTTPError(
+            "https://query1.finance.yahoo.com/v8/finance/chart/SPY",
+            429, "Too Many Requests", headers, None
+        )
+        opener = mock.Mock()
+        opener.open.side_effect = error
+        with mock.patch.object(B, "build_opener", return_value=opener):
+            with self.assertRaises(B.ProviderRateLimitError) as caught:
+                B.fetch_url("https://query1.finance.yahoo.com/v8/finance/chart/SPY")
+        self.assertEqual(caught.exception.retry_after, 90)
 
     def test_yahoo_429_persists_cooldown_and_blocks_repeated_provider_calls(self):
         old = bars(date.today() - timedelta(days=100), 65)
