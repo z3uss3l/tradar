@@ -228,7 +228,12 @@ final class QTEventEngine {
         $iso=(bool)preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})$/iD',$date);
         $rfc=(bool)preg_match('/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d{2}:\d{2}(?::\d{2})?\s+(?:GMT|UT|UTC|[+-]\d{4})$/iD',$date);
         if(!$iso&&!$rfc)return null;
-        try {return (new DateTimeImmutable($date))->getTimestamp();}catch(Throwable){return null;}
+        try {
+            $dt = new DateTimeImmutable($date);
+            $errors = DateTimeImmutable::getLastErrors();
+            if (is_array($errors) && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) return null;
+            return $dt->getTimestamp();
+        } catch (Throwable) { return null; }
     }
 
     public function classify(array $item, string $asset, int $now): array {
