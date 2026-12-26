@@ -237,10 +237,10 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
 // A provider fallback may not replace an adjusted stored series with raw or unknown OHLC.
 {
  const start=html.indexOf('function marketBasisCompatible(');
- const end=html.indexOf('\\nfunction marketDataFresh',start);
+ const end=html.indexOf('\nfunction marketDataFresh',start);
  assert.ok(start>=0&&end>start,'market basis compatibility helper exists');
  const context={};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.__canReplace=marketBasisCompatible;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__canReplace=marketBasisCompatible;',context);
  assert.equal(context.__canReplace({basis:'adjusted'},'adjusted'),true);
  assert.equal(context.__canReplace({basis:'adjusted'},'raw'),false);
  assert.equal(context.__canReplace({basis:'adjusted'},'unknown'),false);
