@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -138,8 +139,8 @@ def finite_number(value: Any, field: str) -> float:
     return number
 
 
-def validate_bars(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    today = datetime.now(timezone.utc).date()
+def validate_bars(rows: list[dict[str, Any]], as_of_date: date | None = None) -> list[dict[str, Any]]:
+    today = as_of_date or datetime.now(timezone.utc).date()
     normalized: dict[str, dict[str, Any]] = {}
     for row in rows:
         try:
@@ -170,7 +171,7 @@ def validate_bars(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict[str, Any]], str]:
+def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict[str, Any]], str, str]:
     encoded = urllib.parse.quote(symbol, safe="")
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range={span}&interval=1d&events=div%2Csplits"
     payload = json.loads(fetch_url(url).decode("utf-8"))
@@ -180,6 +181,14 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
     result = (chart.get("result") or [None])[0]
     if not result:
         raise BridgeError("Yahoo lieferte keine Zeitreihe.")
+    timezone_name = (result.get("meta") or {}).get("exchangeTimezoneName")
+    if not isinstance(timezone_name, str) or not timezone_name:
+        raise BridgeError("Yahoo lieferte keine gültige Börsen-Zeitzone.")
+    try:
+        exchange_tz = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise BridgeError("Yahoo lieferte eine unbekannte Börsen-Zeitzone.") from exc
+    today_exchange = datetime.now(exchange_tz).date()
     timestamps = result.get("timestamp") or []
     quote = ((result.get("indicators") or {}).get("quote") or [{}])[0]
     adj = ((result.get("indicators") or {}).get("adjclose") or [{}])[0].get("adjclose") or []
@@ -187,7 +196,7 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
     rows = []
     for index, stamp in enumerate(timestamps):
         try:
-            dt = datetime.fromtimestamp(int(stamp), timezone.utc).date().isoformat()
+            dt = datetime.fromtimestamp(int(stamp), timezone.utc).astimezone(exchange_tz).date().isoformat()
             values = {key: fields[key][index] if index < len(fields[key]) else None for key in fields}
             if any(values[k] is None for k in ("open", "high", "low", "close")):
                 continue
@@ -204,10 +213,26 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
             rows.append({"date": dt, **values})
         except (ValueError, TypeError, OverflowError):
             continue
-    return validate_bars(rows), "adjusted" if adjusted else "unknown"
+    return validate_bars(rows, as_of_date=today_exchange), "adjusted" if adjusted else "unknown", timezone_name
 
 
-def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, Any]], str]:
+def timezone_for_symbol(symbol: str) -> str:
+    normalized = symbol.lower()
+    if normalized.endswith('.de'):
+        return 'Europe/Berlin'
+    if normalized.endswith('.us'):
+        return 'America/New_York'
+    if normalized == 'gc.f':
+        return 'America/Chicago'
+    if normalized == 'cb.f':
+        return 'Europe/London'
+    return 'UTC'
+
+
+def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, Any]], str, str]:
+    timezone_name = timezone_for_symbol(symbol)
+    exchange_tz = ZoneInfo(timezone_name)
+    today_exchange = datetime.now(exchange_tz).date()
     encoded = urllib.parse.quote(symbol.lower(), safe=".")
     url = f"https://stooq.com/q/d/l/?s={encoded}&i=d"
     if since is not None:
@@ -226,7 +251,7 @@ def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, A
             "close": row.get("Close"),
             "volume": row.get("Volume"),
         })
-    return validate_bars(rows), "unknown"
+    return validate_bars(rows, as_of_date=today_exchange), "unknown", timezone_name
 
 
 def data_flags(bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -291,14 +316,21 @@ def cache_load(key: str) -> dict[str, Any] | None:
         if not isinstance(record, dict) or record.get("schema") != 1:
             return None
         fetched_at = record.get("fetched_at")
-        if not isinstance(fetched_at, (int, float)) or not math.isfinite(fetched_at):
+        if isinstance(fetched_at, bool) or not isinstance(fetched_at, (int, float)) or not math.isfinite(fetched_at) or fetched_at < 0:
             return None
         # A future timestamp must never make an old or tampered cache entry appear fresh.
         if fetched_at > time.time() + 60:
             return None
         if record.get("basis") not in ("unknown", "adjusted", "raw"):
             return None
-        bars = validate_bars(record.get("bars"))
+        timezone_name = record.get("timezone")
+        if not isinstance(timezone_name, str) or not timezone_name:
+            return None
+        try:
+            exchange_tz = ZoneInfo(timezone_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            return None
+        bars = validate_bars(record.get("bars"), as_of_date=datetime.now(exchange_tz).date())
         if len(bars) != len(record["bars"]):
             return None
         digest = hashlib.sha256(_canonical_bars(bars)).hexdigest()
@@ -310,13 +342,14 @@ def cache_load(key: str) -> dict[str, Any] | None:
 
 
 def cache_store(key: str, record: dict[str, Any]) -> None:
-    bars = validate_bars(record["bars"])
+    bars = validate_bars(record["bars"], as_of_date=datetime.now(ZoneInfo(record["timezone"])).date())
     if record.get("basis") not in ("unknown", "adjusted", "raw"):
         raise BridgeError("Unbekannte Preisbasis für Bridge-Cache.")
     payload = {
         "schema": 1,
         "fetched_at": float(record["fetched_at"]),
         "basis": record["basis"],
+        "timezone": record["timezone"],
         "bars": bars,
         "sha256": hashlib.sha256(_canonical_bars(bars)).hexdigest(),
     }
@@ -356,7 +389,7 @@ def delta_span(gap_days: int) -> str | None:
     return None
 
 
-def merge_delta(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+def merge_delta(old: list[dict[str, Any]], new: list[dict[str, Any]], timezone_name: str = 'UTC') -> list[dict[str, Any]] | None:
     old_by_date = {bar["date"]: bar for bar in old}
     overlap = 0
     for bar in new:
@@ -375,7 +408,7 @@ def merge_delta(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[di
     merged = dict(old_by_date)
     merged.update({bar["date"]: bar for bar in new})
     try:
-        return validate_bars([merged[d] for d in sorted(merged)])
+        return validate_bars([merged[d] for d in sorted(merged)], as_of_date=datetime.now(ZoneInfo(timezone_name)).date())
     except BridgeError:
         return None
 
@@ -385,6 +418,7 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
     with _key_lock(key):
         record = cache_load(key)
         now = time.time()
+        timezone_name = record.get('timezone') if record else timezone_for_symbol(symbol)
         age = None if record is None else max(0.0, now - float(record["fetched_at"]))
         if record is not None and age <= TTL_SECONDS:
             return record, {"status": "hit", "age_seconds": round(age)}
@@ -393,7 +427,7 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
         def serve_stale(reason: str) -> tuple[dict[str, Any], dict[str, Any]]:
             return record, {"status": "stale", "age_seconds": round(age or 0), "stale_reason": reason}  # type: ignore[return-value]
 
-        def full_refresh() -> tuple[list[dict[str, Any]], str]:
+        def full_refresh() -> tuple[list[dict[str, Any]], str, str]:
             if not take_quota(provider):
                 raise BridgeError("Tageskontingent erreicht.")
             return yahoo_bars(symbol, adjusted) if provider == "yahoo" else stooq_bars(symbol)
@@ -410,17 +444,17 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
                     if not take_quota(provider):
                         raise BridgeError("Tageskontingent erreicht.")
                     if provider == "yahoo":
-                        recent, new_basis = yahoo_bars(symbol, False, span)
+                        recent, new_basis, new_timezone = yahoo_bars(symbol, False, span)
                     else:
-                        recent, new_basis = stooq_bars(symbol, last - timedelta(days=10))
-                    if new_basis == basis:
-                        bars = merge_delta(record["bars"], recent)
+                        recent, new_basis, new_timezone = stooq_bars(symbol, last - timedelta(days=10))
+                    if new_basis == basis and new_timezone == timezone_name:
+                        bars = merge_delta(record["bars"], recent, timezone_name)
                     if bars is not None:
                         status = "delta"
             if bars is None:
-                bars, basis = full_refresh()
+                bars, basis, timezone_name = full_refresh()
                 status = "miss"
-            new_record = {"fetched_at": time.time(), "basis": basis, "bars": bars}
+            new_record = {"fetched_at": time.time(), "basis": basis, "timezone": timezone_name, "bars": bars}
             cache_store(key, new_record)
             return cache_load(key) or new_record, {"status": status, "age_seconds": 0}
         except (BridgeError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
@@ -509,6 +543,7 @@ class Handler(BaseHTTPRequestHandler):
                 "asset": asset,
                 "source": f"{provider.title()} {symbol}",
                 "basis": basis,
+                "timezone": record.get('timezone') or timezone_name,
                 "bars": bars,
                 "flags": data_flags(bars),
                 "sha256": hashlib.sha256(canonical).hexdigest(),
