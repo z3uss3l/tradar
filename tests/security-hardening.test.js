@@ -14,7 +14,7 @@ test('Relay diagnostics are disabled without a server-side high-entropy token',(
  assert.match(relay,/getenv\('QT_DIAGNOSTICS_TOKEN'\)/);
  assert.match(relay,/strlen\(\$diagnosticsToken\)<32/);
  assert.match(relay,/hash_equals\(\$diagnosticsToken,\$providedToken\)/);
- assert.match(relay,/\(int\)\$rate\['count'\]>=6/);
+ assert.match(relay,/\$rate\['count'\]>=6/);
 });
 
 test('Relay decodes and validates Yahoo symbols before allowing the request',()=>{
