@@ -111,7 +111,7 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  const end=html.indexOf('function incrementalMarketRoute(',start);
  assert.ok(start>=0&&end>start,'incremental overlap validator exists');
  const context={Map,Number,Math};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.check=validateIncrementalOverlap;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.check=validateIncrementalOverlap;',context);
  const oldBars=Array.from({length:5},(_,i)=>({date:'2026-01-0'+(i+1),open:100+i,high:102+i,low:99+i,close:101+i}));
  const matching=oldBars.slice(3).map((bar,i)=>({...bar,close:bar.close+(i===0?.1:0)}));
  assert.equal(context.check(oldBars,matching).ok,true,'consistent overlapping OHLC values are accepted');
@@ -127,7 +127,7 @@ test('Brent uses the same CME BZ futures contract across Yahoo, Stooq and timezo
  const end=html.indexOf('function keyFor(',start);
  assert.ok(start>=0&&end>start,'market symbol mapper exists');
  const context={};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.map=marketSymbol;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.map=marketSymbol;',context);
  assert.equal(context.map('OIL','yahoo'),'BZ=F');
  assert.equal(context.map('OIL','stooq'),'bz.f');
  assert.match(html,/if\(asset==='GOLD'\|\|asset==='OIL'\)return 'America\/Chicago'/);
