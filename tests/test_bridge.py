@@ -46,6 +46,14 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(meta["status"], "hit")
 
+    def test_fresh_provider_bars_are_returned_when_cache_write_fails(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown", "America/New_York")):
+            with mock.patch.object(B, "cache_store", side_effect=OSError("disk unavailable")):
+                record, meta = B.get_bars("yahoo", "SPY", False)
+        self.assertEqual(record["bars"], history)
+        self.assertEqual(meta["status"], "uncached")
+
     def test_incremental_refresh_requires_ohlc_overlap(self):
         old = bars(date.today() - timedelta(days=100), 65)
         B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "timezone": "America/New_York", "bars": old})
