@@ -54,3 +54,10 @@ Historische Implementierungen werden nicht wegen ihres Alters oder Umfangs über
 | `fix/auto-refresh-training-crash`, `fix/training-start-concurrency-lock`, `fix/qt12-current-result-validation`, `fix/qt12-force-training-in-portfolio-run` | Diese Branches liegen hinter Main und enthalten keine zusätzlichen Commits, die gegenüber Main zurückzuholen wären. | Kein Rollback. |
 
 Die Prüfung unterscheidet damit zwischen **historisch vorhanden**, **heute bereits integriert** und **tatsächlich fehlend**. Ein alter Branch wird nicht als fehlende Funktion gezählt, wenn Main die Funktion bereits in einer strengeren oder getesteten Form enthält.
+
+## Technische Referenzen (am 26.12.2026 geprüft)
+
+- Alpha Vantage: [API-Dokumentation](https://www.alphavantage.co/documentation/) – `TIME_SERIES_DAILY` Free/Premium-Ausgabegrößen und Premium-Status der adjustierten Daily-API.
+- Twelve Data: [Preisadjustierung](https://support.twelvedata.com/en/articles/5179064-are-the-prices-adjusted) und [API-Parameter `adjust`](https://twelvedata.com/docs/momentum-indicators) – Tagesdaten standardmäßig splitbereinigt; `all` schließt Dividenden ein.
+
+Die Anbieterreferenzen belegen den Request-Vertrag, nicht die Berechtigung oder Datenabdeckung eines individuellen API-Keys.
