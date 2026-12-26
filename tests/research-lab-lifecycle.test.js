@@ -21,7 +21,7 @@ function harness(options={}){
   asset:'SPY',
   sets:{SPY:{fingerprint:'fixture-fingerprint',source:'fixture',basis:'unknown'}},
   results:{SPY:{
-   fingerprint:'fixture-fingerprint',source:'fixture',basis:'unknown',version:'12.5.31',trainedAt:'2026-12-26T00:00:00.000Z',
+   fingerprint:'fixture-fingerprint',source:'fixture',basis:'unknown',version:'12.5.32',trainedAt:'2026-12-26T00:00:00.000Z',
    oos:Array.from({length:5},()=>[{i:1,y:0,p:[.8,.1,.1]}]),
    ensemble:[{i:1,y:0,p:[.8,.1,.1]}],adaptiveEnsemble:[],baselines:[],
    holdoutBlock:{firstIndex:0,lastIndex:100},cfg:{h:5}
@@ -31,7 +31,7 @@ function harness(options={}){
  const window={__QT_BOOT_READY__:Promise.resolve(true)};
  const context={
   window,document:{baseURI:'https://quanttrend.test/',getElementById},
-  state,APP_VERSION:'12.5.31',
+  state,APP_VERSION:'12.5.32',
   Worker:FakeWorker,URL,
   qtFinishExperiment:async()=>{},
   digestSHA256:async()=>{
