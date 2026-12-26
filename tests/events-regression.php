@@ -89,6 +89,26 @@ qtAssert(($study['results'][$studyKey]['untouched_test']['holm_p_block_reference
     ($study['results'][$studyKey]['retrospective_block_pass']??true)===false,
     'Event-study Holm correction retains insufficient combinations with conservative p=1');
 
+$bootstrapCases = [];
+$baseTimestamp = strtotime('2025-01-01T10:00:00Z');
+for ($i=0; $i<80; $i++) {
+    $publishedAt = gmdate('c', $baseTimestamp + $i*86400);
+    $bootstrapCases[] = array_merge($eventCase, [
+        'published_at'=>$publishedAt,
+        'first_seen_at'=>gmdate('c', $baseTimestamp + $i*86400 + 300),
+        'entry_at'=>gmdate('c', $baseTimestamp + ($i+1)*86400),
+        'exit_at'=>gmdate('c', $baseTimestamp + ($i+2)*86400),
+        'exit_close'=>($i%2===0)?101.0:99.0
+    ]);
+}
+$bootstrapStudy = $engine->study(['cases'=>$bootstrapCases,'cost_bps'=>5,'basis_verified'=>true]);
+$bootstrapKey = array_key_first($bootstrapStudy['results']);
+$bootstrap = $bootstrapStudy['results'][$bootstrapKey]['untouched_test']['block_bootstrap'] ?? [];
+$expectedP = min(1.0, 2.0*(($bootstrap['null_exceedances']??0)+1)/(($bootstrap['draws']??0)+1));
+qtAssert(($bootstrap['n']??0)>=20 && ($bootstrap['draws']??0)===500 &&
+    abs(($bootstrap['p_two_sided']??-1)-$expectedP)<1e-12,
+    'Event moving-block bootstrap reports a correctly doubled two-sided centered-null p-value');
+
 $benchmarkCases = [];
 foreach ([['2025-01-01','2025-01-02','2025-01-03'],['2025-01-10','2025-01-13','2025-01-14']] as [$published,$entry,$exit]) {
     $benchmarkCases[] = array_merge($eventCase, [
