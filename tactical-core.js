@@ -69,8 +69,12 @@
     if(typeof q.source!=="string"||!q.source.trim()) return {valid:false,reason:"Quote-Quelle fehlt."};
     if(typeof q.venue!=="string"||!q.venue.trim()) return {valid:false,reason:"Quote-Handelsplatz fehlt."};
     if(typeof q.currency!=="string"||!/^[A-Z]{3}$/.test(q.currency)) return {valid:false,reason:"Quote-Währung fehlt oder ist ungültig."};
-    const mid=(q.bid+q.ask)/2,spreadBps=(q.ask-q.bid)/mid*10000;
+    // Stable midpoint: (bid + ask) can overflow even when both quotes are finite.
+    const mid=q.bid+(q.ask-q.bid)/2;
+    const spreadBps=((q.ask-q.bid)/mid)*10000;
     const ageMinutes=(now-q.timestamp)/60000;
+    if(!finite(mid)||mid<=0||!finite(spreadBps)||spreadBps<0||!finite(ageMinutes)||ageMinutes<0)
+      return {valid:false,reason:"Geld-/Briefkurs ergibt keine endliche Spread- oder Altersberechnung."};
     return {valid:true,bid:q.bid,ask:q.ask,mid,spreadBps,ageMinutes,
       source:q.source,venue:q.venue,currency:q.currency,realQuote:q.realQuote===true};
   }
