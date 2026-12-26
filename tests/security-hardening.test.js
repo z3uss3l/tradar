@@ -110,16 +110,16 @@ test('Apache production image emits baseline security headers and hides server d
 
 
 test('Relay teilt Yahoo-429-Backoff host- und symbolübergreifend und schützt den Cache',()=>{
- assert.match(relay,/function yahooProviderQuota\\(string \\$dir, \\?float \\$retryAfter=null, bool \\$reset=false\\): array/);
+ assert.match(relay,/function yahooProviderQuota\(string \$dir, \?float \$retryAfter=null, bool \$reset=false\): array/);
  assert.match(relay,/Yahoo-Providerlimit aktiv/);
- assert.match(relay,/is_link\\(\\$dir\\)/);
- assert.match(relay,/\\(\\$cachePermissions&0777\\)!==0700/);
+ assert.match(relay,/is_link\(\$dir\)/);
+ assert.match(relay,/\(\$cachePermissions&0777\)!==0700/);
 });
 test('State sync begrenzt Request-Reads und erzwingt isolierten privaten Speicher',()=>{
- assert.match(sync,/stream_get_contents\\(\\$input, \\$maxBytes \\+ 65537\\)/);
- assert.match(sync,/function qt_storage_dir_is_unsafe\\(string \\$path, string \\$docRoot\\): bool/);
- assert.match(sync,/is_link\\(\\$dir\\)/);
- assert.match(sync,/\\(\\$permissions & 0777\\) !== 0700/);
+ assert.match(sync,/stream_get_contents\(\$input, \$maxBytes \+ 65537\)/);
+ assert.match(sync,/function qt_storage_dir_is_unsafe\(string \$path, string \$docRoot\): bool/);
+ assert.match(sync,/is_link\(\$dir\)/);
+ assert.match(sync,/\(\$permissions & 0777\) !== 0700/);
 });
 test('Dashboard, relay, bridge and documentation use the same release version',()=>{
  assert.match(html,/12\.5\.26/);
