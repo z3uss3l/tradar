@@ -92,10 +92,11 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
 // Yahoo daily timestamps identify exchange-local midnight; converting them as UTC dates shifts XETRA bars.
 {
  const start=html.indexOf('function dateInTimezone(');
- const yahooStart=html.indexOf('function yahooBars(',start);
+ const helperEnd=html.indexOf('function marketTimezoneForAsset(',start);
+ const yahooStart=html.indexOf('function yahooBars(');
  const end=html.indexOf('function alphaBars(',yahooStart);
- assert.ok(start>=0&&yahooStart>start&&end>yahooStart,'exchange timezone and Yahoo parser helpers exist');
- const source=html.slice(start,end)+'\nthis.__yahooBars=yahooBars;';
+ assert.ok(start>=0&&helperEnd>start&&yahooStart>0&&end>yahooStart,'exchange timezone and Yahoo parser helpers exist');
+ const source=html.slice(start,helperEnd)+html.slice(yahooStart,end)+'\nthis.__yahooBars=yahooBars;';
  const context={log:()=>{},Intl,Date,Number,Array,Error,Object};
  vm.runInNewContext(source,context);
  const payload={chart:{result:[{meta:{exchangeTimezoneName:'Europe/Berlin'},timestamp:[Date.parse('2026-01-05T23:00:00Z')/1000,Date.parse('2026-01-06T23:00:00Z')/1000],indicators:{quote:[{open:[100,101],high:[102,103],low:[99,100],close:[101,102],volume:[1000,1100]}]}}]}};
