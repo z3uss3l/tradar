@@ -241,7 +241,7 @@ def stooq_bars(symbol: str, since: date | None = None) -> tuple[list[dict[str, A
     encoded = urllib.parse.quote(symbol.lower(), safe=".")
     url = f"https://stooq.com/q/d/l/?s={encoded}&i=d"
     if since is not None:
-        url += f"&d1={since:%Y%m%d}&d2={datetime.now(timezone.utc):%Y%m%d}"
+        url += f"&d1={since:%Y%m%d}&d2={today_exchange:%Y%m%d}"
     text = fetch_url(url).decode("utf-8-sig", errors="replace")
     reader = csv.DictReader(io.StringIO(text))
     if not reader.fieldnames or not {"Date", "Open", "High", "Low", "Close"}.issubset(reader.fieldnames):
