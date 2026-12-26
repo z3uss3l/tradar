@@ -54,6 +54,14 @@ class BridgeCacheTests(unittest.TestCase):
                 with self.assertRaisesRegex(B.BridgeError, "Bridge-Cache-Verzeichnis ist nicht verfügbar"):
                     B.get_bars("yahoo", "SPY", False)
 
+    def test_uncached_yahoo_fetch_uses_provider_timezone_not_stooq_symbol_inference(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        with mock.patch.object(B, "timezone_for_symbol", side_effect=AssertionError("Yahoo must supply its own timezone")):
+            with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown", "America/New_York")):
+                record, meta = B.get_bars("yahoo", "SPY", False)
+        self.assertEqual(record["timezone"], "America/New_York")
+        self.assertEqual(meta["status"], "miss")
+
     def test_fresh_provider_bars_are_returned_when_cache_write_fails(self):
         history = bars(date.today() - timedelta(days=80), 50)
         with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown", "America/New_York")):
