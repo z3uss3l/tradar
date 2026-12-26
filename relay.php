@@ -33,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
     rewind($rateHandle);$rateRaw=stream_get_contents($rateHandle,65537);
     if(!is_string($rateRaw)||strlen($rateRaw)>65536){flock($rateHandle,LOCK_UN);fclose($rateHandle);reply(503,'Diagnoserate-Zustand ist zu gross.');}
     $rate=$rateRaw===''?[]:json_decode($rateRaw,true);
-    if(!is_array($rate)||($rate!==[]&&(!is_int($rate['window']??null)||!is_int($rate['count']??null)||$rate['window']<0||$rate['count']<0))){
+    if(!is_array($rate)||($rate!==[]&&(!is_int($rate['window']??null)||!is_int($rate['count']??null)||$rate['window']<0||$rate['window']>time()+60||$rate['count']<0||$rate['count']>1000000))){
         flock($rateHandle,LOCK_UN);fclose($rateHandle);reply(503,'Diagnoserate-Zustand ist beschädigt; Fail-Closed.');
     }
     $now=time();
