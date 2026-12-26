@@ -171,6 +171,11 @@ class BridgeCacheTests(unittest.TestCase):
                                           "bars": history, "sha256": digest}), encoding="utf-8")
         self.assertIsNone(B.cache_load(yahoo_key))
 
+    def test_missing_iana_timezone_data_fails_with_actionable_bridge_error(self):
+        with mock.patch.object(B, "ZoneInfo", side_effect=B.ZoneInfoNotFoundError("missing")):
+            with self.assertRaisesRegex(B.BridgeError, "IANA-Zeitzonendaten"):
+                B.stooq_bars("spy.us")
+
     def test_only_explicitly_allowed_origins_pass(self):
         self.assertTrue(B.allowed_origin("https://trade.erdgebunden.de"))
         self.assertTrue(B.allowed_origin("https://quanttrend-tradar-preview.onrender.com"))
