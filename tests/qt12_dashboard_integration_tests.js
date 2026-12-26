@@ -6,7 +6,7 @@ const checks=[
  ['dashboard slot is fed from QT12 assessment',s.includes('const dashboardStrip=$(\'qt12DashboardSignal\')')],
  ['legacy decision panel receives ETF recommendation',s.includes('const dashboardDecision=$(\'decision\')')],
  ['training setup errors are persisted',s.includes('state.qt12TrainingErrors[state.asset]=String(e?.message||e)')],
- ['worker errors are persisted',s.includes('state.qt12TrainingErrors[asset]=String(e.message||\'Unbekannter Workerfehler\')')],
+ ['worker errors are persisted',s.includes('const failWorker=errorText=>')&&s.includes('state.qt12TrainingErrors[asset]=failure')&&s.includes('worker.onmessageerror=e=>')],
  ['training error is shown in ETF row',s.includes("'Training fehlgeschlagen: '+trainingError")],
  ['current result validates five current model probabilities',s.includes('Array.isArray(r.currentP)&&r.currentP.length===5')],
  ['current result does not confuse OOS ensemble row count with model count',!s.includes('r.ensemble?.length===5')],
