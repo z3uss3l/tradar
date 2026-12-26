@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
@@ -156,12 +157,66 @@ class BridgeCacheTests(unittest.TestCase):
             self.assertEqual(first["status"], "stale")
             pause = B.provider_pause_state("yahoo")
             self.assertIsNotNone(pause)
+            self.assertEqual(pause["generation"], 1)
             self.assertGreater(pause["until"], time.time())
             _, second = B.get_bars("yahoo", "SPY", False)
             self.assertEqual(second["status"], "stale")
             self.assertEqual(fetch.call_count, 1, "an active cooldown must block a second Yahoo request")
             self.assertEqual(B.provider_pause_state("yahoo")["until"], pause["until"],
                              "locally blocked retries must not extend the provider cooldown")
+
+    def test_parallel_success_cannot_clear_a_newer_provider_cooldown(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        success_started = threading.Event()
+        release_success = threading.Event()
+        outcomes = {}
+
+        def fake_yahoo(symbol, adjusted, span="5y"):
+            if symbol == "SPY":
+                success_started.set()
+                if not release_success.wait(timeout=5):
+                    raise AssertionError("parallel success request was not released")
+                return history, "unknown", "America/New_York"
+            if symbol == "QQQ":
+                if not success_started.wait(timeout=5):
+                    raise AssertionError("success request did not start first")
+                raise B.ProviderRateLimitError("Provider HTTP 429", 120)
+            raise AssertionError("unexpected Yahoo symbol: " + symbol)
+
+        def successful_request():
+            try:
+                outcomes["success"] = B.get_bars("yahoo", "SPY", False)
+            except BaseException as exc:
+                outcomes["success_error"] = exc
+
+        def limited_request():
+            try:
+                B.get_bars("yahoo", "QQQ", False)
+            except BaseException as exc:
+                outcomes["limited_error"] = exc
+
+        with mock.patch.object(B, "yahoo_bars", side_effect=fake_yahoo):
+            first = threading.Thread(target=successful_request)
+            first.start()
+            self.assertTrue(success_started.wait(timeout=5))
+            second = threading.Thread(target=limited_request)
+            second.start()
+            second.join(timeout=5)
+            self.assertFalse(second.is_alive(), "429 request must finish while the first request is in flight")
+            self.assertIsInstance(outcomes.get("limited_error"), B.BridgeError)
+            pause = B.provider_pause_state("yahoo")
+            self.assertIsNotNone(pause)
+            self.assertEqual(pause["generation"], 1)
+
+            release_success.set()
+            first.join(timeout=5)
+            self.assertFalse(first.is_alive(), "successful request must finish after release")
+            self.assertNotIn("success_error", outcomes)
+            self.assertIn("success", outcomes)
+            retained = B.provider_pause_state("yahoo")
+            self.assertIsNotNone(retained, "an older successful request must not clear a newer 429 cooldown")
+            self.assertEqual(retained["generation"], 1)
+            self.assertGreater(retained["until"], time.time())
 
     def test_quota_fallback_is_explicitly_stale(self):
         old = bars(date.today() - timedelta(days=100), 65)
