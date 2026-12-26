@@ -437,49 +437,66 @@ def provider_pause_state(provider: str) -> dict[str, Any] | None:
         return None
     except (OSError, ValueError) as exc:
         raise BridgeStorageError("Bridge-Providerpause ist beschädigt; Fail-Closed.") from exc
+    generation = state.get("generation", 0) if isinstance(state, dict) else None
     if (not isinstance(state, dict)
         or isinstance(state.get("until"), bool)
         or not isinstance(state.get("until"), (int, float))
         or not math.isfinite(state["until"]) or state["until"] < 0
         or isinstance(state.get("strikes"), bool)
         or not isinstance(state.get("strikes"), int)
-        or not 0 <= state["strikes"] <= 5):
+        or not 0 <= state["strikes"] <= 5
+        or isinstance(generation, bool)
+        or not isinstance(generation, int)
+        or generation < 0):
         raise BridgeStorageError("Bridge-Providerpause ist ungültig; Fail-Closed.")
-    return state
+    # Older pause records did not contain a generation. Treat them as generation zero.
+    return {**state, "generation": generation}
 
 
 def record_provider_limited(provider: str, retry_after: float) -> float:
     now = time.time()
-    state = provider_pause_state(provider) or {"until": 0.0, "strikes": 0}
-    strikes = min(5, int(state["strikes"]) + 1)
-    provider_delay = max(1.0, min(1800.0, retry_after))
-    delay = min(1800.0, max(provider_delay, 60.0 * (2 ** (strikes - 1))))
-    until = max(float(state["until"]), now + delay)
-    _atomic_write(cache_dir() / f"pause-{provider}.json", {
-        "until": until, "strikes": strikes, "last_limited": now
-    })
+    with _io_lock:
+        state = provider_pause_state(provider) or {"until": 0.0, "strikes": 0, "generation": 0}
+        strikes = min(5, int(state["strikes"]) + 1)
+        generation = int(state.get("generation", 0)) + 1
+        provider_delay = max(1.0, min(1800.0, retry_after))
+        delay = min(1800.0, max(provider_delay, 60.0 * (2 ** (strikes - 1))))
+        until = max(float(state["until"]), now + delay)
+        _atomic_write(cache_dir() / f"pause-{provider}.json", {
+            "until": until, "strikes": strikes, "last_limited": now, "generation": generation
+        })
     return until
 
 
-def clear_provider_pause(provider: str) -> None:
+def clear_provider_pause(provider: str, expected_generation: int) -> None:
     path = cache_dir() / f"pause-{provider}.json"
-    if path.is_symlink():
-        raise BridgeStorageError("Bridge-Providerpause darf kein symbolischer Link sein.")
-    try:
-        path.unlink(missing_ok=True)
-    except OSError as exc:
-        raise BridgeStorageError("Bridge-Providerpause konnte nicht zurückgesetzt werden.") from exc
-
-
-def take_quota(provider: str) -> bool:
-    pause = provider_pause_state(provider)
-    if pause is not None and float(pause["until"]) > time.time():
-        until = datetime.fromtimestamp(float(pause["until"]), timezone.utc).isoformat()
-        raise BridgeError(f"Provider {provider} wegen HTTP 429 bis {until} pausiert.")
-    path = cache_dir() / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
-    if path.is_symlink():
-        raise BridgeError("Bridge-Providerkontingent darf kein symbolischer Link sein.")
     with _io_lock:
+        if path.is_symlink():
+            raise BridgeStorageError("Bridge-Providerpause darf kein symbolischer Link sein.")
+        state = provider_pause_state(provider)
+        if state is None:
+            return
+        # A successful request may reset only the cooldown state it observed when
+        # it was admitted. A concurrent 429 increments the generation and wins.
+        if state["generation"] != expected_generation or float(state["until"]) > time.time():
+            return
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            raise BridgeStorageError("Bridge-Providerpause konnte nicht zurückgesetzt werden.") from exc
+
+
+def reserve_provider_quota(provider: str) -> int | None:
+    """Atomically reserve one daily request and snapshot the provider-pause generation."""
+    with _io_lock:
+        pause = provider_pause_state(provider)
+        if pause is not None and float(pause["until"]) > time.time():
+            until = datetime.fromtimestamp(float(pause["until"]), timezone.utc).isoformat()
+            raise BridgeError(f"Provider {provider} wegen HTTP 429 bis {until} pausiert.")
+        generation = int(pause.get("generation", 0)) if pause is not None else 0
+        path = cache_dir() / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
+        if path.is_symlink():
+            raise BridgeError("Bridge-Providerkontingent darf kein symbolischer Link sein.")
         try:
             if path.exists() and path.stat().st_size > MAX_QUOTA_BYTES:
                 raise BridgeError("Bridge-Providerkontingent überschreitet die zulässige Dateigröße.")
@@ -494,14 +511,17 @@ def take_quota(provider: str) -> bool:
         if isinstance(current, bool) or not isinstance(current, int) or current < 0:
             raise BridgeError("Bridge-Providerkontingent ist ungültig; Fail-Closed.")
         if current >= DAILY_LIMIT:
-            return False
+            return None
         used[provider] = current + 1
         _atomic_write(path, used)
         for old in cache_dir().glob("quota-*.json"):
             if old != path:
                 old.unlink(missing_ok=True)
-        return True
+        return generation
 
+
+def take_quota(provider: str) -> bool:
+    return reserve_provider_quota(provider) is not None
 
 def delta_span(gap_days: int) -> str | None:
     for limit, span in ((25, "1mo"), (85, "3mo"), (170, "6mo"), (350, "1y")):
@@ -560,21 +580,25 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
         def serve_stale(reason: str) -> tuple[dict[str, Any], dict[str, Any]]:
             return record, {"status": "stale", "age_seconds": round(age or 0), "stale_reason": reason}  # type: ignore[return-value]
 
-        def full_refresh() -> tuple[list[dict[str, Any]], str, str]:
-            if not take_quota(provider):
+        def full_refresh() -> tuple[list[dict[str, Any]], str, str, int]:
+            generation = reserve_provider_quota(provider)
+            if generation is None:
                 raise BridgeError("Tageskontingent erreicht.")
-            return yahoo_bars(symbol, adjusted) if provider == "yahoo" else stooq_bars(symbol)
+            result = yahoo_bars(symbol, adjusted) if provider == "yahoo" else stooq_bars(symbol)
+            return (*result, generation)
 
         try:
             bars: list[dict[str, Any]] | None = None
             basis = record["basis"] if record else "unknown"
             status = "miss"
+            request_generation: int | None = None
             if record is not None and not adjusted:
                 last = date.fromisoformat(record["bars"][-1]["date"])
                 gap = max(0, (datetime.now(ZoneInfo(timezone_name)).date() - last).days)
                 span = delta_span(gap) if provider == "yahoo" else ("delta" if gap <= 350 else None)
                 if span is not None:
-                    if not take_quota(provider):
+                    request_generation = reserve_provider_quota(provider)
+                    if request_generation is None:
                         raise BridgeError("Tageskontingent erreicht.")
                     if provider == "yahoo":
                         recent, new_basis, new_timezone = yahoo_bars(symbol, False, span)
@@ -585,11 +609,12 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
                     if bars is not None:
                         status = "delta"
             if bars is None:
-                bars, basis, timezone_name = full_refresh()
+                bars, basis, timezone_name, request_generation = full_refresh()
                 if record is not None and not full_history_covers(record["bars"], bars):
                     raise BridgeError("Vollständiger Provider-Backfill lässt bestehende Handelstage aus oder deckt den gespeicherten Zeitraum nicht ab.")
                 status = "miss"
-            clear_provider_pause(provider)
+            if request_generation is not None:
+                clear_provider_pause(provider, request_generation)
             new_record = {"fetched_at": time.time(), "basis": basis, "timezone": timezone_name, "bars": bars}
             try:
                 cache_store(key, new_record)
@@ -609,7 +634,6 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
             if isinstance(exc, BridgeError):
                 raise
             raise BridgeError(f"Providerdaten konnten nicht sicher verarbeitet werden: {exc}") from exc
-
 
 class Handler(BaseHTTPRequestHandler):
     server_version = f"QuantTrendBridge/{VERSION}"
