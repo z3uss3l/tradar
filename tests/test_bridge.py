@@ -179,6 +179,11 @@ class BridgeCacheTests(unittest.TestCase):
                                           "bars": history, "sha256": digest}), encoding="utf-8")
         self.assertIsNone(B.cache_load(yahoo_key))
 
+    def test_stooq_brent_symbol_uses_cme_chicago_timezone(self):
+        self.assertEqual(B.timezone_for_symbol("bz.f"), "America/Chicago")
+        self.assertEqual(B.timezone_for_symbol("gc.f"), "America/Chicago")
+        self.assertEqual(B.timezone_for_symbol("cb.f"), "Europe/London")
+
     def test_missing_iana_timezone_data_fails_with_actionable_bridge_error(self):
         with mock.patch.object(B, "ZoneInfo", side_effect=B.ZoneInfoNotFoundError("missing")):
             with self.assertRaisesRegex(B.BridgeError, "IANA-Zeitzonendaten"):
