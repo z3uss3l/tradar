@@ -4,7 +4,7 @@ const source=fs.readFileSync(path.join(__dirname,'..','research-lab-worker.js'),
 function execute(data){const messages=[],self={postMessage:x=>messages.push(x)};vm.runInNewContext(source,{self,Math,Number,Array,Object,String,Map,Set});self.onmessage({data});return messages.at(-1);}
 function fixture(){const models=Array.from({length:5},(_,m)=>Array.from({length:180},(_,i)=>{const y=i%3,p=[.12,.12,.12];p[y]=m===0&&i%2===0?.76:m===1&&i%2===1?.76:.48;const rest=1-p[y];for(let k=0;k<3;k++)if(k!==y)p[k]=rest/2;return {i,y,p,regimeState:i%2};}));const ensemble=models[0].map((r,i)=>({i,y:r.y,p:[0,1,2].map(k=>models.reduce((s,m)=>s+m[i].p[k],0)/5),regimeState:r.regimeState}));return {asset:'TEST',models,ensemble,adaptive:ensemble,holdout:{firstIndex:120,lastIndex:179},horizon:5,threshold:.65};}
 test('15 Shadow-Kandidaten und Wahrscheinlichkeitsmetriken',()=>{const r=execute(fixture());assert.equal(r.type,'result',r.message);assert.equal(r.result.candidateCount,15);const b=r.result.results.find(x=>x.id==='ensemble');assert.equal(b.holdout.n,60);assert.ok(Number.isFinite(b.holdout.logloss));assert.ok(Number.isFinite(b.holdout.brier));assert.ok(Number.isFinite(b.holdout.ece));});
-test('gepaarter zirkulärer Block-Bootstrap ist reproduzierbar',()=>{const d=fixture(),a=execute(d).result.results.find(x=>x.id==='base-0').paired,b=execute(d).result.results.find(x=>x.id==='base-0').paired;assert.equal(a.method,'paired-circular-block-bootstrap-centered-null');assert.deepEqual(Array.from(a.ci95),Array.from(b.ci95));});
+test('gepaarter zirkulärer Block-Bootstrap ist reproduzierbar',()=>{const d=fixture(),a=execute(d).result.results.find(x=>x.id==='base-0').paired,b=execute(d).result.results.find(x=>x.id==='base-0').paired;assert.equal(a.method,'paired-moving-block-bootstrap-centered-null');assert.deepEqual(Array.from(a.ci95),Array.from(b.ci95));});
 test('Holm-Korrektur ist monoton und begrenzt',()=>{const r=execute(fixture()).result.results.filter(x=>Number.isFinite(x.paired?.pValueRaw)).sort((a,b)=>a.paired.pValueRaw-b.paired.pValueRaw);for(let i=0;i<r.length;i++){assert.ok(r[i].paired.pValueHolm>=r[i].paired.pValueRaw);assert.ok(r[i].paired.pValueHolm<=1);if(i)assert.ok(r[i].paired.pValueHolm>=r[i-1].paired.pValueHolm);}});
 test('OOS-Eingabedaten bleiben unverändert',()=>{const d=fixture(),before=JSON.stringify(d);execute(d);assert.equal(JSON.stringify(d),before);});
 test('ungültige Wahrscheinlichkeitsvektoren werden verworfen',()=>{const d=fixture();d.ensemble[120].p=[2,-1,0];const r=execute(d);assert.equal(r.type,'result');assert.ok(r.result.results.find(x=>x.id==='ensemble').holdout.n<60);});
@@ -37,7 +37,7 @@ test('ungeordnete OOS-Reihen werden vor Blockresampling chronologisch sortiert',
 });
 test('gepaarter Bootstrap liefert zentrierten Nulltest und reproduzierbare Grenzen',()=>{
  const r=execute(fixture());const p=r.result.results.find(x=>x.id==='base-0').paired;
- assert.equal(p.method,'paired-circular-block-bootstrap-centered-null');
+ assert.equal(p.method,'paired-moving-block-bootstrap-centered-null');
  assert.equal(p.bootstrapSamples,2000);
  assert.ok(p.pValueRaw>=0&&p.pValueRaw<=1);
  assert.ok(p.ci95[0]<=p.delta&&p.delta<=p.ci95[1]);
@@ -81,4 +81,19 @@ test('Research Lab does not present a stored hash as a cryptographic seal',()=>{
  assert.match(lab,/SHA-256-Digests gespeichert/);
  assert.match(lab,/Legacy-Digest · Eingabe nicht gehasht/);
  assert.doesNotMatch(lab,/SHA-256 versiegelt/);
+});
+
+test('Block-Bootstrap überschreitet keine Lücken in den ursprünglichen Bar-Indizes',()=>{
+ const d=fixture();
+ const remap=rows=>rows.slice(0,60).map((row,index)=>({...row,i:index<30?120+index:170+index}));
+ d.models=d.models.map(remap);
+ d.ensemble=remap(d.ensemble);
+ d.adaptive=remap(d.adaptive);
+ d.holdout={firstIndex:120,lastIndex:229};
+ const r=execute(d);assert.equal(r.type,'result',r.message);
+ const p=r.result.results.find(x=>x.id==='base-0').paired;
+ assert.equal(p.method,'paired-moving-block-bootstrap-centered-null');
+ assert.equal(p.contiguousRuns,2);
+ assert.equal(p.blockLength,12);
+ assert.equal(p.validBlockStarts,38);
 });
