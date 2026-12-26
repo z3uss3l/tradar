@@ -40,7 +40,7 @@ Historische Implementierungen werden nicht wegen ihres Alters oder Umfangs über
 
 - Zielversion: **12.5.33**
 - Die Änderungen bewahren Free-Tier-Default, Sitzungsschlüssel, Mindesthistorie, Backfill-/Overlap-Prüfungen, getrennte Datenquellen und die Grenze ohne Orderausführung.
-- Tests für Provider-Routen, Adjustierungsbasis, Alpha-Parser und inkrementelle Requests wurden ergänzt. Der CI-Lauf muss nach dem Branch-Push noch erfolgreich abgeschlossen werden.
+- Tests für Provider-Routen, Adjustierungsbasis, Alpha-Parser, inkrementelle Requests, Yahoo-Circuit und Preisbasis-Downgrade wurden ergänzt. PR-CI #639 und der Post-Merge-Main-Lauf #640 waren erfolgreich (Regression Node 22/24, PHP-Persistenz 8.1/8.3). GitHub-Pages-Deployment #262 war erfolgreich. Der produktive IONOS-/Render-Livebetrieb und reale ETF-Providerantworten bleiben unbestätigt.
 
 ## Weitere geprüfte Branches und Regressionen
 
