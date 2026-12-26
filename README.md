@@ -1,8 +1,8 @@
-# QuantTrend 12.5.31
+# QuantTrend 12.5.32
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.31
+**Aktueller Main-Stand:** 12.5.32
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -39,13 +39,17 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 
 Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjustierte Reihen inkrementelle Aktualisierungen mit überlappender Historie aus. Stimmen mindestens zwei überlappende Bars nicht in ihren OHLC-Werten überein, wird die Delta-Aktualisierung verworfen und die vollständige Historie neu geladen. Ein Full-Backfill ersetzt den Cache nur, wenn er jeden bisher gespeicherten Handelstag enthält und den bisherigen Zeitraum vollständig abdeckt; sonst bleibt der alte Bestand explizit stale. Adjustierte Yahoo-Reihen werden wegen rückwirkender Corporate-Action-Anpassungen stets vollständig neu geladen. Provider-Kontingente werden pro UTC-Tag lokal geführt. HTTP-429-Antworten lösen einen persistenten, providerbezogenen exponentiellen Cooldown mit Beachtung von `Retry-After` aus; während der Pause werden keine weiteren Provideranfragen gesendet. Yahoo-Zeitzonen werden mit Python `zoneinfo` ausgewertet; unter Windows muss bei fehlender IANA-Zeitzonendatenbank das Paket `tzdata` verfügbar sein (`python -m pip install tzdata`). Die Bridge fällt bei fehlender Zeitzone nicht stillschweigend auf UTC zurück. Ein Cache-Fallback wird im Antwortobjekt explizit als `stale` markiert; die Browseroberfläche lehnt solche Daten vor Installation und Training ab. Der PHP-Relay gibt weiterhin keine abgelaufenen Cache-Antworten als aktuelle Marktdaten aus.
 
-## Robustheitskorrekturen in 12.5.31
+## Robustheitskorrekturen in 12.5.32
 
 - Research- und Trainings-Worker besitzen jetzt Fehlerkanäle für nicht deserialisierbare Nachrichten sowie Inaktivitäts-Watchdogs. Der Trainings-Watchdog wird bei Fortschrittsmeldungen zurückgesetzt; der Research-Worker wird nach 120 Sekunden ohne Abschlussmeldung beendet.
 - Research-Abschlüsse bleiben auch bei fehlgeschlagenem SHA-256-Digest speicherbar. Digest- und Persistenzfehler werden explizit ausgewiesen; sie hinterlassen keinen unbehandelten Promise-Fehler und keinen dauerhaft blockierten Laufzustand.
 - Bridge-Cache-Einträge mit ungültigen oder mehr als 60 Sekunden in der Zukunft liegenden Zeitstempeln werden verworfen.
 - Yahoo-Tageskerzen werden anhand von `exchangeTimezoneName` auf den lokalen Handelstag der Börse abgebildet; die Zeitzone bleibt im Browser- und Bridge-Cache erhalten. Alte Yahoo-Bridge-Caches ohne Zeitzonenmetadaten werden einmalig verworfen und neu geladen; Stooq-Caches können ihre Börsenzeitzone aus dem Symbol ableiten.
 - CSV-Import unterstützt deutsche Dezimalkommas und eindeutig gruppierte US-Werte wie `1,234.56`. Mehrdeutige Werte werden nicht automatisch als US-Tausender interpretiert.
+- Inkrementelle Kursupdates prüfen OHLC-Überlappungen; ein ersetzender Full-Backfill muss zusätzlich jeden zuvor gespeicherten Handelstag enthalten.
+- HTTP-429-Antworten erzeugen einen persistenten providerbezogenen Cooldown mit exponentiellem Backoff; lokale Wiederholungen während der Sperre verlängern sie nicht.
+- PHP-Relay-Cacheeinträge mit zukünftiger Änderungszeit werden verworfen; Diagnose-Rate-Limits verwenden private, begrenzte und fail-closed geprüfte Dateien.
+- Ereignisstudien verwenden zweiseitige, zentrierte Block-Bootstrap-p-Werte; richtungsneutrale, sich aufhebende Ereignissignale gehen nicht in gerichtete Renditeauswertungen ein.
 
 ## Marktdatenversorgung und Mindesthistorie
 
