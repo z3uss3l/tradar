@@ -475,7 +475,7 @@ def take_quota(provider: str) -> bool:
     pause = provider_pause_state(provider)
     if pause is not None and float(pause["until"]) > time.time():
         until = datetime.fromtimestamp(float(pause["until"]), timezone.utc).isoformat()
-        raise ProviderRateLimitError(f"Provider {provider} wegen HTTP 429 bis {until} pausiert.", float(pause["until"]) - time.time())
+        raise BridgeError(f"Provider {provider} wegen HTTP 429 bis {until} pausiert.")
     path = cache_dir() / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
     if path.is_symlink():
         raise BridgeError("Bridge-Providerkontingent darf kein symbolischer Link sein.")
