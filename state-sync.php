@@ -218,6 +218,7 @@ $lock = @fopen($lockPath, 'c');
 if ($lock === false) qt_reply(503, ['ok'=>false,'error'=>'JSON-State-Sperrdatei kann nicht geöffnet werden.']);
 if (is_link($lockPath)) { fclose($lock); qt_reply(503, ['ok'=>false,'error'=>'JSON-State-Sperrdatei ist ungültig.']); }
 @chmod($lockPath, 0600);
+clearstatcache(true, $lockPath);
 $lockPermissions = @fileperms($lockPath);
 if ($lockPermissions === false || ($lockPermissions & 0777) !== 0600) {
     fclose($lock);
