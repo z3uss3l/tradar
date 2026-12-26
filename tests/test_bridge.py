@@ -1,10 +1,13 @@
 """Offline tests for local bridge cache, incremental refresh and freshness guards."""
+import hashlib
+import json
 import os
 import sys
 import tempfile
 import time
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from unittest import mock
 
@@ -37,7 +40,7 @@ class BridgeCacheTests(unittest.TestCase):
 
     def test_fresh_cache_skips_provider(self):
         history = bars(date.today() - timedelta(days=80), 50)
-        with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown")) as fetch:
+        with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown", "America/New_York")) as fetch:
             B.get_bars("yahoo", "SPY", False)
             _, meta = B.get_bars("yahoo", "SPY", False)
         self.assertEqual(fetch.call_count, 1)
@@ -45,10 +48,10 @@ class BridgeCacheTests(unittest.TestCase):
 
     def test_incremental_refresh_requires_ohlc_overlap(self):
         old = bars(date.today() - timedelta(days=100), 65)
-        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "bars": old})
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "timezone": "America/New_York", "bars": old})
         last = date.fromisoformat(old[-1]["date"])
         recent = old[-8:] + bars(last + timedelta(days=1), 4, old[-1]["close"] + 0.1)
-        with mock.patch.object(B, "yahoo_bars", return_value=(recent, "unknown")) as fetch:
+        with mock.patch.object(B, "yahoo_bars", return_value=(recent, "unknown", "America/New_York")) as fetch:
             record, meta = B.get_bars("yahoo", "SPY", False)
         self.assertEqual(meta["status"], "delta")
         self.assertIn(fetch.call_args.args[2], ("1mo", "3mo", "6mo", "1y"))
@@ -56,13 +59,13 @@ class BridgeCacheTests(unittest.TestCase):
 
     def test_overlap_mismatch_forces_full_refresh(self):
         old = bars(date.today() - timedelta(days=100), 65)
-        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "bars": old})
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "timezone": "America/New_York", "bars": old})
         rebased = [{**b, "open": b["open"] / 2, "high": b["high"] / 2,
                     "low": b["low"] / 2, "close": b["close"] / 2} for b in old[-8:]]
         calls = []
         def fake(symbol, adjusted, span="5y"):
             calls.append(span)
-            return (rebased, "unknown") if span != "5y" else (bars(date.today() - timedelta(days=220), 140), "unknown")
+            return (rebased, "unknown", "America/New_York") if span != "5y" else (bars(date.today() - timedelta(days=220), 140), "unknown", "America/New_York")
         with mock.patch.object(B, "yahoo_bars", side_effect=fake):
             record, meta = B.get_bars("yahoo", "SPY", False)
         self.assertEqual(calls[-1], "5y")
@@ -71,14 +74,14 @@ class BridgeCacheTests(unittest.TestCase):
 
     def test_adjusted_series_always_refetches_full_history(self):
         old = bars(date.today() - timedelta(days=100), 65)
-        B.cache_store("yahoo|SPY|1", {"fetched_at": time.time() - 7200, "basis": "adjusted", "bars": old})
-        with mock.patch.object(B, "yahoo_bars", return_value=(old, "adjusted")) as fetch:
+        B.cache_store("yahoo|SPY|1", {"fetched_at": time.time() - 7200, "basis": "adjusted", "timezone": "America/New_York", "bars": old})
+        with mock.patch.object(B, "yahoo_bars", return_value=(old, "adjusted", "America/New_York")) as fetch:
             B.get_bars("yahoo", "SPY", True)
         self.assertEqual(fetch.call_args.args, ("SPY", True))
 
     def test_quota_fallback_is_explicitly_stale(self):
         old = bars(date.today() - timedelta(days=100), 65)
-        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "bars": old})
+        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "timezone": "America/New_York", "bars": old})
         B.DAILY_LIMIT = 0
         _, meta = B.get_bars("yahoo", "SPY", False)
         self.assertEqual(meta["status"], "stale")
@@ -97,8 +100,52 @@ class BridgeCacheTests(unittest.TestCase):
 
     def test_future_cache_timestamp_is_rejected(self):
         history = bars(date.today() - timedelta(days=80), 50)
-        B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() + 3600, "basis": "unknown", "bars": history})
+        cache = B.cache_dir() / (hashlib.sha256(b"yahoo|SPY|0").hexdigest() + ".json")
+        record = {"schema": 1, "fetched_at": time.time() + 3600, "basis": "unknown",
+                  "timezone": "America/New_York", "bars": history,
+                  "sha256": hashlib.sha256(B._canonical_bars(history)).hexdigest()}
+        cache.write_text(json.dumps(record), encoding="utf-8")
         self.assertIsNone(B.cache_load("yahoo|SPY|0"))
+        with self.assertRaisesRegex(B.BridgeError, "Zeitstempel"):
+            B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() + 3600, "basis": "unknown",
+                                         "timezone": "America/New_York", "bars": history})
+
+    def test_cache_rejects_boolean_and_negative_timestamps(self):
+        history = bars(date.today() - timedelta(days=80), 50)
+        key = "yahoo|SPY|0"
+        cache = B.cache_dir() / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+        for invalid in (True, -1):
+            record = {"schema": 1, "fetched_at": invalid, "basis": "unknown",
+                      "timezone": "America/New_York", "bars": history,
+                      "sha256": hashlib.sha256(B._canonical_bars(history)).hexdigest()}
+            cache.write_text(json.dumps(record), encoding="utf-8")
+            self.assertIsNone(B.cache_load(key))
+            with self.assertRaisesRegex(B.BridgeError, "Zeitstempel"):
+                B.cache_store(key, {"fetched_at": invalid, "basis": "unknown",
+                                    "timezone": "America/New_York", "bars": history})
+
+    def test_yahoo_daily_bars_use_exchange_local_calendar_dates(self):
+        timezone_name = "Europe/Berlin"
+        exchange_tz = ZoneInfo(timezone_name)
+        first = datetime.now(exchange_tz).date() - timedelta(days=5)
+        second = first + timedelta(days=1)
+        stamps = [
+            int(datetime(first.year, first.month, first.day, tzinfo=exchange_tz).timestamp()),
+            int(datetime(second.year, second.month, second.day, tzinfo=exchange_tz).timestamp()),
+        ]
+        payload = {"chart": {"result": [{
+            "meta": {"exchangeTimezoneName": timezone_name},
+            "timestamp": stamps,
+            "indicators": {"quote": [{
+                "open": [100, 101], "high": [102, 103], "low": [99, 100],
+                "close": [101, 102], "volume": [1000, 1100]
+            }]}
+        }]}}
+        with mock.patch.object(B, "fetch_url", return_value=json.dumps(payload).encode("utf-8")):
+            result, basis, tz = B.yahoo_bars("EUNL.DE", False)
+        self.assertEqual([row["date"] for row in result], [first.isoformat(), second.isoformat()])
+        self.assertEqual(basis, "unknown")
+        self.assertEqual(tz, timezone_name)
 
     def test_only_explicitly_allowed_origins_pass(self):
         self.assertTrue(B.allowed_origin("https://trade.erdgebunden.de"))
