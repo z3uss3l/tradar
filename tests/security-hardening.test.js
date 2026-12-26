@@ -110,7 +110,7 @@ test('Apache production image emits baseline security headers and hides server d
 
 
 test('Relay teilt Yahoo-429-Backoff host- und symbolübergreifend und schützt den Cache',()=>{
- assert.match(relay,/function yahooProviderQuota\(string \$dir, \?float \$retryAfter=null, bool \$reset=false\): array/);
+ assert.match(relay,/function yahooProviderQuota\(string \$dir, \?float \$retryAfter=null, bool \$reset=false, \?float \$expectedLastLimited=null\): array/);
  assert.match(relay,/Yahoo-Providerlimit aktiv/);
  assert.match(relay,/is_link\(\$dir\)/);
  assert.match(relay,/\(\$cachePermissions&0777\)!==0700/);
