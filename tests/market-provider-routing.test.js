@@ -79,8 +79,15 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XE
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
   assert.equal(new URL(twelveRoutes[1].url).searchParams.get('symbol'),context.ETF_META[asset].isin,asset+' second route uses the symbol parameter for the ISIN-access fallback');
   assert.equal(new URL(twelveRoutes[1].url).searchParams.has('mic_code'),false,asset+' ISIN route remains unconstrained by a potentially mismatched MIC');
+  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('adjust'),'all',asset+' ISIN fallback also requests dividend and split adjustment');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
+// Non-priority assets use the same explicitly adjusted Twelve Data basis.
+vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes(\"SPY\");',context);
+const genericTwelve=context.__routes.find(r=>r.p==='twelve');
+assert.ok(genericTwelve,'Twelve Data route remains available for non-priority assets');
+assert.equal(genericTwelve.basis,'adjusted');
+assert.equal(new URL(genericTwelve.url).searchParams.get('adjust'),'all');
 // No API keys: the two keyless public providers must remain routable.
 for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
