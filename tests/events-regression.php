@@ -109,6 +109,19 @@ qtAssert(($bootstrap['n']??0)>=20 && ($bootstrap['draws']??0)===500 &&
     abs(($bootstrap['p_two_sided']??-1)-$expectedP)<1e-12,
     'Event moving-block bootstrap reports a correctly doubled two-sided centered-null p-value');
 
+$neutralHeadline = 'Fed raises rates and Fed cuts rates';
+$neutralClassification = $engine->classify([
+    'title'=>$neutralHeadline,'date'=>$published,'first_seen_at'=>$firstSeen,'url'=>'https://www.federalreserve.gov/example'
+], 'SPY', strtotime($firstSeen));
+qtAssert(($neutralClassification['decision']??'')==='relevant' && ($neutralClassification['score']??null)===0.0,
+    'Opposing macro evidence is retained as direction-neutral text classification');
+$neutralStudy = $engine->study([
+    'cases'=>[array_merge($eventCase,['title'=>$neutralHeadline,'asset'=>'SPY'])],
+    'cost_bps'=>5,'basis_verified'=>true
+]);
+qtAssert(($neutralStudy['cases_used']??-1)===0 && ($neutralStudy['rejected']['no_event']??0)===1,
+    'Event study rejects direction-neutral evidence instead of assuming a bullish sign');
+
 $benchmarkCases = [];
 foreach ([['2025-01-01','2025-01-02','2025-01-03'],['2025-01-10','2025-01-13','2025-01-14']] as [$published,$entry,$exit]) {
     $benchmarkCases[] = array_merge($eventCase, [
