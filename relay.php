@@ -218,7 +218,7 @@ if(is_link($lockPath))reply(503,'Quellen-Lock darf kein symbolischer Link sein.'
 $lock=@fopen($lockPath,'c+');
 if(!$lock)reply(503,'Quellen-Lock kann nicht geöffnet werden.');
 if(is_link($lockPath)){fclose($lock);reply(503,'Quellen-Lock ist ungültig.');}
-@chmod($lockPath,0600);$lockPermissions=@fileperms($lockPath);
+@chmod($lockPath,0600);clearstatcache(true,$lockPath);$lockPermissions=@fileperms($lockPath);
 if($lockPermissions===false||($lockPermissions&0777)!==0600){fclose($lock);reply(503,'Quellen-Lock hat keine privaten Dateirechte.');}
 if(!flock($lock,LOCK_EX|LOCK_NB)){fclose($lock);reply(503,'Quelle wird bereits abgefragt. Später erneut versuchen.',15);}
 if($d=cached($cache,$ttl))outputData($d,'HIT');
