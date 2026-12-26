@@ -1,10 +1,16 @@
-# QuantTrend 12.5.36
+# QuantTrend 12.5.37
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.36
+**Aktueller Main-Stand:** 12.5.37
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.37
+
+- Reverse-Proxy-Header werden in Event-API und State-Synchronisierung ausschließlich bei explizit freigegebenen `QT_TRUSTED_PROXY_CIDRS` ausgewertet.
+- Die lokale HTTP-Ausnahme der State-Synchronisierung basiert auf der tatsächlichen Socket-Peer-Adresse (`REMOTE_ADDR`), nicht auf dem manipulierbaren `Host`-Header.
+- Regressionstests decken direkte Header-Spoofing-Versuche, ungültige CIDR-Listen und explizit vertrauenswürdige Proxy-Verbindungen ab.
 
 ## Kernfunktionen
 
@@ -89,7 +95,7 @@ QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Exe
 
 Die rechenintensiven POST-Aktionen von `events.php` sind auf 30 Anfragen pro Client-IP und 60-Sekunden-Fenster begrenzt. Überschreitungen liefern HTTP 429 und `Retry-After`. Der gemeinsame Zustand liegt in einer privaten Datei außerhalb des Webroots (Verzeichnis-Modus 0700, Datei-Modus 0600), wird mit `flock()` serialisiert und ist auf 10.000 Client-Einträge bzw. 2 MiB begrenzt. Beschädigter Zustand, unsichere Dateirechte und Speicherfehler führen fail-closed zu HTTP 503. Die Begrenzung gilt pro Anwendungsinstanz, nicht als verteilter globaler Zähler über mehrere Replikate.
 
-Direkte Client-Adressen werden aus `REMOTE_ADDR` übernommen. Bei privaten Reverse-Proxies wird `X-Forwarded-For` nur ausgewertet, wenn die Proxy-Adresse in den standardmäßig zugelassenen privaten Netzen liegt (IPv4 RFC1918 sowie IPv6 ULA/Link-Local). Der Proxy muss die tatsächliche Client-IP an die rechte Seite der Header-Kette anhängen; fehlt der Header, wird die Proxy-Adresse selbst als Client-Schlüssel verwendet (alle dahinterliegenden Nutzer teilen dann das Limit). Abweichende Proxy-Netze können über die serverseitige Umgebungsvariable `QT_TRUSTED_PROXY_CIDRS` als kommaseparierte CIDR-Liste festgelegt werden. Nicht vertrauenswürdige Forwarded-Header werden ignoriert.
+Direkte Client-Adressen werden aus `REMOTE_ADDR` übernommen. Reverse-Proxy-Header werden standardmäßig nicht vertraut. `X-Forwarded-For` der Event-API sowie `X-Forwarded-Proto` und `X-Forwarded-Port` der optionalen State-Synchronisierung werden nur ausgewertet, wenn `REMOTE_ADDR` zu einem explizit konfigurierten Netz in `QT_TRUSTED_PROXY_CIDRS` gehört. Die Variable muss als kommaseparierte CIDR-Liste ausschließlich die tatsächlichen Proxy-Adressen bzw. eng begrenzten Proxy-Netze enthalten; private Adressbereiche werden nicht pauschal freigegeben. Der Proxy muss die tatsächliche Client-IP an die rechte Seite der `X-Forwarded-For`-Kette anhängen. Ohne passende Freigabe werden Forwarded-Header ignoriert; die State-Synchronisierung hinter TLS-terminierenden Proxies benötigt deshalb eine korrekte Proxy-CIDR-Konfiguration.
 
 ### Relay-Diagnose
 
