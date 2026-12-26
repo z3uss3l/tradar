@@ -98,6 +98,12 @@ class BridgeStorageError(BridgeError):
     pass
 
 
+class ProviderRateLimitError(BridgeError):
+    def __init__(self, message: str, retry_after: float = 60.0):
+        super().__init__(message)
+        self.retry_after = max(1.0, min(1800.0, retry_after))
+
+
 class RejectRedirectHandler(HTTPRedirectHandler):
     """Provider redirects are rejected; the bridge never follows a new host or path."""
 
@@ -131,6 +137,17 @@ def fetch_url(url: str) -> bytes:
                 raise BridgeError(f"Provider HTTP {response.status}.")
             return data
     except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            retry_after = 60.0
+            raw_retry = exc.headers.get("Retry-After") if exc.headers else None
+            if raw_retry:
+                try:
+                    retry_after = float(raw_retry)
+                except (TypeError, ValueError):
+                    retry_after = 60.0
+            raise ProviderRateLimitError(
+                f"Provider HTTP 429: {exc.reason}", retry_after
+            ) from exc
         raise BridgeError(f"Provider HTTP {exc.code}: {exc.reason}") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise BridgeError(f"Provider nicht erreichbar: {exc}") from exc
@@ -408,7 +425,57 @@ def cache_store(key: str, record: dict[str, Any]) -> None:
         _atomic_write(path, payload)
 
 
+def provider_pause_state(provider: str) -> dict[str, Any] | None:
+    path = cache_dir() / f"pause-{provider}.json"
+    if path.is_symlink():
+        raise BridgeStorageError("Bridge-Providerpause darf kein symbolischer Link sein.")
+    try:
+        if path.stat().st_size > MAX_QUOTA_BYTES:
+            raise BridgeStorageError("Bridge-Providerpause überschreitet die zulässige Dateigröße.")
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise BridgeStorageError("Bridge-Providerpause ist beschädigt; Fail-Closed.") from exc
+    if (not isinstance(state, dict)
+        or isinstance(state.get("until"), bool)
+        or not isinstance(state.get("until"), (int, float))
+        or not math.isfinite(state["until"]) or state["until"] < 0
+        or isinstance(state.get("strikes"), bool)
+        or not isinstance(state.get("strikes"), int)
+        or not 0 <= state["strikes"] <= 5):
+        raise BridgeStorageError("Bridge-Providerpause ist ungültig; Fail-Closed.")
+    return state
+
+
+def record_provider_limited(provider: str, retry_after: float) -> float:
+    now = time.time()
+    state = provider_pause_state(provider) or {"until": 0.0, "strikes": 0}
+    strikes = min(5, int(state["strikes"]) + 1)
+    provider_delay = max(1.0, min(1800.0, retry_after))
+    delay = min(1800.0, max(provider_delay, 60.0 * (2 ** (strikes - 1))))
+    until = max(float(state["until"]), now + delay)
+    _atomic_write(cache_dir() / f"pause-{provider}.json", {
+        "until": until, "strikes": strikes, "last_limited": now
+    })
+    return until
+
+
+def clear_provider_pause(provider: str) -> None:
+    path = cache_dir() / f"pause-{provider}.json"
+    if path.is_symlink():
+        raise BridgeStorageError("Bridge-Providerpause darf kein symbolischer Link sein.")
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        raise BridgeStorageError("Bridge-Providerpause konnte nicht zurückgesetzt werden.") from exc
+
+
 def take_quota(provider: str) -> bool:
+    pause = provider_pause_state(provider)
+    if pause is not None and float(pause["until"]) > time.time():
+        until = datetime.fromtimestamp(float(pause["until"]), timezone.utc).isoformat()
+        raise ProviderRateLimitError(f"Provider {provider} wegen HTTP 429 bis {until} pausiert.", float(pause["until"]) - time.time())
     path = cache_dir() / f"quota-{datetime.now(timezone.utc):%Y%m%d}.json"
     if path.is_symlink():
         raise BridgeError("Bridge-Providerkontingent darf kein symbolischer Link sein.")
@@ -522,6 +589,7 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
                 if record is not None and not full_history_covers(record["bars"], bars):
                     raise BridgeError("Vollständiger Provider-Backfill lässt bestehende Handelstage aus oder deckt den gespeicherten Zeitraum nicht ab.")
                 status = "miss"
+            clear_provider_pause(provider)
             new_record = {"fetched_at": time.time(), "basis": basis, "timezone": timezone_name, "bars": bars}
             try:
                 cache_store(key, new_record)
@@ -529,6 +597,12 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
                 status = "uncached"
             stored = cache_load(key) if status != "uncached" else None
             return stored or new_record, {"status": status, "age_seconds": 0}
+        except ProviderRateLimitError as exc:
+            until = record_provider_limited(provider, exc.retry_after)
+            message = f"Provider {provider} wegen HTTP 429 bis {datetime.fromtimestamp(until, timezone.utc).isoformat()} pausiert."
+            if stale_ok:
+                return serve_stale(message)
+            raise BridgeError(message) from exc
         except (BridgeError, json.JSONDecodeError, UnicodeDecodeError, ValueError, OSError) as exc:
             if stale_ok:
                 return serve_stale(str(exc))
