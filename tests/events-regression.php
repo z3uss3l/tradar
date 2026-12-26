@@ -213,15 +213,15 @@ qtAssert($rateError->status === 429 && $rateError->retryAfter === 60,
     'Rate-limit exception carries HTTP 429 and Retry-After metadata');
 qtAssert(qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow + 60) === 0,
     'Event API resets the fixed window after 60 seconds');
-$ratePath = $rateDir . '/' . hash('sha256', $rateIp) . '.json';
+$ratePath = $rateDir . '/requests.json';
 $rateState = json_decode((string)file_get_contents($ratePath), true);
-qtAssert(($rateState['count'] ?? null) === 1,
+qtAssert(($rateState[hash('sha256', $rateIp)]['count'] ?? null) === 1,
     'Event API persists the reset-window request count');
 
 $badRateDir = $rateBase . '/qt-events-rate-corrupt-' . bin2hex(random_bytes(8));
 mkdir($badRateDir, 0700);
-$badRatePath = $badRateDir . '/' . hash('sha256', $rateIp) . '.json';
-file_put_contents($badRatePath, '{"window":"invalid","count":1}');
+$badRatePath = $badRateDir . '/requests.json';
+file_put_contents($badRatePath, json_encode([hash('sha256', $rateIp) => ['window' => 'invalid', 'count' => 1]], JSON_THROW_ON_ERROR));
 chmod($badRatePath, 0600);
 $corruptRejected = false;
 try {
@@ -294,9 +294,9 @@ if (function_exists('proc_open')) {
         if ($stderr !== '') fwrite(STDERR, $stderr);
     }
     qtAssert($parallelOk, 'Concurrent Event API requests complete without losing limiter state');
-    $parallelPath = $parallelDir . '/' . hash('sha256', $parallelIp) . '.json';
+    $parallelPath = $parallelDir . '/requests.json';
     $parallelState = json_decode((string)file_get_contents($parallelPath), true);
-    qtAssert(($parallelState['count'] ?? null) === 8,
+    qtAssert(($parallelState[hash('sha256', $parallelIp)]['count'] ?? null) === 8,
         'flock serializes concurrent Event API requests without lost increments');
     @unlink($parallelPath);
     @rmdir($parallelDir);
