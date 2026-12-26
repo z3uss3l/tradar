@@ -3,6 +3,7 @@ declare(strict_types=1);
 // QuantTrend: allowlisted, read-only relay. PHP 8.1+; cURL preferred, verified HTTPS streams as fallback.
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
+require_once __DIR__.'/relay-validation.php';
 function reply(int $status, string $message, int $retry=0): void {
     http_response_code($status); header('Content-Type: application/json; charset=utf-8');
     if ($retry>0) header('Retry-After: '.max(1,$retry));
