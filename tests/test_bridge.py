@@ -113,6 +113,14 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(meta["status"], "miss")
         self.assertGreater(len(record["bars"]), len(old))
 
+    def test_full_history_must_cover_every_stored_trading_date(self):
+        old = bars(date.today() - timedelta(days=100), 65)
+        complete = old + bars(date.fromisoformat(old[-1]["date"]) + timedelta(days=1), 3)
+        self.assertTrue(B.full_history_covers(old, complete))
+        missing = [bar for index, bar in enumerate(old) if index != 20] + complete[len(old):]
+        self.assertFalse(B.full_history_covers(old, missing))
+        self.assertFalse(B.full_history_covers(old, complete[1:]))
+
     def test_adjusted_series_always_refetches_full_history(self):
         old = bars(date.today() - timedelta(days=100), 65)
         B.cache_store("yahoo|SPY|1", {"fetched_at": time.time() - 7200, "basis": "adjusted", "timezone": "America/New_York", "bars": old})
