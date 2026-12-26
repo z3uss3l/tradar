@@ -490,7 +490,8 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
                 cache_store(key, new_record)
             except OSError:
                 status = "uncached"
-            return cache_load(key) or new_record, {"status": status, "age_seconds": 0}
+            stored = cache_load(key) if status != "uncached" else None
+            return stored or new_record, {"status": status, "age_seconds": 0}
         except (BridgeError, json.JSONDecodeError, UnicodeDecodeError, ValueError, OSError) as exc:
             if stale_ok:
                 return serve_stale(str(exc))
