@@ -135,7 +135,8 @@ function qtEventsConsumeRateLimit(
         throw new QTEventError('Ereignisrate-Verzeichnis ist nicht privat oder ungültig.', 503);
     }
 
-    $path = $realDirectory . '/' . hash('sha256', $ip) . '.json';
+    // One bounded state file prevents unbounded per-IP file creation under source-IP churn.
+    $path = $realDirectory . '/requests.json';
     if (is_link($path)) throw new QTEventError('Ereignisrate-Datei darf kein symbolischer Link sein.', 503);
     $handle = @fopen($path, 'c+');
     if (!$handle) throw new QTEventError('Ereignisrate-Datei kann nicht geöffnet werden.', 503);
@@ -155,36 +156,51 @@ function qtEventsConsumeRateLimit(
         $locked = true;
 
         if (!rewind($handle)) throw new QTEventError('Ereignisrate-Zustand kann nicht gelesen werden.', 503);
-        $raw = stream_get_contents($handle, 65537);
-        if (!is_string($raw) || strlen($raw) > 65536) {
+        $raw = stream_get_contents($handle, 2097153);
+        if (!is_string($raw) || strlen($raw) > 2097152) {
             throw new QTEventError('Ereignisrate-Zustand ist zu groß.', 503);
         }
         $state = [];
         if ($raw !== '') {
             try { $state = json_decode($raw, true, 16, JSON_THROW_ON_ERROR); }
             catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand ist beschädigt; Fail-Closed.', 503); }
-            if (!is_array($state) || array_is_list($state)) {
+            if (!is_array($state) || (array_is_list($state) && $state !== [])) {
                 throw new QTEventError('Ereignisrate-Zustand hat ein ungültiges Format; Fail-Closed.', 503);
             }
-            $keys = array_keys($state);
+        }
+
+        // Validate every record before pruning; malformed state never silently resets a quota.
+        foreach ($state as $key => $record) {
+            if (!is_string($key) || !preg_match('/^[a-f0-9]{64}$/D', $key)
+                || !is_array($record) || array_is_list($record)) {
+                throw new QTEventError('Ereignisrate-Zustand enthält einen ungültigen Client-Eintrag; Fail-Closed.', 503);
+            }
+            $keys = array_keys($record);
             sort($keys);
             if ($keys !== ['count', 'window']
-                || !is_int($state['window']) || $state['window'] < 1 || $state['window'] > $now
-                || !is_int($state['count']) || $state['count'] < 0 || $state['count'] > 1000000) {
+                || !is_int($record['window']) || $record['window'] < 1 || $record['window'] > $now
+                || !is_int($record['count']) || $record['count'] < 0 || $record['count'] > 1000000) {
                 throw new QTEventError('Ereignisrate-Zustand enthält ungültige Werte; Fail-Closed.', 503);
             }
+            if ($now - $record['window'] >= 60) unset($state[$key]);
         }
 
-        if ($state === [] || $now - $state['window'] >= 60) {
-            $state = ['window' => $now, 'count' => 0];
-        }
-        if ($state['count'] >= $limit) {
-            return max(1, 60 - ($now - $state['window']));
+        $clientKey = hash('sha256', $ip);
+        $record = $state[$clientKey] ?? ['window' => $now, 'count' => 0];
+        if ($record['count'] >= $limit) {
+            $retryAfter = max(1, 60 - ($now - $record['window']));
+        } else {
+            if (!isset($state[$clientKey]) && count($state) >= 10000) {
+                throw new QTEventError('Ereignisrate-Zustand hat die sichere Client-Obergrenze erreicht; Fail-Closed.', 503);
+            }
+            $record['count']++;
+            $state[$clientKey] = $record;
+            $retryAfter = 0;
         }
 
-        $state['count']++;
         try { $json = json_encode($state, JSON_THROW_ON_ERROR); }
         catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand kann nicht serialisiert werden.', 503); }
+        if (strlen($json) > 2097152) throw new QTEventError('Ereignisrate-Zustand überschreitet die Speichergrenze.', 503);
         if (!rewind($handle) || !ftruncate($handle, 0)) {
             throw new QTEventError('Ereignisrate-Zustand kann nicht sicher aktualisiert werden.', 503);
         }
@@ -200,13 +216,12 @@ function qtEventsConsumeRateLimit(
         if (!fflush($handle) || (function_exists('fsync') && !@fsync($handle))) {
             throw new QTEventError('Ereignisrate-Zustand kann nicht dauerhaft gespeichert werden.', 503);
         }
-        return 0;
+        return $retryAfter;
     } finally {
         if ($locked) flock($handle, LOCK_UN);
         fclose($handle);
     }
 }
-
 final class QTEventCatalog {
     public readonly array $data;
     public readonly string $sha256;
