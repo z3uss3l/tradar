@@ -157,15 +157,32 @@ $dir=$resolvedCacheDir;
 $key=hash('sha256',$url);$cache=$dir.'/'.$key.'.json';
 $ttl=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com','stooq.com'],true)?3600:
     (in_array($host,['news.google.com','www.deutschlandfunk.de','www.tagesschau.de'],true)?600:900);
+function writeLockedJson($handle,array $state,string $error): void {
+    try{$json=json_encode($state,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);}
+    catch(Throwable $e){reply(503,$error);}
+    if(!rewind($handle)||!ftruncate($handle,0))reply(503,$error);
+    $offset=0;$length=strlen($json);
+    while($offset<$length){
+        $written=fwrite($handle,substr($json,$offset));
+        if($written===false||$written===0)reply(503,$error);
+        $offset+=$written;
+    }
+    if(!fflush($handle))reply(503,$error);
+    if(function_exists('fsync')&&!@fsync($handle))reply(503,$error);
+}
 function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=false, ?float $expectedLastLimited=null): array {
     $path=$dir.'/yahoo-provider-quota.lock';
     if(is_link($path)) reply(503,'Yahoo-Quota-Sperre ist ungültig.');
     $handle=@fopen($path,'c+');
     if(!$handle) reply(503,'Yahoo-Quota-Sperre kann nicht geöffnet werden.');
-    @chmod($path,0600);
+    if(is_link($path)){fclose($handle);reply(503,'Yahoo-Quota-Sperre ist ungültig.');}
+    @chmod($path,0600);$permissions=@fileperms($path);
+    if($permissions===false||($permissions&0777)!==0600){fclose($handle);reply(503,'Yahoo-Quota-Sperre hat keine privaten Dateirechte.');}
     if(!flock($handle,LOCK_EX)){fclose($handle);reply(503,'Yahoo-Quota-Sperre kann nicht gesetzt werden.');}
-    rewind($handle);$state=json_decode((string)stream_get_contents($handle),true);
-    if(!is_array($state))$state=[];
+    rewind($handle);$raw=stream_get_contents($handle,65537);
+    if(!is_string($raw)||strlen($raw)>65536){flock($handle,LOCK_UN);fclose($handle);reply(503,'Yahoo-Quota-Sperre ist zu gross.');}
+    $state=$raw===''?[]:json_decode($raw,true);
+    if(!is_array($state)){flock($handle,LOCK_UN);fclose($handle);reply(503,'Yahoo-Quota-Sperre ist beschädigt; Fail-Closed.');}
     if($reset && $expectedLastLimited!==null
         && (float)($state['last_limited']??0)===$expectedLastLimited
         && (float)($state['until']??0)<=microtime(true)){$state['until']=0;$state['strikes']=0;}
@@ -175,22 +192,41 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
         $state['until']=max((float)($state['until']??0),microtime(true)+$pause);
         $state['strikes']=$strikes;$state['last_limited']=microtime(true);
     }
-    rewind($handle);ftruncate($handle,0);fwrite($handle,json_encode($state));fflush($handle);
+    writeLockedJson($handle,$state,'Yahoo-Quota-Zustand kann nicht sicher gespeichert werden.');
     flock($handle,LOCK_UN);fclose($handle);
     return $state;
 }
-function cached(string $file,int $ttl): ?array {if(!is_file($file)||time()-(int)filemtime($file)>$ttl)return null;$d=json_decode((string)@file_get_contents($file),true);return is_array($d)&&isset($d['body'],$d['type'])?$d:null;}
+function cached(string $file,int $ttl): ?array {
+    if(is_link($file)||!is_file($file))return null;
+    $size=@filesize($file);
+    if($size===false||$size>20*1024*1024+65536||time()-(int)@filemtime($file)>$ttl)return null;
+    $raw=@file_get_contents($file,false,null,0,20*1024*1024+65537);
+    if(!is_string($raw)||strlen($raw)>20*1024*1024+65536)return null;
+    $data=json_decode($raw,true);
+    if(!is_array($data)||!is_string($data['body']??null)
+        ||!in_array($data['type']??null,['application/json; charset=utf-8','application/xml; charset=utf-8','text/plain; charset=utf-8'],true))return null;
+    return $data;
+}
 function outputData(array $data,string $status): void {header('Content-Type: '.$data['type']);header('X-QuantTrend-Cache: '.$status);echo $data['body'];exit;}
 if($d=cached($cache,$ttl))outputData($d,'HIT');
 // Distinct topical RSS queries may run concurrently; identical requests retain an exclusive lock.
 // Serialize identical requests and GDELT's global provider quota, but do not
 // make unrelated Yahoo symbols block one another behind a host-wide lock.
 $group=$host==='api.gdeltproject.org'?'gdelt':$key;
-$lock=@fopen($dir.'/'.hash('sha256',$group).'.lock','c+');
-if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))reply(503,'Quelle wird bereits abgefragt. Später erneut versuchen.',15);
+$lockPath=$dir.'/'.hash('sha256',$group).'.lock';
+if(is_link($lockPath))reply(503,'Quellen-Lock darf kein symbolischer Link sein.');
+$lock=@fopen($lockPath,'c+');
+if(!$lock)reply(503,'Quellen-Lock kann nicht geöffnet werden.');
+if(is_link($lockPath)){fclose($lock);reply(503,'Quellen-Lock ist ungültig.');}
+@chmod($lockPath,0600);$lockPermissions=@fileperms($lockPath);
+if($lockPermissions===false||($lockPermissions&0777)!==0600){fclose($lock);reply(503,'Quellen-Lock hat keine privaten Dateirechte.');}
+if(!flock($lock,LOCK_EX|LOCK_NB)){fclose($lock);reply(503,'Quelle wird bereits abgefragt. Später erneut versuchen.',15);}
 if($d=cached($cache,$ttl))outputData($d,'HIT');
-rewind($lock);$state=json_decode((string)stream_get_contents($lock),true)?:[];
-function remember($lock,array $state): void {rewind($lock);ftruncate($lock,0);fwrite($lock,json_encode($state));fflush($lock);}
+rewind($lock);$lockRaw=stream_get_contents($lock,65537);
+if(!is_string($lockRaw)||strlen($lockRaw)>65536)reply(503,'Quellen-Lock ist zu gross.');
+$state=$lockRaw===''?[]:json_decode($lockRaw,true);
+if(!is_array($state))reply(503,'Quellen-Lock ist beschädigt; Fail-Closed.');
+function remember($lock,array $state): void {writeLockedJson($lock,$state,'Quellen-Lock kann nicht sicher gespeichert werden.');}
 $now=microtime(true);$until=(float)($state['until']??0);
 if($until>$now)reply(429,'Anbieter pausiert bis '.gmdate('c',(int)ceil($until)).'. Cache und vorhandene Daten bleiben erhalten.',(int)ceil($until-$now));
 $isGdelt=$host==='api.gdeltproject.org';
@@ -227,7 +263,7 @@ if($ok===false||$status!==200||$body===''){$state['until']=microtime(true)+30;re
 if($isGdelt){$j=json_decode($body,true);if(!is_array($j)||!isset($j['articles'])||!is_array($j['articles'])){$state['until']=microtime(true)+60;remember($lock,$state);reply(502,'GDELT liefert keine gültige Artikelliste.',60);}}
 $type='text/plain; charset=utf-8';$trim=ltrim($body);if(str_starts_with($trim,'{')||str_starts_with($trim,'['))$type='application/json; charset=utf-8';elseif(str_starts_with($trim,'<')){if(preg_match('/<(?:!doctype\\s+html|html)\\b/i',$trim))reply(502,'Anbieter liefert HTML statt Daten.');$type='application/xml; charset=utf-8';}
 $state['until']=0;$state['strikes']=0;remember($lock,$state);if($isYahoo)yahooProviderQuota($dir,null,true,$quotaLastLimited);
-$data=['body'=>$body,'type'=>$type];$tmp=tempnam($dir,'write-');if($tmp!==false){chmod($tmp,0600);if(file_put_contents($tmp,json_encode($data,JSON_INVALID_UTF8_SUBSTITUTE))!==false)rename($tmp,$cache);else @unlink($tmp);}
+$data=['body'=>$body,'type'=>$type];$tmp=tempnam($dir,'write-');if($tmp!==false){chmod($tmp,0600);$encoded=json_encode($data,JSON_INVALID_UTF8_SUBSTITUTE);$written=is_string($encoded)?file_put_contents($tmp,$encoded):false;if($written===strlen((string)$encoded)&&@rename($tmp,$cache)){}else @unlink($tmp);}
 // Bounded cleanup of expired cache entries; locks are never removed.
 if(random_int(1,20)===1){$n=0;foreach(glob($dir.'/*.json')?:[] as $old){if(++$n>200)break;if(time()-(int)filemtime($old)>86400)@unlink($old);}}
 outputData($data,'MISS');
