@@ -333,6 +333,16 @@ def cache_load(key: str) -> dict[str, Any] | None:
         if record.get("basis") not in ("unknown", "adjusted", "raw"):
             return None
         timezone_name = record.get("timezone")
+        if not timezone_name:
+            try:
+                provider, symbol, _ = key.split("|", 2)
+            except ValueError:
+                return None
+            # Legacy Yahoo cache dates were converted in UTC and can be one day wrong.
+            # Discard them; legacy Stooq dates are already exchange-calendar dates.
+            if provider == "yahoo":
+                return None
+            timezone_name = timezone_for_symbol(symbol)
         if not isinstance(timezone_name, str) or not timezone_name:
             return None
         try:
@@ -345,7 +355,7 @@ def cache_load(key: str) -> dict[str, Any] | None:
         digest = hashlib.sha256(_canonical_bars(bars)).hexdigest()
         if digest != record.get("sha256"):
             return None
-        return {**record, "bars": bars}
+        return {**record, "timezone": timezone_name, "bars": bars}
     except (OSError, ValueError, TypeError, KeyError, BridgeError):
         return None
 
