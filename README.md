@@ -1,8 +1,8 @@
-# QuantTrend 12.5.30
+# QuantTrend 12.5.31
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.30
+**Aktueller Main-Stand:** 12.5.31
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -38,6 +38,13 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 ## Lokale Bridge: Cache, Aktualisierung und Datenfrische
 
 Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjustierte Reihen inkrementelle Aktualisierungen mit überlappender Historie aus. Stimmen mindestens zwei überlappende Bars nicht in ihren OHLC-Werten überein, wird die Delta-Aktualisierung verworfen und die vollständige Historie neu geladen. Adjustierte Yahoo-Reihen werden wegen rückwirkender Corporate-Action-Anpassungen stets vollständig neu geladen. Provider-Kontingente werden pro UTC-Tag lokal geführt. Ein Cache-Fallback wird im Antwortobjekt explizit als `stale` markiert; die Browseroberfläche lehnt solche Daten vor Installation und Training ab. Der PHP-Relay gibt weiterhin keine abgelaufenen Cache-Antworten als aktuelle Marktdaten aus.
+
+## Robustheitskorrekturen in 12.5.31
+
+- Research- und Trainings-Worker besitzen jetzt Fehlerkanäle für nicht deserialisierbare Nachrichten sowie Inaktivitäts-Watchdogs. Der Trainings-Watchdog wird bei Fortschrittsmeldungen zurückgesetzt; der Research-Worker wird nach 120 Sekunden ohne Abschlussmeldung beendet.
+- Research-Abschlüsse bleiben auch bei fehlgeschlagenem SHA-256-Digest speicherbar. Digest- und Persistenzfehler werden explizit ausgewiesen; sie hinterlassen keinen unbehandelten Promise-Fehler und keinen dauerhaft blockierten Laufzustand.
+- Bridge-Cache-Einträge mit ungültigen oder mehr als 60 Sekunden in der Zukunft liegenden Zeitstempeln werden verworfen.
+- CSV-Import unterstützt deutsche Dezimalkommas und eindeutig gruppierte US-Werte wie `1,234.56`. Mehrdeutige Werte werden nicht automatisch als US-Tausender interpretiert.
 
 ## Marktdatenversorgung und Mindesthistorie
 
