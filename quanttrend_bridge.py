@@ -466,7 +466,7 @@ def get_bars(provider: str, symbol: str, adjusted: bool) -> tuple[dict[str, Any]
     with _key_lock(key):
         record = cache_load(key)
         now = time.time()
-        timezone_name = record.get('timezone') if record else timezone_for_symbol(symbol)
+        timezone_name = record.get('timezone') if record else None
         age = None if record is None else max(0.0, now - float(record["fetched_at"]))
         if record is not None and age <= TTL_SECONDS:
             return record, {"status": "hit", "age_seconds": round(age)}
