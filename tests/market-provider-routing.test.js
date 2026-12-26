@@ -121,3 +121,14 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  assert.equal(mismatch.ok,false,'historical OHLC revisions above 0.5% are rejected');
  assert.match(mismatch.reason,/CLOSE/);
 }
+
+test('Brent uses the same CME BZ futures contract across Yahoo, Stooq and timezone normalization',()=>{
+ const start=html.indexOf('function marketSymbol(');
+ const end=html.indexOf('function keyFor(',start);
+ assert.ok(start>=0&&end>start,'market symbol mapper exists');
+ const context={};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.map=marketSymbol;',context);
+ assert.equal(context.map('OIL','yahoo'),'BZ=F');
+ assert.equal(context.map('OIL','stooq'),'bz.f');
+ assert.match(html,/if\(asset==='GOLD'\|\|asset==='OIL'\)return 'America\/Chicago'/);
+});
