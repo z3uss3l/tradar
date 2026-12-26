@@ -6,7 +6,7 @@ Das Research Lab ist eine isolierte Shadow-Evaluation. Es verwendet vorhandene O
 
 ## Kandidaten
 
-Das Protokoll `qt-research-shadow/1.1` präregistriert Asset, Engine-Version, Daten-Fingerprint, OOS-Holdout und Kandidatenliste. Es vergleicht fünf Basismodelle, statisches und regimeadaptives Ensemble, Log-Opinion-Pool, Median-Pool, entropiegewichteten Pool, uniforme Baseline, zwei Shrinkage-Varianten und zwei feste Temperaturtransformationen.
+Das Protokoll `qt-research-shadow/1.3` präregistriert Asset, Engine-Version, Daten-Fingerprint, OOS-Holdout und Kandidatenliste. Es vergleicht fünf Basismodelle, statisches und regimeadaptives Ensemble, Log-Opinion-Pool, Median-Pool, entropiegewichteten Pool, uniforme Baseline, zwei Shrinkage-Varianten und zwei feste Temperaturtransformationen.
 
 Metriken: LogLoss, Brier Score, ECE, Accuracy, Coverage, Selective Accuracy sowie Regime-Aufschlüsselung. Gepaarte Vergleiche gegen das statische Ensemble nutzen einen Moving-Block-Bootstrap mit zentrierter Nullverteilung, 2.000 Replikationen, 95-%-Perzentilintervall und Holm-Korrektur über sämtliche präregistrierten Nicht-Referenzkandidaten. Resampling-Blöcke dürfen keine Lücken in den ursprünglichen Bar-Indizes überqueren; ohne mindestens zwei gültige Blockstarts wird kein Bootstrap-Signal ausgegeben. Kandidaten mit weniger als 20 gepaarten Fällen bleiben mit p=1 in der Korrekturfamilie.
 
@@ -31,3 +31,6 @@ Der Worker wird nur beim Start einer Evaluation erzeugt und nach Abschluss oder 
 ## Tests
 
 `node tests/research-lab.test.js` deckt dynamische Kandidatenzahl, Holdout-Grenzen, doppelte Indizes, Label-Konsistenz, zentrierten Block-Bootstrap, Holm-Korrektur, unveränderte Eingabedaten und Deployment-Dateien ab. Der Browser-Persistenztest prüft zusätzlich die Prüfsummenvalidierung des separaten OHLCV-Bestands.
+
+
+Protokoll 1.3 lehnt zusätzlich Wahrscheinlichkeitsvektoren ab, deren Komponenten nicht innerhalb einer Toleranz von 1e-5 zu 1 summieren. Ungültige Vektoren werden nicht stillschweigend auf den Simplex umnormiert. Persistierte Research-Historie und Ergebnisfelder werden vor HTML-Ausgabe typgeprüft und escaped.

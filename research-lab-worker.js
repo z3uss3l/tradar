@@ -6,7 +6,7 @@ function normalizeProbabilityVector(values){
   if(!Array.isArray(values)||values.length!==3||
      values.some(value=>!Number.isFinite(value)||value<0||value>1))return null;
   const total=values.reduce((sum,value)=>sum+value,0);
-  return total>0?values.map(value=>value/total):null;
+  return total>0&&Math.abs(total-1)<=1e-5?values.map(value=>value/total):null;
 }
 
 function clean(rows,name='OOS-Reihe'){
@@ -155,7 +155,7 @@ function bootstrap(pairs,horizon,seed){
   // bootstrap distribution around zero. Blocks never cross missing bar indices.
   const centered=means.map(value=>value-observed);
   const extreme=centered.filter(value=>Math.abs(value)>=Math.abs(observed)).length;
-  const pValue=Math.min(1,2*(extreme+1)/(bootstrapSamples+1));
+  const pValue=Math.min(1,(extreme+1)/(bootstrapSamples+1));
   return {
     method:'paired-moving-block-bootstrap-centered-null',
     n,
@@ -165,6 +165,7 @@ function bootstrap(pairs,horizon,seed){
     bootstrapSamples,
     ci95:[lower,upper],
     pValueRaw:pValue,
+    pValueMethod:'centered-two-sided-add-one',
     delta:observed
   };
 }
@@ -269,7 +270,7 @@ function evaluate(input){
   });
 
   return {
-    protocol:'qt-research-shadow/1.1',
+    protocol:'qt-research-shadow/1.3',
     asset:input.asset,
     createdAt:new Date().toISOString(),
     candidateCount:results.length,

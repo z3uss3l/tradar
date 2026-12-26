@@ -60,7 +60,7 @@ test('Backtest preserves per-model comparisons and removes the unsupported DSR',
 test('Research Lab exposes paired holdout coverage in the results table',()=>{
  assert.match(html,/<th>Paarabdeckung<\/th>/);
  assert.match(html,/colspan="12">Noch keine Ergebnisse/);
- assert.match(fs.readFileSync('research-lab.js','utf8'),/pct\(r\.pairedCoverage\)/);
+ assert.match(fs.readFileSync('research-lab.js','utf8'),/pct\(r\?\.pairedCoverage\)/);
 });
 
 test('Dataset rolling 252-bar window does not copy every historical prefix',()=>{
