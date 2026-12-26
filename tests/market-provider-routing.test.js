@@ -49,14 +49,14 @@ assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compa
 assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
 elements.alphaTier.value='premium';
 elements.provider.value='auto';
-vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
 const premiumAuto=context.__routes.filter(r=>r.p==='alpha');
 assert.equal(premiumAuto.length,1,'An explicitly selected Alpha Vantage Premium tier becomes eligible for priority ETF fallback');
 assert.equal(new URL(premiumAuto[0].url).searchParams.get('function'),'TIME_SERIES_DAILY_ADJUSTED');
 assert.equal(new URL(premiumAuto[0].url).searchParams.get('outputsize'),'full');
 assert.equal(premiumAuto[0].basis,'adjusted');
 elements.provider.value='alpha';
-vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
 assert.equal(context.__routes.find(r=>r.p==='alpha').basis,'adjusted');
 elements.alphaTier.value='free';
 elements.provider.value='auto';
@@ -178,7 +178,7 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  const end=html.indexOf('function binanceBars(',start);
  assert.ok(start>=0&&end>start,'Alpha Vantage parser exists');
  const context={Object,Number,Error};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.parse=alphaBars;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.parse=alphaBars;',context);
  const adjusted=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. adjusted close':'95','6. volume':'1000','7. dividend amount':'0.5','8. split coefficient':'1.0'}}},true);
  assert.equal(adjusted.__quanttrendBasis,'adjusted');
  assert.equal(adjusted[0].open,95);
