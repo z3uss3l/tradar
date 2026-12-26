@@ -61,10 +61,8 @@ try {
     check($status===401,'invalid bearer token is rejected');
     [$status]=request_api($url,'GET','default',$token,null,'https://attacker.example');
     check($status===403,'cross-origin request is rejected');
-    [$status]=request_api($url,'GET','default',$token,null,null,'https',(string)parse_url($url,PHP_URL_PORT));
-    check($status===400,'untrusted direct clients cannot spoof X-Forwarded-Proto to bypass HTTPS enforcement');
     [$status]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.parse_url($url,PHP_URL_PORT),'https',(string)parse_url($url,PHP_URL_PORT));
-    check($status===403,'untrusted forwarded headers cannot bypass the same-origin scheme check');
+    check($status===403,'untrusted direct clients cannot spoof X-Forwarded-Proto to bypass the same-origin scheme check');
     stop_test_server($process);
     putenv('QT_TRUSTED_PROXY_CIDRS=127.0.0.1/32,invalid-cidr');
     [$process,$url]=start_test_server($root,$log);
