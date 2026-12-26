@@ -18,6 +18,8 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header('Vary: Authorization, X-QuantTrend-User');
 
+const QT_SYNC_MAX_BYTES = 32 * 1024 * 1024;
+
 function qt_reply(int $status, array $body): never {
     http_response_code($status);
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -119,8 +121,14 @@ function qt_valid_state_payload(string $payload): bool {
 }
 function qt_read_record(string $path): ?array {
     if (!is_file($path) || is_link($path)) return null;
-    $raw = @file_get_contents($path);
-    if (!is_string($raw)) throw new RuntimeException('JSON-State kann nicht gelesen werden.');
+    $size = @filesize($path);
+    if ($size === false || $size > QT_SYNC_MAX_BYTES + 65536) {
+        throw new RuntimeException('JSON-State überschreitet die zulässige Speichergröße.');
+    }
+    $raw = @file_get_contents($path, false, null, 0, QT_SYNC_MAX_BYTES + 65537);
+    if (!is_string($raw) || strlen($raw) > QT_SYNC_MAX_BYTES + 65536) {
+        throw new RuntimeException('JSON-State kann nicht sicher begrenzt gelesen werden.');
+    }
     $record = json_decode($raw, true);
     if (!is_array($record)
         || ($record['format'] ?? null) !== 'quanttrend-state'
@@ -174,7 +182,7 @@ if (!in_array($method, ['GET','PUT'], true)) {
     header('Allow: GET, PUT');
     qt_reply(405, ['ok'=>false,'error'=>'Nur GET und PUT sind erlaubt.']);
 }
-$maxBytes = 32 * 1024 * 1024;
+$maxBytes = QT_SYNC_MAX_BYTES;
 $userKey = hash('sha256', $user);
 $jsonPath = $dir.'/state-'.$userKey.'.json';
 $lockPath = $dir.'/state-'.$userKey.'.lock';
@@ -205,9 +213,16 @@ if (!is_array($request) || !isset($request['schema'],$request['expectedRevision'
     qt_reply(400, ['ok'=>false,'error'=>'Ungültiges Sync-Payload, Schema oder SHA-256-Fingerabdruck.']);
 }
 
+if (is_link($lockPath)) qt_reply(503, ['ok'=>false,'error'=>'JSON-State-Sperrdatei darf kein symbolischer Link sein.']);
 $lock = @fopen($lockPath, 'c');
 if ($lock === false) qt_reply(503, ['ok'=>false,'error'=>'JSON-State-Sperrdatei kann nicht geöffnet werden.']);
+if (is_link($lockPath)) { fclose($lock); qt_reply(503, ['ok'=>false,'error'=>'JSON-State-Sperrdatei ist ungültig.']); }
 @chmod($lockPath, 0600);
+$lockPermissions = @fileperms($lockPath);
+if ($lockPermissions === false || ($lockPermissions & 0777) !== 0600) {
+    fclose($lock);
+    qt_reply(503, ['ok'=>false,'error'=>'JSON-State-Sperrdatei hat keine privaten Dateirechte.']);
+}
 if (!flock($lock, LOCK_EX)) { fclose($lock); qt_reply(503, ['ok'=>false,'error'=>'JSON-State konnte nicht exklusiv gesperrt werden.']); }
 try {
     $current = qt_read_record($jsonPath);
