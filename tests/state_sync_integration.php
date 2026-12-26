@@ -62,6 +62,15 @@ try {
     file_put_contents($statePath,'{"corrupt":true}');
     [$status,$corrupt]=request_api($url,'GET','default',$token);
     check($status===500 && ($corrupt['ok']??true)===false,'corrupt canonical JSON is rejected rather than silently replaced');
+
+    $lockPath=$private.'/private/state-'.hash('sha256','default').'.lock';
+    $lockTarget=$private.'/outside-lock-target';
+    file_put_contents($lockTarget,'must not be followed');
+    unlink($lockPath);
+    check(symlink($lockTarget,$lockPath),'test creates a hostile state-sync lock symlink');
+    [$status,$locked]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>1,'payload'=>$payload,'digest'=>$digest]);
+    check($status===503 && ($locked['ok']??true)===false,'state-sync refuses a symlinked lock file');
+
     echo "PASS: JSON server sync integration suite complete\n";
 } finally {
     if (is_resource($process)) {proc_terminate($process);proc_close($process);}
