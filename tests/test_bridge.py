@@ -128,6 +128,25 @@ class BridgeCacheTests(unittest.TestCase):
             B.get_bars("yahoo", "SPY", True)
         self.assertEqual(fetch.call_args.args, ("SPY", True))
 
+    def test_yahoo_429_persists_cooldown_and_blocks_repeated_provider_calls(self):
+        old = bars(date.today() - timedelta(days=100), 65)
+        B.cache_store("yahoo|SPY|0", {
+            "fetched_at": time.time() - 7200, "basis": "unknown",
+            "timezone": "America/New_York", "bars": old
+        })
+        limited = B.ProviderRateLimitError("Provider HTTP 429", 120)
+        with mock.patch.object(B, "yahoo_bars", side_effect=limited) as fetch:
+            _, first = B.get_bars("yahoo", "SPY", False)
+            self.assertEqual(first["status"], "stale")
+            pause = B.provider_pause_state("yahoo")
+            self.assertIsNotNone(pause)
+            self.assertGreater(pause["until"], time.time())
+            _, second = B.get_bars("yahoo", "SPY", False)
+            self.assertEqual(second["status"], "stale")
+            self.assertEqual(fetch.call_count, 1, "an active cooldown must block a second Yahoo request")
+            self.assertEqual(B.provider_pause_state("yahoo")["until"], pause["until"],
+                             "locally blocked retries must not extend the provider cooldown")
+
     def test_quota_fallback_is_explicitly_stale(self):
         old = bars(date.today() - timedelta(days=100), 65)
         B.cache_store("yahoo|SPY|0", {"fetched_at": time.time() - 7200, "basis": "unknown", "timezone": "America/New_York", "bars": old})
