@@ -278,7 +278,7 @@ if (function_exists('proc_open')) {
             0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']
         ], $pipes);
         if (!is_resource($process)) {
-            fwrite(STDERR, "FAIL: Could not start parallel Event API limiter process\\n");
+            fwrite(STDERR, "FAIL: Could not start parallel Event API limiter process\n");
             exit(1);
         }
         fclose($pipes[0]);
@@ -307,4 +307,4 @@ if (function_exists('proc_open')) {
 @unlink($badRatePath);
 @rmdir($badRateDir);
 
-echo "Event Intelligence regression suite passed.\\n";
+echo "Event Intelligence regression suite passed.\n";
