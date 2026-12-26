@@ -240,6 +240,10 @@ try {
 qtAssert($invalidIpRejected, 'Event API rate limiter rejects invalid client address data');
 
 qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '192.168.1.25'
+]) === '192.168.1.25',
+    'Event API preserves direct private-network clients when no proxy chain is supplied');
+qtAssert(qtEventsClientIp([
     'REMOTE_ADDR' => '203.0.113.9',
     'HTTP_X_FORWARDED_FOR' => '198.51.100.77'
 ]) === '203.0.113.9',
