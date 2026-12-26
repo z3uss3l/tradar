@@ -13,7 +13,129 @@ declare(strict_types=1);
  */
 
 final class QTEventError extends RuntimeException {
-    public function __construct(string $message, public readonly int $status = 400) { parent::__construct($message); }
+    public function __construct(
+        string $message,
+        public readonly int $status = 400,
+        public readonly int $retryAfter = 0
+    ) { parent::__construct($message); }
+}
+
+/**
+ * Persistent per-client request limiter for computational Event Intelligence POST actions.
+ * Uses REMOTE_ADDR only; forwarded headers are deliberately not trusted here.
+ * Returns zero when admitted, otherwise the number of seconds until the fixed window resets.
+ * Storage failures and malformed state fail closed with HTTP 503 at the endpoint.
+ */
+function qtEventsConsumeRateLimit(
+    string $ip,
+    int $limit = 30,
+    ?string $directory = null,
+    ?int $now = null
+): int {
+    if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        throw new QTEventError('Client-IP für Ereignisrate ungültig; Fail-Closed.', 503);
+    }
+    if ($limit < 1 || $limit > 1000) {
+        throw new QTEventError('Ereignisrate-Konfiguration ungültig.', 503);
+    }
+    $now ??= time();
+    if ($now < 1) throw new QTEventError('Systemzeit für Ereignisrate ungültig.', 503);
+
+    $base = realpath(sys_get_temp_dir());
+    if ($base === false) throw new QTEventError('Ereignisrate-Speicherbasis nicht verfügbar.', 503);
+    if ($directory === null) {
+        $directory = $base . '/qt-events-rate-' . hash('sha256', __DIR__);
+    } else {
+        $parent = realpath(dirname($directory));
+        if ($parent === false || $parent !== $base) {
+            throw new QTEventError('Ereignisrate-Test-/Speicherpfad ist ungültig.', 503);
+        }
+        $directory = $parent . '/' . basename($directory);
+    }
+
+    if (is_link($directory)) throw new QTEventError('Ereignisrate-Verzeichnis darf kein symbolischer Link sein.', 503);
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+        throw new QTEventError('Ereignisrate-Verzeichnis kann nicht angelegt werden.', 503);
+    }
+    if (!@chmod($directory, 0700)) throw new QTEventError('Ereignisrate-Verzeichnis kann nicht privat gesetzt werden.', 503);
+    clearstatcache(true, $directory);
+    $realDirectory = realpath($directory);
+    $directoryPermissions = $realDirectory !== false ? @fileperms($realDirectory) : false;
+    if ($realDirectory === false || $realDirectory !== $directory || is_link($directory)
+        || $directoryPermissions === false || ($directoryPermissions & 0777) !== 0700) {
+        throw new QTEventError('Ereignisrate-Verzeichnis ist nicht privat oder ungültig.', 503);
+    }
+
+    $path = $realDirectory . '/' . hash('sha256', $ip) . '.json';
+    if (is_link($path)) throw new QTEventError('Ereignisrate-Datei darf kein symbolischer Link sein.', 503);
+    $handle = @fopen($path, 'c+');
+    if (!$handle) throw new QTEventError('Ereignisrate-Datei kann nicht geöffnet werden.', 503);
+
+    $locked = false;
+    try {
+        if (is_link($path)) throw new QTEventError('Ereignisrate-Datei ist ungültig.', 503);
+        if (!@chmod($path, 0600)) throw new QTEventError('Ereignisrate-Datei kann nicht privat gesetzt werden.', 503);
+        clearstatcache(true, $path);
+        $permissions = @fileperms($path);
+        $stat = @fstat($handle);
+        if ($permissions === false || ($permissions & 0777) !== 0600
+            || !is_array($stat) || (($stat['mode'] & 0170000) !== 0100000)) {
+            throw new QTEventError('Ereignisrate-Datei hat unsichere Dateirechte oder einen ungültigen Typ.', 503);
+        }
+        if (!flock($handle, LOCK_EX)) throw new QTEventError('Ereignisrate-Sperre kann nicht gesetzt werden.', 503);
+        $locked = true;
+
+        if (!rewind($handle)) throw new QTEventError('Ereignisrate-Zustand kann nicht gelesen werden.', 503);
+        $raw = stream_get_contents($handle, 65537);
+        if (!is_string($raw) || strlen($raw) > 65536) {
+            throw new QTEventError('Ereignisrate-Zustand ist zu groß.', 503);
+        }
+        $state = [];
+        if ($raw !== '') {
+            try { $state = json_decode($raw, true, 16, JSON_THROW_ON_ERROR); }
+            catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand ist beschädigt; Fail-Closed.', 503); }
+            if (!is_array($state) || array_is_list($state)) {
+                throw new QTEventError('Ereignisrate-Zustand hat ein ungültiges Format; Fail-Closed.', 503);
+            }
+            $keys = array_keys($state);
+            sort($keys);
+            if ($keys !== ['count', 'window']
+                || !is_int($state['window']) || $state['window'] < 1 || $state['window'] > $now
+                || !is_int($state['count']) || $state['count'] < 0 || $state['count'] > 1000000) {
+                throw new QTEventError('Ereignisrate-Zustand enthält ungültige Werte; Fail-Closed.', 503);
+            }
+        }
+
+        if ($state === [] || $now - $state['window'] >= 60) {
+            $state = ['window' => $now, 'count' => 0];
+        }
+        if ($state['count'] >= $limit) {
+            return max(1, 60 - ($now - $state['window']));
+        }
+
+        $state['count']++;
+        try { $json = json_encode($state, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand kann nicht serialisiert werden.', 503); }
+        if (!rewind($handle) || !ftruncate($handle, 0)) {
+            throw new QTEventError('Ereignisrate-Zustand kann nicht sicher aktualisiert werden.', 503);
+        }
+        $offset = 0;
+        $length = strlen($json);
+        while ($offset < $length) {
+            $written = fwrite($handle, substr($json, $offset));
+            if ($written === false || $written === 0) {
+                throw new QTEventError('Ereignisrate-Zustand kann nicht vollständig geschrieben werden.', 503);
+            }
+            $offset += $written;
+        }
+        if (!fflush($handle) || (function_exists('fsync') && !@fsync($handle))) {
+            throw new QTEventError('Ereignisrate-Zustand kann nicht dauerhaft gespeichert werden.', 503);
+        }
+        return 0;
+    } finally {
+        if ($locked) flock($handle, LOCK_UN);
+        fclose($handle);
+    }
 }
 
 final class QTEventCatalog {
@@ -798,8 +920,9 @@ final class QTEventEngine {
     }
 }
 
-function qtEventsResponse(array $payload, int $status=200): never {
+function qtEventsResponse(array $payload, int $status=200, int $retryAfter=0): never {
     http_response_code($status);
+    if ($retryAfter > 0) header('Retry-After: ' . max(1, $retryAfter));
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
@@ -853,6 +976,12 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
                 || $targetPort!==$originPort)
                 throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.',403);
         }
+        // Rate-limit computational POST actions after origin validation and before reading the body.
+        // REMOTE_ADDR is used intentionally; client-supplied X-Forwarded-For is not trusted.
+        $retryAfter = qtEventsConsumeRateLimit((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        if ($retryAfter > 0) {
+            throw new QTEventError('Ereignis-API-Rate-Limit erreicht. Bitte nach Ablauf von Retry-After erneut versuchen.', 429, $retryAfter);
+        }
         $size=(int)($_SERVER['CONTENT_LENGTH']??0);
         if($size>1024*1024) throw new QTEventError('Maximal 1 MiB JSON.',413);
         $fh=fopen('php://input','rb');$raw=stream_get_contents($fh,1024*1024+1);fclose($fh);
@@ -863,6 +992,6 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
             'analyze'=>$engine->analyze($input),'matrix'=>$engine->matrix($input),
             'study'=>$engine->study($input),'analogs'=>$engine->analogs($input),'graph'=>$engine->graph($input)
         });
-    } catch(QTEventError $e){qtEventsResponse(['ok'=>false,'error'=>$e->getMessage()],$e->status);}
+    } catch(QTEventError $e){qtEventsResponse(['ok'=>false,'error'=>$e->getMessage()],$e->status,$e->retryAfter);}
       catch(Throwable $e){error_log('[QuantTrend events] '.get_class($e).': '.$e->getMessage());qtEventsResponse(['ok'=>false,'error'=>'Interner Ereignisfehler. Details im Server-Log.'],500);}
 }
