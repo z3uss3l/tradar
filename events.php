@@ -691,7 +691,10 @@ final class QTEventEngine {
             if ($exitAt>time()||$entryAt>time()||$eventAt>time()){$rejected['future_or_unmatured']++;continue;}
             $event=$this->classify(['title'=>$case['title']??'','date'=>$case['published_at'],'first_seen_at'=>$case['first_seen_at']??null,'url'=>$case['url']??null], $asset, max($eventAt,$firstSeen??$eventAt));
             // classify at publication time to avoid rejecting mature old historical headlines.
-            if ($event['decision']!=='relevant' || !$event['evidence']){$rejected['no_event']++;continue;}
+            $direction=(float)($event['score']??0.0);
+            if ($event['decision']!=='relevant' || !$event['evidence'] || !is_finite($direction) || abs($direction)<1e-12){
+                $rejected['no_event']++;continue;
+            }
             $ids=array_values(array_unique(array_column(array_filter($event['evidence'],static fn($e)=>$e['score']!=0),'id')));
             if (!$ids){$rejected['no_event']++;continue;}
             $id=hash('sha256',$asset.'|'.$eventAt.'|'.self::norm($event['title']).'|'.$exitAt);
