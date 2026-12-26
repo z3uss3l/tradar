@@ -205,26 +205,26 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
 // Yahoo query1/query2 are one provider quota; a 429 on either host blocks both.
 {
  const start=html.indexOf('function providerCircuitKey(');
- const end=html.indexOf('\\nlet gdeltLastRequest',start);
+ const end=html.indexOf('\nlet gdeltLastRequest',start);
  assert.ok(start>=0&&end>start,'Yahoo circuit-key boundary exists');
  const context={circuit:new Map(),gdeltStore:()=>{},fault:(code,message)=>Object.assign(new Error(message),{code})};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.__key=providerCircuitKey;this.__limit=rateLimit;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__key=providerCircuitKey;this.__limit=rateLimit;',context);
  assert.equal(context.__key('query1.finance.yahoo.com'),'yahoo-finance');
  assert.equal(context.__key('query2.finance.yahoo.com'),'yahoo-finance');
  assert.equal(context.__key('stooq.com'),'stooq.com');
  context.__limit('query1.finance.yahoo.com',Date.now()+60000);
  assert.ok(context.circuit.has('yahoo-finance'));
  assert.equal(context.circuit.has('query1.finance.yahoo.com'),false);
- assert.match(html,/circuit\\.get\\(providerCircuitKey\\(u\\.host\\)\\)\\|\\|circuit\\.get\\(u\\.host\\)/);
+ assert.match(html,/circuit\.get\(providerCircuitKey\(u\.host\)\)\|\|circuit\.get\(u\.host\)/);
 }
 
 // Yahoo's adapter resolves the real basis after parsing; an adjusted stored series remains incrementally compatible.
 {
  const start=html.indexOf('function sameMarketSeries(');
- const end=html.indexOf('\\nfunction marketDataFresh',start);
+ const end=html.indexOf('\nfunction marketDataFresh',start);
  assert.ok(start>=0&&end>start,'market series compatibility helper exists');
  const context={};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.__same=sameMarketSeries;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__same=sameMarketSeries;',context);
  const route={p:'yahoo',source:'Yahoo Finance EUNL.DE',basis:'unknown'};
  assert.equal(context.__same({source:route.source,basis:'adjusted'},route),true);
  assert.equal(context.__same({source:route.source,basis:'unknown'},route),true);
