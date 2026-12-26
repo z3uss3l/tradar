@@ -129,6 +129,9 @@ test('State sync begrenzt Request-Reads, isoliert privaten Speicher und vertraut
  assert.match(sync,/function qt_sync_trusts_forwarded_headers\(\): bool/);
  assert.match(sync,/qt_sync_ip_in_cidr\(\$remote, \$cidr\)/);
  assert.match(sync,/getenv\('QT_TRUSTED_PROXY_CIDRS'\)/);
+ assert.match(sync,/function qt_sync_is_loopback_ip\(string \$ip\): bool/);
+ assert.match(sync,/qt_sync_is_loopback_ip\(\(string\)\(\$_SERVER\['REMOTE_ADDR'\]/);
+ assert.doesNotMatch(sync,/in_array\(parse_url\('http:'\.\$host/);
 });
 test('Dashboard, relay, bridge and documentation use the same release version',()=>{
  const version=fs.readFileSync('VERSION','utf8').trim();
