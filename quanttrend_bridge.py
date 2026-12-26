@@ -227,7 +227,7 @@ def timezone_for_symbol(symbol: str) -> str:
         return 'Europe/Berlin'
     if normalized.endswith('.us'):
         return 'America/New_York'
-    if normalized == 'gc.f':
+    if normalized in ('gc.f', 'bz.f'):
         return 'America/Chicago'
     if normalized == 'cb.f':
         return 'Europe/London'
