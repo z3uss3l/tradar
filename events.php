@@ -70,8 +70,11 @@ function qtEventsClientIp(array $server): string {
     if (!$trustedRemote) return $remote;
 
     $forwarded = $server['HTTP_X_FORWARDED_FOR'] ?? '';
-    if (!is_string($forwarded) || $forwarded === '' || strlen($forwarded) > 1024) {
-        throw new QTEventError('Client-IP hinter Trusted Proxy fehlt; Fail-Closed.', 503);
+    // A private direct client may also have a private REMOTE_ADDR; without a forwarded
+    // chain, keep that verified socket peer rather than rejecting a legitimate request.
+    if (!is_string($forwarded) || $forwarded === '') return $remote;
+    if (strlen($forwarded) > 1024) {
+        throw new QTEventError('Weitergeleitete Client-IP ist zu groß; Fail-Closed.', 503);
     }
     $chain = explode(',', $forwarded);
     if (count($chain) > 10) throw new QTEventError('Trusted-Proxy-Kette ist zu lang.', 503);
