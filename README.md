@@ -1,10 +1,16 @@
-# QuantTrend 12.5.38
+# QuantTrend 12.5.39
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.38
+**Aktueller Main-Stand:** 12.5.39
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.39
+
+- Der Backtest-Horizont berücksichtigt jetzt zusätzlich die konfigurierte Ausführungsverzögerung.
+- Verzögerte OOS-Einstiege werden nicht mehr vorzeitig am bisherigen Testende geschlossen.
+- Regressionstests prüfen die vollständige Haltedauer bei 0, 1 und 2 Bars Ausführungsverzug.
 
 ## Release 12.5.38
 
