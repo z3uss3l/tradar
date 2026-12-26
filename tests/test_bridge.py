@@ -46,6 +46,14 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(meta["status"], "hit")
 
+    def test_cache_path_conflict_returns_actionable_bridge_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            blocker = Path(root) / "not-a-directory"
+            blocker.write_text("occupied", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"QUANTTREND_BRIDGE_CACHE": str(blocker / "cache")}):
+                with self.assertRaisesRegex(B.BridgeError, "Bridge-Cache-Verzeichnis ist nicht verfügbar"):
+                    B.get_bars("yahoo", "SPY", False)
+
     def test_fresh_provider_bars_are_returned_when_cache_write_fails(self):
         history = bars(date.today() - timedelta(days=80), 50)
         with mock.patch.object(B, "yahoo_bars", return_value=(history, "unknown", "America/New_York")):
