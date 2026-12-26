@@ -480,10 +480,12 @@ def clear_provider_pause(provider: str, expected_generation: int) -> None:
         # it was admitted. A concurrent 429 increments the generation and wins.
         if state["generation"] != expected_generation or float(state["until"]) > time.time():
             return
-        try:
-            path.unlink(missing_ok=True)
-        except OSError as exc:
-            raise BridgeStorageError("Bridge-Providerpause konnte nicht zurückgesetzt werden.") from exc
+        # Keep the generation tombstone instead of deleting the record. This
+        # prevents an ABA reset (generation 1 -> absent -> generation 1) while
+        # older requests are still in flight.
+        state["until"] = 0.0
+        state["strikes"] = 0
+        _atomic_write(path, state)
 
 
 def reserve_provider_quota(provider: str) -> int | None:
