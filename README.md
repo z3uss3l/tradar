@@ -1,10 +1,16 @@
-# QuantTrend 12.5.39
+# QuantTrend 12.5.40
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.39
+**Aktueller Main-Stand:** 12.5.40
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.40
+
+- Der aktivierte OOD-Schutz blockiert Backtest-Einstiege jetzt bei fehlender, nicht endlicher oder außerhalb 0..1 liegender OOD-Skalierung.
+- Ein OOD-Scale von null bleibt ein hartes Veto; gültige Werte zwischen null und eins reduzieren die Positionsgröße.
+- Regressionstests decken fehlende, ungültige, blockierende, reduzierte und ausdrücklich deaktivierte OOD-Gates ab.
 
 ## Release 12.5.39
 
