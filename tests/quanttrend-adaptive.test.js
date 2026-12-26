@@ -62,6 +62,38 @@ test('backtest preserves the full holding horizon when execution is delayed', ()
   }
 });
 
+test('enabled OOD gate fails closed when scale metadata is missing or invalid', () => {
+  const bars = Array.from({ length: 10 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    open: 100, high: 100.5, low: 99.5, close: 100 + i * 0.1, volume: 100000
+  }));
+  const indicators = bars.map(() => ({ atr: 1 }));
+  const config = {
+    capital: 10000, allocation: 1, h: 2, k: 5, buy: 0.6, sell: 0.6,
+    short: false, regimeMargin: 0, conformalEnabled: false, oodEnabled: true,
+    forecastSizing: false, metaSizing: false, kelly: 0, riskFraction: 0,
+    cost: 0.001, impactY: 0, maxParticipation: 1, borrowApr: 0,
+    annual: 252, trailing: false
+  };
+  const run = record => E.backtest(bars, indicators, [record], config);
+  assert.equal(run({ i: 2, p: [0.1, 0.1, 0.8] }).trades.length, 0,
+    'missing OOD metadata must not silently bypass the enabled gate');
+  assert.equal(run({ i: 2, p: [0.1, 0.1, 0.8], oodScale: 0 }).trades.length, 0,
+    'an OOD veto scale of zero must block entry');
+  assert.equal(run({ i: 2, p: [0.1, 0.1, 0.8], oodScale: 1.1 }).trades.length, 0,
+    'out-of-range OOD metadata must block entry');
+  const full = run({ i: 2, p: [0.1, 0.1, 0.8], oodScale: 1 });
+  const reduced = run({ i: 2, p: [0.1, 0.1, 0.8], oodScale: 0.5 });
+  assert.equal(full.trades.length, 1);
+  assert.equal(reduced.trades.length, 1);
+  assert.ok(reduced.trades[0].pnl < full.trades[0].pnl,
+    'a valid OOD scale below one must reduce position size and PnL exposure');
+  const disabled = E.backtest(bars, indicators, [{ i: 2, p: [0.1, 0.1, 0.8] }],
+    { ...config, oodEnabled: false });
+  assert.equal(disabled.trades.length, 1,
+    'the explicitly disabled OOD gate must preserve the ungated research path');
+});
+
 test('dataset feature names include every external factor in model order', () => {
   const bars = Array.from({ length: 90 }, (_, i) => {
     const close = 100 + i * 0.1 + Math.sin(i / 5);
