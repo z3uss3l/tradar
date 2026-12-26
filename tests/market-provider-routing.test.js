@@ -133,3 +133,18 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  assert.match(html,/if\(asset==='GOLD'\|\|asset==='OIL'\)return 'America\/Chicago'/);
  console.log('Brent provider symbol and timezone mapping: consistent with CME BZ futures');
 }
+
+{
+ const start=html.indexOf('function validateFullBackfillCoverage(');
+ const end=html.indexOf('function validateIncrementalOverlap(',start);
+ assert.ok(start>=0&&end>start,'full-backfill coverage validator exists');
+ const context={Set,Array};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.check=validateFullBackfillCoverage;',context);
+ const oldBars=Array.from({length:5},(_,i)=>({date:'2026-01-0'+(i+1)}));
+ const complete=oldBars.concat([{date:'2026-01-06'}]);
+ assert.equal(context.check(oldBars,complete).ok,true,'complete full-history coverage is accepted');
+ const missing=[oldBars[0],oldBars[1],oldBars[3],oldBars[4],{date:'2026-01-06'}];
+ const rejected=context.check(oldBars,missing);
+ assert.equal(rejected.ok,false,'same-size backfill with a missing interior trading date is rejected');
+ assert.equal(rejected.missing,1);
+}
