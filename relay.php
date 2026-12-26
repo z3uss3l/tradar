@@ -16,15 +16,32 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
     $providedToken=$_SERVER['HTTP_X_QUANTTREND_DIAGNOSTICS_TOKEN']??'';
     if (!is_string($diagnosticsToken)||strlen($diagnosticsToken)<32) reply(404,'Diagnose-Endpunkt ist deaktiviert.');
     if (!is_string($providedToken)||!hash_equals($diagnosticsToken,$providedToken)) reply(403,'Diagnosezugriff nicht autorisiert.');
-    $ratePath=sys_get_temp_dir().'/qt-diagnostics-'.hash('sha256',(string)($_SERVER['REMOTE_ADDR']??'unknown')).'.json';
+    $rateDir=sys_get_temp_dir().'/qt-diagnostics-'.hash('sha256',__DIR__);
+    if(is_link($rateDir))reply(503,'Diagnoserate-Speicher darf kein symbolischer Link sein.');
+    if(!is_dir($rateDir)&&!@mkdir($rateDir,0700,true)&&!is_dir($rateDir))reply(503,'Diagnoserate-Speicher kann nicht angelegt werden.');
+    if(!@chmod($rateDir,0700))reply(503,'Diagnoserate-Speicher kann nicht privat gesetzt werden.');
+    clearstatcache(true,$rateDir);$rateDirReal=realpath($rateDir);$rateDirPermissions=$rateDirReal!==false?@fileperms($rateDirReal):false;
+    if($rateDirReal===false||is_link($rateDir)||$rateDirPermissions===false||($rateDirPermissions&0777)!==0700)reply(503,'Diagnoserate-Speicher ist nicht privat oder ungültig.');
+    $ratePath=$rateDirReal.'/'.hash('sha256',(string)($_SERVER['REMOTE_ADDR']??'unknown')).'.json';
+    if(is_link($ratePath))reply(503,'Diagnoserate-Datei darf kein symbolischer Link sein.');
     $rateHandle=@fopen($ratePath,'c+');
-    if (!$rateHandle||!flock($rateHandle,LOCK_EX)) reply(503,'Diagnoserate derzeit nicht verfügbar.');
-    $rate=json_decode((string)stream_get_contents($rateHandle),true)?:[];
+    if(!$rateHandle)reply(503,'Diagnoserate-Datei kann nicht geöffnet werden.');
+    if(is_link($ratePath)){fclose($rateHandle);reply(503,'Diagnoserate-Datei ist ungültig.');}
+    @chmod($ratePath,0600);clearstatcache(true,$ratePath);$ratePermissions=@fileperms($ratePath);
+    if($ratePermissions===false||($ratePermissions&0777)!==0600){fclose($rateHandle);reply(503,'Diagnoserate-Datei hat keine privaten Dateirechte.');}
+    if(!flock($rateHandle,LOCK_EX)){fclose($rateHandle);reply(503,'Diagnoserate derzeit nicht verfügbar.');}
+    rewind($rateHandle);$rateRaw=stream_get_contents($rateHandle,65537);
+    if(!is_string($rateRaw)||strlen($rateRaw)>65536){flock($rateHandle,LOCK_UN);fclose($rateHandle);reply(503,'Diagnoserate-Zustand ist zu gross.');}
+    $rate=$rateRaw===''?[]:json_decode($rateRaw,true);
+    if(!is_array($rate)||($rate!==[]&&(!is_int($rate['window']??null)||!is_int($rate['count']??null)||$rate['window']<0||$rate['count']<0))){
+        flock($rateHandle,LOCK_UN);fclose($rateHandle);reply(503,'Diagnoserate-Zustand ist beschädigt; Fail-Closed.');
+    }
     $now=time();
-    if (!isset($rate['window'])||$now-(int)$rate['window']>=60) $rate=['window'=>$now,'count'=>0];
-    if ((int)$rate['count']>=6) reply(429,'Diagnoserate überschritten. In einer Minute erneut versuchen.',60-($now-(int)$rate['window']));
-    $rate['count']++;
-    rewind($rateHandle);ftruncate($rateHandle,0);fwrite($rateHandle,json_encode($rate));fflush($rateHandle);flock($rateHandle,LOCK_UN);fclose($rateHandle);
+    if($rate===[]||$now-$rate['window']>=60)$rate=['window'=>$now,'count'=>0];
+    $retry=$rate['count']>=6?max(1,60-($now-$rate['window'])):0;
+    if($retry===0){$rate['count']++;writeLockedJson($rateHandle,$rate,'Diagnoserate-Zustand kann nicht sicher gespeichert werden.');}
+    flock($rateHandle,LOCK_UN);fclose($rateHandle);
+    if($retry>0)reply(429,'Diagnoserate überschritten. In einer Minute erneut versuchen.',$retry);
     // Fixed upstream URLs only; no user-controlled destination.
 
     header('Content-Type: application/json; charset=utf-8');
