@@ -176,7 +176,7 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
     $handle=@fopen($path,'c+');
     if(!$handle) reply(503,'Yahoo-Quota-Sperre kann nicht geöffnet werden.');
     if(is_link($path)){fclose($handle);reply(503,'Yahoo-Quota-Sperre ist ungültig.');}
-    @chmod($path,0600);$permissions=@fileperms($path);
+    @chmod($path,0600);clearstatcache(true,$path);$permissions=@fileperms($path);
     if($permissions===false||($permissions&0777)!==0600){fclose($handle);reply(503,'Yahoo-Quota-Sperre hat keine privaten Dateirechte.');}
     if(!flock($handle,LOCK_EX)){fclose($handle);reply(503,'Yahoo-Quota-Sperre kann nicht gesetzt werden.');}
     rewind($handle);$raw=stream_get_contents($handle,65537);
