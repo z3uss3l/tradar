@@ -79,6 +79,12 @@ function qt_user(array $users): string {
     }
     return $name;
 }
+function qt_sync_is_loopback_ip(string $ip): bool {
+    $packed = @inet_pton($ip);
+    if ($packed === false) return false;
+    if (strlen($packed) === 4) return ord($packed[0]) === 127;
+    return hash_equals(inet_pton('::1'), $packed);
+}
 function qt_sync_ip_in_cidr(string $ip, string $cidr): bool {
     $parts = explode('/', trim($cidr), 2);
     $address = @inet_pton($ip);
@@ -217,8 +223,7 @@ function qt_atomic_json(string $path, array $record): bool {
 [$users, $dir] = qt_config();
 qt_origin_guard();
 $user = qt_user($users);
-$host = strtolower($_SERVER['HTTP_HOST'] ?? '');
-$isLocal = in_array(parse_url('http://'.$host, PHP_URL_HOST), ['localhost','127.0.0.1','::1'], true);
+$isLocal = qt_sync_is_loopback_ip((string)($_SERVER['REMOTE_ADDR'] ?? ''));
 if (qt_request_scheme() !== 'https' && !$isLocal) {
     qt_reply(400, ['ok'=>false,'error'=>'JSON-Server-Sync erfordert HTTPS.']);
 }
