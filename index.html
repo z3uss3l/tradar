@@ -1102,7 +1102,8 @@ var db=null,worker=null,busy=false,trainingStarting=false,pendingImport=null,per
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d}):'—',pct=(n,d=1)=>Number.isFinite(n)?fmt(n*100,d)+' %':'—',dateNow=()=>new Date().toISOString().slice(0,10),active=()=>state.sets[state.asset],result=()=>state.results[state.asset];
 function dateInTimezone(timeZone,instant=Date.now()){
- if(!timeZone)return dateNow();
+ if(!Number.isFinite(instant)||instant<=0||Math.abs(instant)>8640000000000000)return '';
+ if(!timeZone)return new Date(instant).toISOString().slice(0,10);
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(instant));
  const values=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
  if(!values.year||!values.month||!values.day)throw Error('Börsen-Tagesdatum konnte nicht ermittelt werden.');
