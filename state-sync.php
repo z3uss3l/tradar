@@ -106,6 +106,7 @@ function qt_sync_trusts_forwarded_headers(): bool {
     if (!is_array($cidrs) || !$cidrs) {
         qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-Konfiguration ungültig.']);
     }
+    $trusted = false;
     foreach ($cidrs as $cidr) {
         if (!is_string($cidr) || !str_contains($cidr, '/')) {
             qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-CIDR ungültig.']);
@@ -115,9 +116,9 @@ function qt_sync_trusts_forwarded_headers(): bool {
         if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
             qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-CIDR ungültig.']);
         }
-        if (qt_sync_ip_in_cidr($remote, $cidr)) return true;
+        if (qt_sync_ip_in_cidr($remote, $cidr)) $trusted = true;
     }
-    return false;
+    return $trusted;
 }
 function qt_request_scheme(): string {
     if (qt_sync_trusts_forwarded_headers()) {
