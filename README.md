@@ -55,7 +55,9 @@ Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjust
 
 Die drei priorisierten ETFs benötigen mindestens 500 abgeschlossene Tagesbars. Alpha Vantage bleibt standardmäßig im Free-Modus (`TIME_SERIES_DAILY`, `outputsize=compact`, höchstens 100 Bars) und wird deshalb aus der automatischen Prioritätsroute ausgeschlossen. Bei ausdrücklich gewähltem Premium-Zugang wird `TIME_SERIES_DAILY_ADJUSTED` mit `outputsize=full` verwendet; OHLC wird anhand des Adjusted-Close-Faktors konsistent angepasst und nur bei vollständigen Adjusted-Close-Feldern als `adjusted` klassifiziert. Der Key selbst wird nicht auf Tarif oder Berechtigung geprüft; eine fehlende Premium-Freischaltung führt zum Providerfehler und Fallback. Twelve Data wird mit `adjust=all` für Split- und Dividendenbereinigung abgefragt, zuerst mit Börsensymbol und MIC; der ISIN-Fallback verwendet das `symbol`-Feld und setzt freigeschalteten ISIN-Zugang voraus. Inkrementelle Twelve-Data-Abfragen erhalten `adjust=all` und lassen `outputsize` weg; Alpha-Vantage-Inkremente verwenden das jüngste kompakte Fenster und werden nur nach Überlappungsprüfung mit dem gespeicherten Vollbestand zusammengeführt. Providerantworten unterhalb der Mindesthistorie werden nicht übernommen. Ein grüner CI-Lauf bestätigt keine Live-Datenverfügbarkeit; diese muss im Diagnoseprotokoll der Laufzeitumgebung nachgewiesen werden.
 
-Die historische Wiederherstellungsprüfung und die begründeten Übernahme-/Verwerfungsentscheidungen stehen in [`docs/historical-restoration-review.md`](docs/historical-restoration-review.md).\n\n## Entwicklung und Tests
+Die historische Wiederherstellungsprüfung und die begründeten Übernahme-/Verwerfungsentscheidungen stehen in [`docs/historical-restoration-review.md`](docs/historical-restoration-review.md).
+
+## Entwicklung und Tests
 
 Voraussetzungen: Node.js für JavaScript-Tests, PHP 8.1+ für PHP-Syntax- und Integrationstests. Der Browser-Persistenztest benötigt die in der CI installierten Playwright-Abhängigkeiten.
 
