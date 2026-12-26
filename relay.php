@@ -44,7 +44,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
             curl_setopt_array($ch,[
                 CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>18,
                 CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
-                CURLOPT_USERAGENT=>'QuantTrend/12.5.30 production-diagnostics',
+                CURLOPT_USERAGENT=>'QuantTrend/12.5.31 production-diagnostics',
                 CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){
                     if(strlen($body)+strlen($chunk)>2*1024*1024){$tooLarge=true;return 0;}
                     $body.=$chunk;return strlen($chunk);
@@ -56,7 +56,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['diagnostics']??'')===
         } elseif(filter_var(ini_get('allow_url_fopen'),FILTER_VALIDATE_BOOLEAN)) {
             $ctx=stream_context_create([
                 'http'=>['method'=>'GET','timeout'=>18,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,
-                    'header'=>"User-Agent: QuantTrend/12.5.30 production-diagnostics\r\nAccept: application/json,text/csv\r\n"],
+                    'header'=>"User-Agent: QuantTrend/12.5.31 production-diagnostics\r\nAccept: application/json,text/csv\r\n"],
                 'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false]
             ]);
             $stream=@fopen($url,'rb',false,$ctx);
@@ -202,13 +202,13 @@ $state['last']=$now;remember($lock,$state);
 $body='';$headers=[];$tooLarge=false;$status=0;$ok=false;
 if(extension_loaded('curl')){
     $ch=curl_init($url);
-    curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_USERAGENT=>'QuantTrend/12.5.30 (personal research; cached public data)',CURLOPT_ENCODING=>'',CURLOPT_HEADERFUNCTION=>function($c,$line)use(&$headers){$pair=explode(':',$line,2);if(count($pair)===2)$headers[strtolower(trim($pair[0]))]=trim($pair[1]);return strlen($line);},CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){if(strlen($body)+strlen($chunk)>20*1024*1024){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
+    curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>30,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_USERAGENT=>'QuantTrend/12.5.31 (personal research; cached public data)',CURLOPT_ENCODING=>'',CURLOPT_HEADERFUNCTION=>function($c,$line)use(&$headers){$pair=explode(':',$line,2);if(count($pair)===2)$headers[strtolower(trim($pair[0]))]=trim($pair[1]);return strlen($line);},CURLOPT_WRITEFUNCTION=>function($c,$chunk)use(&$body,&$tooLarge){if(strlen($body)+strlen($chunk)>20*1024*1024){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
     $ok=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
 }else{
     // No redirects, no compression, verified TLS, fixed HTTPS allowlist and bounded read.
     $context=stream_context_create([
         'http'=>['method'=>'GET','timeout'=>30,'ignore_errors'=>true,'follow_location'=>0,'max_redirects'=>0,
-            'protocol_version'=>1.1,'header'=>"User-Agent: QuantTrend/12.5.30 (personal research; cached public data)\r\nAccept-Encoding: identity\r\n"],
+            'protocol_version'=>1.1,'header'=>"User-Agent: QuantTrend/12.5.31 (personal research; cached public data)\r\nAccept-Encoding: identity\r\n"],
         'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false,'SNI_enabled'=>true,'peer_name'=>$host]
     ]);
     $stream=@fopen($url,'rb',false,$context);
