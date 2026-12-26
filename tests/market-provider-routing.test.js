@@ -15,7 +15,8 @@ const elements={
   symbol:{value:''},
   fallbacks:{checked:true},
   twelveKey:{value:'test-twelve-key'},
-  alphaKey:{value:'test-alpha-key'}
+  alphaKey:{value:'test-alpha-key'},
+  alphaTier:{value:'free'}
 };
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
@@ -45,6 +46,19 @@ const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
 assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available when explicitly selected');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
+assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
+elements.alphaTier.value='premium';
+elements.provider.value='auto';
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
+const premiumAuto=context.__routes.filter(r=>r.p==='alpha');
+assert.equal(premiumAuto.length,1,'An explicitly selected Alpha Vantage Premium tier becomes eligible for priority ETF fallback');
+assert.equal(new URL(premiumAuto[0].url).searchParams.get('function'),'TIME_SERIES_DAILY_ADJUSTED');
+assert.equal(new URL(premiumAuto[0].url).searchParams.get('outputsize'),'full');
+assert.equal(premiumAuto[0].basis,'adjusted');
+elements.provider.value='alpha';
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
+assert.equal(context.__routes.find(r=>r.p==='alpha').basis,'adjusted');
+elements.alphaTier.value='free';
 elements.provider.value='auto';
 assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
   'Twelve Data first tries the exchange symbol');
@@ -52,6 +66,8 @@ assert.equal(new URL(twelve[1].url).searchParams.get('symbol'),'IE00B4L5Y983',
   'Twelve Data uses the documented symbol parameter for the optional ISIN-access fallback');
 assert.equal(new URL(twelve[1].url).searchParams.has('isin'),false,
   'Twelve Data does not send an unsupported standalone isin query parameter');
+assert.equal(new URL(twelve[0].url).searchParams.get('adjust'),'all','Twelve Data explicitly adjusts daily OHLC for splits and dividends');
+assert.equal(twelve[0].basis,'adjusted','Twelve Data adjust=all is represented as adjusted price basis');
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
   'Twelve Data receives the documented XETRA MIC code');
 assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
@@ -63,8 +79,15 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XE
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
   assert.equal(new URL(twelveRoutes[1].url).searchParams.get('symbol'),context.ETF_META[asset].isin,asset+' second route uses the symbol parameter for the ISIN-access fallback');
   assert.equal(new URL(twelveRoutes[1].url).searchParams.has('mic_code'),false,asset+' ISIN route remains unconstrained by a potentially mismatched MIC');
+  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('adjust'),'all',asset+' ISIN fallback also requests dividend and split adjustment');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
+// Non-priority assets use the same explicitly adjusted Twelve Data basis.
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
+const genericTwelve=context.__routes.find(r=>r.p==='twelve');
+assert.ok(genericTwelve,'Twelve Data route remains available for non-priority assets');
+assert.equal(genericTwelve.basis,'adjusted');
+assert.equal(new URL(genericTwelve.url).searchParams.get('adjust'),'all');
 // No API keys: the two keyless public providers must remain routable.
 for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
@@ -83,9 +106,14 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  const stooq=context.__incremental({p:'stooq',url:'https://stooq.com/q/d/l/?s=eunl.de&i=d'},last);
  assert.equal(new URL(stooq.url).searchParams.get('d1'),'20261203');
  assert.equal(new URL(stooq.url).searchParams.get('d2'),'20261217');
- const twelve=context.__incremental({p:'twelve',url:'https://api.twelvedata.com/time_series?interval=1day&outputsize=5000&symbol=EUNL'},last);
+ const twelve=context.__incremental({p:'twelve',url:'https://api.twelvedata.com/time_series?interval=1day&outputsize=5000&adjust=all&symbol=EUNL'},last);
  assert.equal(new URL(twelve.url).searchParams.get('start_date'),'2026-12-03');
  assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
+ assert.equal(new URL(twelve.url).searchParams.get('adjust'),'all');
+ assert.equal(new URL(twelve.url).searchParams.has('outputsize'),false,'Twelve Data incremental date-bounded requests omit outputsize so it cannot truncate the requested interval');
+ const alpha=context.__incremental({p:'alpha',url:'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY_ADJUSTED&symbol=EUNL.DEX&outputsize=full&apikey=test'},last);
+ assert.equal(alpha.incremental,true);
+ assert.equal(new URL(alpha.url).searchParams.get('outputsize'),'compact','Alpha Vantage incremental refresh uses the latest compact window and merges it with the stored full history');
 }
 console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
 
@@ -147,4 +175,74 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  const rejected=context.check(oldBars,missing);
  assert.equal(rejected.ok,false,'same-size backfill with a missing interior trading date is rejected');
  assert.equal(rejected.missing,1);
+}
+
+
+// Alpha Vantage Premium OHLC is adjusted from the provider's adjusted-close factor; Free data stays raw.
+
+{
+ const start=html.indexOf('function alphaBars(');
+ const end=html.indexOf('function binanceBars(',start);
+ assert.ok(start>=0&&end>start,'Alpha Vantage parser exists');
+ const context={Object,Number,Error};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.parse=alphaBars;',context);
+ const adjusted=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. adjusted close':'95','6. volume':'1000','7. dividend amount':'0.5','8. split coefficient':'1.0'}}},true);
+ assert.equal(adjusted.__quanttrendBasis,'adjusted');
+ assert.equal(adjusted[0].open,95);
+ assert.equal(adjusted[0].high,104.5);
+ assert.equal(adjusted[0].low,85.5);
+ assert.equal(adjusted[0].close,95);
+ assert.equal(adjusted[0].volume,1000);
+ const raw=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},false);
+ assert.equal(raw.__quanttrendBasis,'raw');
+ assert.equal(raw[0].close,100);
+ const missingVolume=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. adjusted close':'95','6. volume':undefined}}},true);
+ assert.equal(missingVolume[0].volume,null,'missing provider volume remains unknown instead of becoming NaN');
+ assert.throws(()=>context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},true),/keine vollständigen Adjusted-Close-Werte/);
+}
+
+
+// Yahoo query1/query2 are one provider quota; a 429 on either host blocks both.
+{
+ const start=html.indexOf('function providerCircuitKey(');
+ const end=html.indexOf('\nasync function fetchGdelt',start);
+ assert.ok(start>=0&&end>start,'Yahoo circuit-key boundary exists');
+ const context={circuit:new Map(),gdeltStore:()=>{},fault:(code,message)=>Object.assign(new Error(message),{code})};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__key=providerCircuitKey;this.__limit=rateLimit;',context);
+ assert.equal(context.__key('query1.finance.yahoo.com'),'yahoo-finance');
+ assert.equal(context.__key('query2.finance.yahoo.com'),'yahoo-finance');
+ assert.equal(context.__key('stooq.com'),'stooq.com');
+ context.__limit('query1.finance.yahoo.com',Date.now()+60000);
+ assert.ok(context.circuit.has('yahoo-finance'));
+ assert.equal(context.circuit.has('query1.finance.yahoo.com'),false);
+ assert.match(html,/circuit\.get\(providerCircuitKey\(u\.host\)\)\|\|circuit\.get\(u\.host\)/);
+}
+
+// Yahoo's adapter resolves the real basis after parsing; an adjusted stored series remains incrementally compatible.
+{
+ const start=html.indexOf('function sameMarketSeries(');
+ const end=html.indexOf('\nfunction marketDataFresh',start);
+ assert.ok(start>=0&&end>start,'market series compatibility helper exists');
+ const context={};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__same=sameMarketSeries;',context);
+ const route={p:'yahoo',source:'Yahoo Finance EUNL.DE',basis:'unknown'};
+ assert.equal(context.__same({source:route.source,basis:'adjusted'},route),true);
+ assert.equal(context.__same({source:route.source,basis:'unknown'},route),true);
+ assert.equal(context.__same({source:route.source,basis:'raw'},route),false);
+ assert.equal(context.__same({source:'Stooq EUNL.DE',basis:'unknown'},route),false);
+ assert.equal(context.__same({source:'Twelve Data EUNL',basis:'adjusted'},{p:'twelve',source:'Twelve Data EUNL',basis:'unknown'}),false);
+}
+
+
+// A provider fallback may not replace an adjusted stored series with raw or unknown OHLC.
+{
+ const start=html.indexOf('function marketBasisCompatible(');
+ const end=html.indexOf('\nfunction marketDataFresh',start);
+ assert.ok(start>=0&&end>start,'market basis compatibility helper exists');
+ const context={};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__canReplace=marketBasisCompatible;',context);
+ assert.equal(context.__canReplace({basis:'adjusted'},'adjusted'),true);
+ assert.equal(context.__canReplace({basis:'adjusted'},'raw'),false);
+ assert.equal(context.__canReplace({basis:'adjusted'},'unknown'),false);
+ assert.equal(context.__canReplace({basis:'raw'},'unknown'),true);
 }

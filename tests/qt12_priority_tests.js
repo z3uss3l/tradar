@@ -72,7 +72,8 @@ assert.ok(html.includes("url:base+'&symbol='+enc"), 'Twelve Data keeps normal ti
 assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.isin)"), 'German priority ETFs resolve Twelve Data by their unique ISIN');
 assert.ok(html.includes("outputsize=5000"), 'Twelve Data requests up to 5000 daily bars for priority ETF history');
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&mergedCount<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
-assert.match(html, /if\(p==='alpha'\)return \[\{p,sym,source:'Alpha Vantage '[\s\S]*?outputsize=compact/, 'Alpha Vantage free-tier route is explicitly limited to compact history');
+assert.match(html, /if\(p==='alpha'\)\{if\(alphaPremium\)return \[\{p,sym,source:'Alpha Vantage Daily Adjusted '[\s\S]*?TIME_SERIES_DAILY_ADJUSTED[\s\S]*?outputsize=full/, 'Alpha Vantage Premium route uses the adjusted full daily history');
+assert.match(html, /return \[\{p,sym,source:'Alpha Vantage Daily '[\s\S]*?TIME_SERIES_DAILY&symbol=[\s\S]*?outputsize=compact/, 'Alpha Vantage Free route remains limited to compact raw history');
 assert.match(html, /Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; nach Zusammenführung wären es nur/, 'short Alpha Vantage history is rejected before installation and the next provider is tried');
 assert.match(html, /await loadMarket\(\{force:true\}\);const currentSet=state\.sets\?\.\[asset\]/, 'manual priority refresh evaluates the returned data after the shared validation gate');
 assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get\(asset\)===currentSet\.fingerprint/, 'priority refresh success requires at least 500 current live bars');

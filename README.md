@@ -1,8 +1,8 @@
-# QuantTrend 12.5.32
+# QuantTrend 12.5.33
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.32
+**Aktueller Main-Stand:** 12.5.33
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -39,7 +39,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 
 Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjustierte Reihen inkrementelle Aktualisierungen mit überlappender Historie aus. Stimmen mindestens zwei überlappende Bars nicht in ihren OHLC-Werten überein, wird die Delta-Aktualisierung verworfen und die vollständige Historie neu geladen. Ein Full-Backfill ersetzt den Cache nur, wenn er jeden bisher gespeicherten Handelstag enthält und den bisherigen Zeitraum vollständig abdeckt; sonst bleibt der alte Bestand explizit stale. Adjustierte Yahoo-Reihen werden wegen rückwirkender Corporate-Action-Anpassungen stets vollständig neu geladen. Provider-Kontingente werden pro UTC-Tag lokal geführt. HTTP-429-Antworten lösen einen persistenten, providerbezogenen exponentiellen Cooldown mit Beachtung von `Retry-After` aus; während der Pause werden keine weiteren Provideranfragen gesendet. Yahoo-Zeitzonen werden mit Python `zoneinfo` ausgewertet; unter Windows muss bei fehlender IANA-Zeitzonendatenbank das Paket `tzdata` verfügbar sein (`python -m pip install tzdata`). Die Bridge fällt bei fehlender Zeitzone nicht stillschweigend auf UTC zurück. Ein Cache-Fallback wird im Antwortobjekt explizit als `stale` markiert; die Browseroberfläche lehnt solche Daten vor Installation und Training ab. Der PHP-Relay gibt weiterhin keine abgelaufenen Cache-Antworten als aktuelle Marktdaten aus.
 
-## Robustheitskorrekturen in 12.5.32
+## Robustheitskorrekturen in 12.5.33
 
 - Research- und Trainings-Worker besitzen jetzt Fehlerkanäle für nicht deserialisierbare Nachrichten sowie Inaktivitäts-Watchdogs. Der Trainings-Watchdog wird bei Fortschrittsmeldungen zurückgesetzt; der Research-Worker wird nach 120 Sekunden ohne Abschlussmeldung beendet.
 - Research-Abschlüsse bleiben auch bei fehlgeschlagenem SHA-256-Digest speicherbar. Digest- und Persistenzfehler werden explizit ausgewiesen; sie hinterlassen keinen unbehandelten Promise-Fehler und keinen dauerhaft blockierten Laufzustand.
@@ -53,9 +53,9 @@ Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjust
 
 ## Marktdatenversorgung und Mindesthistorie
 
-Die drei priorisierten ETFs benötigen mindestens 500 abgeschlossene Tagesbars. Die automatische Prioritätsroute überspringt Alpha Vantage im Free-Tier, weil `outputsize=compact` höchstens 100 Tagespunkte liefert. Twelve Data wird zuerst mit Börsensymbol und MIC abgefragt; der ISIN-Fallback verwendet das `symbol`-Feld und setzt freigeschalteten ISIN-Zugang voraus. Providerantworten unterhalb der Mindesthistorie werden nicht übernommen. Ein grüner CI-Lauf bestätigt keine Live-Datenverfügbarkeit; diese muss im Diagnoseprotokoll der Laufzeitumgebung nachgewiesen werden.
+Die drei priorisierten ETFs benötigen mindestens 500 abgeschlossene Tagesbars. Alpha Vantage bleibt standardmäßig im Free-Modus (`TIME_SERIES_DAILY`, `outputsize=compact`, höchstens 100 Bars) und wird deshalb aus der automatischen Prioritätsroute ausgeschlossen. Bei ausdrücklich gewähltem Premium-Zugang wird `TIME_SERIES_DAILY_ADJUSTED` mit `outputsize=full` verwendet; OHLC wird anhand des Adjusted-Close-Faktors konsistent angepasst und nur bei vollständigen Adjusted-Close-Feldern als `adjusted` klassifiziert. Der Key selbst wird nicht auf Tarif oder Berechtigung geprüft; eine fehlende Premium-Freischaltung führt zum Providerfehler und Fallback. Twelve Data wird mit `adjust=all` für Split- und Dividendenbereinigung abgefragt, zuerst mit Börsensymbol und MIC; der ISIN-Fallback verwendet das `symbol`-Feld und setzt freigeschalteten ISIN-Zugang voraus. Inkrementelle Twelve-Data-Abfragen erhalten `adjust=all` und lassen `outputsize` weg; Alpha-Vantage-Inkremente verwenden das jüngste kompakte Fenster und werden nur nach Überlappungsprüfung mit dem gespeicherten Vollbestand zusammengeführt. Providerantworten unterhalb der Mindesthistorie werden nicht übernommen. Ein grüner CI-Lauf bestätigt keine Live-Datenverfügbarkeit; diese muss im Diagnoseprotokoll der Laufzeitumgebung nachgewiesen werden.
 
-## Entwicklung und Tests
+Die historische Wiederherstellungsprüfung und die begründeten Übernahme-/Verwerfungsentscheidungen stehen in [`docs/historical-restoration-review.md`](docs/historical-restoration-review.md).\n\n## Entwicklung und Tests
 
 Voraussetzungen: Node.js für JavaScript-Tests, PHP 8.1+ für PHP-Syntax- und Integrationstests. Der Browser-Persistenztest benötigt die in der CI installierten Playwright-Abhängigkeiten.
 
