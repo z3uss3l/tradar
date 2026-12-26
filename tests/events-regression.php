@@ -195,4 +195,120 @@ qtAssert(($invalidRfcDate['analyses'][0]['decision'] ?? '') === 'abstain'
     && str_contains((string)($invalidRfcDate['analyses'][0]['reason'] ?? ''), 'Kein verifizierbares Veröffentlichungsdatum'),
     'Invalid RFC calendar dates are rejected');
 
+
+$rateBase = realpath(sys_get_temp_dir());
+qtAssert($rateBase !== false, 'Temporary directory is available for Event API rate-limit tests');
+$rateIp = '192.0.2.10';
+$rateNow = 2000000000;
+$rateDir = $rateBase . '/qt-events-rate-test-' . bin2hex(random_bytes(8));
+$admitted = true;
+for ($i = 0; $i < 30; $i++) {
+    if (qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow) !== 0) $admitted = false;
+}
+qtAssert($admitted, 'Event API admits requests below the per-IP minute limit');
+$retryAfter = qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow);
+qtAssert($retryAfter === 60, 'Event API rejects the first request above the per-IP minute limit with a 60-second retry');
+$rateError = new QTEventError('rate limited', 429, $retryAfter);
+qtAssert($rateError->status === 429 && $rateError->retryAfter === 60,
+    'Rate-limit exception carries HTTP 429 and Retry-After metadata');
+qtAssert(qtEventsConsumeRateLimit($rateIp, 30, $rateDir, $rateNow + 60) === 0,
+    'Event API resets the fixed window after 60 seconds');
+$ratePath = $rateDir . '/requests.json';
+$rateState = json_decode((string)file_get_contents($ratePath), true);
+qtAssert(($rateState[hash('sha256', $rateIp)]['count'] ?? null) === 1,
+    'Event API persists the reset-window request count');
+
+$badRateDir = $rateBase . '/qt-events-rate-corrupt-' . bin2hex(random_bytes(8));
+mkdir($badRateDir, 0700);
+$badRatePath = $badRateDir . '/requests.json';
+file_put_contents($badRatePath, json_encode([hash('sha256', $rateIp) => ['window' => 'invalid', 'count' => 1]], JSON_THROW_ON_ERROR));
+chmod($badRatePath, 0600);
+$corruptRejected = false;
+try {
+    qtEventsConsumeRateLimit($rateIp, 30, $badRateDir, $rateNow);
+} catch (QTEventError $e) {
+    $corruptRejected = $e->status === 503;
+}
+qtAssert($corruptRejected, 'Corrupt Event API rate-limit state fails closed with HTTP 503');
+
+$invalidIpRejected = false;
+try {
+    qtEventsConsumeRateLimit('untrusted-forwarded-for', 30, $rateDir, $rateNow);
+} catch (QTEventError $e) {
+    $invalidIpRejected = $e->status === 503;
+}
+qtAssert($invalidIpRejected, 'Event API rate limiter rejects invalid client address data');
+
+qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '192.168.1.25'
+]) === '192.168.1.25',
+    'Event API preserves direct private-network clients when no proxy chain is supplied');
+qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '203.0.113.9',
+    'HTTP_X_FORWARDED_FOR' => '198.51.100.77'
+]) === '203.0.113.9',
+    'Event API ignores spoofable forwarded headers from untrusted public peers');
+qtAssert(qtEventsClientIp([
+    'REMOTE_ADDR' => '10.0.0.5',
+    'HTTP_X_FORWARDED_FOR' => '198.51.100.77, 10.0.0.4'
+]) === '198.51.100.77',
+    'Event API resolves the client address through a trusted private proxy chain');
+$invalidForwardedRejected = false;
+try {
+    qtEventsClientIp([
+        'REMOTE_ADDR' => '10.0.0.5',
+        'HTTP_X_FORWARDED_FOR' => 'not-an-ip'
+    ]);
+} catch (QTEventError $e) {
+    $invalidForwardedRejected = $e->status === 503;
+}
+qtAssert($invalidForwardedRejected, 'Event API fails closed on malformed forwarded client address data');
+qtAssert(qtEventsIpInCidr('2001:db8::1', '2001:db8::/32')
+    && !qtEventsIpInCidr('2001:db9::1', '2001:db8::/32'),
+    'Event API trusted-proxy CIDR matching supports IPv6 prefixes');
+
+if (function_exists('proc_open')) {
+    $parallelDir = $rateBase . '/qt-events-rate-parallel-' . bin2hex(random_bytes(8));
+    $parallelIp = '198.51.100.22';
+    $parallelScript = 'define("QT_EVENTS_LIBRARY_ONLY", true); require '
+        . var_export(__DIR__ . '/../events.php', true)
+        . '; $retry = qtEventsConsumeRateLimit(' . var_export($parallelIp, true)
+        . ', 30, ' . var_export($parallelDir, true)
+        . ', 2000000000); if ($retry !== 0) { exit(2); }';
+    $processes = [];
+    for ($i = 0; $i < 8; $i++) {
+        $pipes = [];
+        $process = proc_open([PHP_BINARY, '-r', $parallelScript], [
+            0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']
+        ], $pipes);
+        if (!is_resource($process)) {
+            fwrite(STDERR, "FAIL: Could not start parallel Event API limiter process\n");
+            exit(1);
+        }
+        fclose($pipes[0]);
+        $processes[] = [$process, $pipes];
+    }
+    $parallelOk = true;
+    foreach ($processes as [$process, $pipes]) {
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        if (proc_close($process) !== 0) $parallelOk = false;
+        if ($stderr !== '') fwrite(STDERR, $stderr);
+    }
+    qtAssert($parallelOk, 'Concurrent Event API requests complete without losing limiter state');
+    $parallelPath = $parallelDir . '/requests.json';
+    $parallelState = json_decode((string)file_get_contents($parallelPath), true);
+    qtAssert(($parallelState[hash('sha256', $parallelIp)]['count'] ?? null) === 8,
+        'flock serializes concurrent Event API requests without lost increments');
+    @unlink($parallelPath);
+    @rmdir($parallelDir);
+}
+
+@unlink($ratePath);
+@rmdir($rateDir);
+@unlink($badRatePath);
+@rmdir($badRateDir);
+
 echo "Event Intelligence regression suite passed.\n";

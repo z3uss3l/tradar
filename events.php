@@ -13,9 +13,224 @@ declare(strict_types=1);
  */
 
 final class QTEventError extends RuntimeException {
-    public function __construct(string $message, public readonly int $status = 400) { parent::__construct($message); }
+    public function __construct(
+        string $message,
+        public readonly int $status = 400,
+        public readonly int $retryAfter = 0
+    ) { parent::__construct($message); }
 }
 
+/**
+ * Checks an IP address against an IPv4/IPv6 CIDR without trusting textual prefix tricks.
+ */
+function qtEventsIpInCidr(string $ip, string $cidr): bool {
+    $parts = explode('/', trim($cidr), 2);
+    $address = @inet_pton($ip);
+    $network = @inet_pton($parts[0]);
+    if ($address === false || $network === false || strlen($address) !== strlen($network)) return false;
+    $bits = strlen($address) * 8;
+    $prefix = isset($parts[1]) && ctype_digit($parts[1]) ? (int)$parts[1] : ($bits);
+    if ($prefix < 0 || $prefix > $bits) return false;
+    $wholeBytes = intdiv($prefix, 8);
+    $remainingBits = $prefix % 8;
+    if (substr($address, 0, $wholeBytes) !== substr($network, 0, $wholeBytes)) return false;
+    if ($remainingBits === 0) return true;
+    $mask = (0xff << (8 - $remainingBits)) & 0xff;
+    return (ord($address[$wholeBytes]) & $mask) === (ord($network[$wholeBytes]) & $mask);
+}
+
+/**
+ * Resolves the client address behind a trusted reverse proxy.
+ * The proxy must append the connecting client address to X-Forwarded-For.
+ * Forwarded headers are ignored unless REMOTE_ADDR matches a configured trusted proxy CIDR.
+ */
+function qtEventsClientIp(array $server): string {
+    $remote = $server['REMOTE_ADDR'] ?? '';
+    if (!is_string($remote) || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        throw new QTEventError('Client-IP für Ereignisrate fehlt oder ist ungültig; Fail-Closed.', 503);
+    }
+    $configured = getenv('QT_TRUSTED_PROXY_CIDRS');
+    $cidrs = $configured === false || trim($configured) === ''
+        ? ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10']
+        : preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($cidrs) || !$cidrs) throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+
+    $trustedRemote = false;
+    foreach ($cidrs as $cidr) {
+        if (!is_string($cidr) || !str_contains($cidr, '/')) {
+            throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
+        }
+        [$network, $prefix] = explode('/', $cidr, 2);
+        $packed = @inet_pton($network);
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+            throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
+        }
+        if (qtEventsIpInCidr($remote, $cidr)) $trustedRemote = true;
+    }
+    if (!$trustedRemote) return $remote;
+
+    $forwarded = $server['HTTP_X_FORWARDED_FOR'] ?? '';
+    // A private direct client may also have a private REMOTE_ADDR; without a forwarded
+    // chain, keep that verified socket peer rather than rejecting a legitimate request.
+    if (!is_string($forwarded) || $forwarded === '') return $remote;
+    if (strlen($forwarded) > 1024) {
+        throw new QTEventError('Weitergeleitete Client-IP ist zu groß; Fail-Closed.', 503);
+    }
+    $chain = explode(',', $forwarded);
+    if (count($chain) > 10) throw new QTEventError('Trusted-Proxy-Kette ist zu lang.', 503);
+    foreach (array_reverse($chain) as $candidate) {
+        $candidate = trim($candidate);
+        if (filter_var($candidate, FILTER_VALIDATE_IP) === false) {
+            throw new QTEventError('Weitergeleitete Client-IP ist ungültig; Fail-Closed.', 503);
+        }
+        $trusted = false;
+        foreach ($cidrs as $cidr) {
+            if (qtEventsIpInCidr($candidate, $cidr)) { $trusted = true; break; }
+        }
+        if (!$trusted) return $candidate;
+    }
+    throw new QTEventError('Trusted-Proxy-Kette enthält keine verifizierbare Client-IP; Fail-Closed.', 503);
+}
+
+/**
+ * Persistent per-client request limiter for computational Event Intelligence POST actions.
+ * The caller must pass the socket peer address or the client address resolved through a trusted proxy.
+ * Returns zero when admitted, otherwise the number of seconds until the fixed window resets.
+ * Storage failures and malformed state fail closed with HTTP 503 at the endpoint.
+ */
+function qtEventsConsumeRateLimit(
+    string $ip,
+    int $limit = 30,
+    ?string $directory = null,
+    ?int $now = null
+): int {
+    if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        throw new QTEventError('Client-IP für Ereignisrate ungültig; Fail-Closed.', 503);
+    }
+    if ($limit < 1 || $limit > 1000) {
+        throw new QTEventError('Ereignisrate-Konfiguration ungültig.', 503);
+    }
+    $now ??= time();
+    if ($now < 1) throw new QTEventError('Systemzeit für Ereignisrate ungültig.', 503);
+
+    $base = realpath(sys_get_temp_dir());
+    if ($base === false) throw new QTEventError('Ereignisrate-Speicherbasis nicht verfügbar.', 503);
+    if ($directory === null) {
+        $directory = $base . '/qt-events-rate-' . hash('sha256', __DIR__);
+    } else {
+        $parent = realpath(dirname($directory));
+        if ($parent === false || $parent !== $base) {
+            throw new QTEventError('Ereignisrate-Test-/Speicherpfad ist ungültig.', 503);
+        }
+        $directory = $parent . '/' . basename($directory);
+    }
+
+    if (is_link($directory)) throw new QTEventError('Ereignisrate-Verzeichnis darf kein symbolischer Link sein.', 503);
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+        throw new QTEventError('Ereignisrate-Verzeichnis kann nicht angelegt werden.', 503);
+    }
+    if (!@chmod($directory, 0700)) throw new QTEventError('Ereignisrate-Verzeichnis kann nicht privat gesetzt werden.', 503);
+    clearstatcache(true, $directory);
+    $realDirectory = realpath($directory);
+    $directoryPermissions = $realDirectory !== false ? @fileperms($realDirectory) : false;
+    if ($realDirectory === false || $realDirectory !== $directory || is_link($directory)
+        || $directoryPermissions === false || ($directoryPermissions & 0777) !== 0700) {
+        throw new QTEventError('Ereignisrate-Verzeichnis ist nicht privat oder ungültig.', 503);
+    }
+
+    // One bounded state file prevents unbounded per-IP file creation under source-IP churn.
+    $path = $realDirectory . '/requests.json';
+    if (is_link($path)) throw new QTEventError('Ereignisrate-Datei darf kein symbolischer Link sein.', 503);
+    $handle = @fopen($path, 'c+');
+    if (!$handle) throw new QTEventError('Ereignisrate-Datei kann nicht geöffnet werden.', 503);
+
+    $locked = false;
+    try {
+        if (is_link($path)) throw new QTEventError('Ereignisrate-Datei ist ungültig.', 503);
+        if (!@chmod($path, 0600)) throw new QTEventError('Ereignisrate-Datei kann nicht privat gesetzt werden.', 503);
+        clearstatcache(true, $path);
+        $permissions = @fileperms($path);
+        $stat = @fstat($handle);
+        if ($permissions === false || ($permissions & 0777) !== 0600
+            || !is_array($stat) || (($stat['mode'] & 0170000) !== 0100000)) {
+            throw new QTEventError('Ereignisrate-Datei hat unsichere Dateirechte oder einen ungültigen Typ.', 503);
+        }
+        if (!flock($handle, LOCK_EX)) throw new QTEventError('Ereignisrate-Sperre kann nicht gesetzt werden.', 503);
+        $locked = true;
+
+        if (!rewind($handle)) throw new QTEventError('Ereignisrate-Zustand kann nicht gelesen werden.', 503);
+        $raw = stream_get_contents($handle, 2097153);
+        if (!is_string($raw) || strlen($raw) > 2097152) {
+            throw new QTEventError('Ereignisrate-Zustand ist zu groß.', 503);
+        }
+        $state = [];
+        if ($raw !== '') {
+            try { $state = json_decode($raw, true, 16, JSON_THROW_ON_ERROR); }
+            catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand ist beschädigt; Fail-Closed.', 503); }
+            if (!is_array($state) || (array_is_list($state) && $state !== [])) {
+                throw new QTEventError('Ereignisrate-Zustand hat ein ungültiges Format; Fail-Closed.', 503);
+            }
+        }
+
+        // Validate every record before pruning; malformed state never silently resets a quota.
+        $stateChanged = false;
+        foreach ($state as $key => $record) {
+            if (!is_string($key) || !preg_match('/^[a-f0-9]{64}$/D', $key)
+                || !is_array($record) || array_is_list($record)) {
+                throw new QTEventError('Ereignisrate-Zustand enthält einen ungültigen Client-Eintrag; Fail-Closed.', 503);
+            }
+            $keys = array_keys($record);
+            sort($keys);
+            if ($keys !== ['count', 'window']
+                || !is_int($record['window']) || $record['window'] < 1 || $record['window'] > $now
+                || !is_int($record['count']) || $record['count'] < 0 || $record['count'] > 1000000) {
+                throw new QTEventError('Ereignisrate-Zustand enthält ungültige Werte; Fail-Closed.', 503);
+            }
+            if ($now - $record['window'] >= 60) {
+                unset($state[$key]);
+                $stateChanged = true;
+            }
+        }
+
+        $clientKey = hash('sha256', $ip);
+        $record = $state[$clientKey] ?? ['window' => $now, 'count' => 0];
+        if ($record['count'] >= $limit) {
+            $retryAfter = max(1, 60 - ($now - $record['window']));
+        } else {
+            if (!isset($state[$clientKey]) && count($state) >= 10000) {
+                throw new QTEventError('Ereignisrate-Zustand hat die sichere Client-Obergrenze erreicht; Fail-Closed.', 503);
+            }
+            $record['count']++;
+            $state[$clientKey] = $record;
+            $stateChanged = true;
+            $retryAfter = 0;
+        }
+
+        if (!$stateChanged) return $retryAfter;
+        try { $json = json_encode($state, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { throw new QTEventError('Ereignisrate-Zustand kann nicht serialisiert werden.', 503); }
+        if (strlen($json) > 2097152) throw new QTEventError('Ereignisrate-Zustand überschreitet die Speichergrenze.', 503);
+        if (!rewind($handle) || !ftruncate($handle, 0)) {
+            throw new QTEventError('Ereignisrate-Zustand kann nicht sicher aktualisiert werden.', 503);
+        }
+        $offset = 0;
+        $length = strlen($json);
+        while ($offset < $length) {
+            $written = fwrite($handle, substr($json, $offset));
+            if ($written === false || $written === 0) {
+                throw new QTEventError('Ereignisrate-Zustand kann nicht vollständig geschrieben werden.', 503);
+            }
+            $offset += $written;
+        }
+        if (!fflush($handle) || (function_exists('fsync') && !@fsync($handle))) {
+            throw new QTEventError('Ereignisrate-Zustand kann nicht dauerhaft gespeichert werden.', 503);
+        }
+        return $retryAfter;
+    } finally {
+        if ($locked) flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}
 final class QTEventCatalog {
     public readonly array $data;
     public readonly string $sha256;
@@ -798,8 +1013,9 @@ final class QTEventEngine {
     }
 }
 
-function qtEventsResponse(array $payload, int $status=200): never {
+function qtEventsResponse(array $payload, int $status=200, int $retryAfter=0): never {
     http_response_code($status);
+    if ($retryAfter > 0) header('Retry-After: ' . max(1, $retryAfter));
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
@@ -853,6 +1069,12 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
                 || $targetPort!==$originPort)
                 throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.',403);
         }
+        // Rate-limit computational POST actions after origin validation and before reading the body.
+        // X-Forwarded-For is used only when REMOTE_ADDR matches a trusted proxy CIDR.
+        $retryAfter = qtEventsConsumeRateLimit(qtEventsClientIp($_SERVER));
+        if ($retryAfter > 0) {
+            throw new QTEventError('Ereignis-API-Rate-Limit erreicht. Bitte nach Ablauf von Retry-After erneut versuchen.', 429, $retryAfter);
+        }
         $size=(int)($_SERVER['CONTENT_LENGTH']??0);
         if($size>1024*1024) throw new QTEventError('Maximal 1 MiB JSON.',413);
         $fh=fopen('php://input','rb');$raw=stream_get_contents($fh,1024*1024+1);fclose($fh);
@@ -863,6 +1085,6 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
             'analyze'=>$engine->analyze($input),'matrix'=>$engine->matrix($input),
             'study'=>$engine->study($input),'analogs'=>$engine->analogs($input),'graph'=>$engine->graph($input)
         });
-    } catch(QTEventError $e){qtEventsResponse(['ok'=>false,'error'=>$e->getMessage()],$e->status);}
+    } catch(QTEventError $e){qtEventsResponse(['ok'=>false,'error'=>$e->getMessage()],$e->status,$e->retryAfter);}
       catch(Throwable $e){error_log('[QuantTrend events] '.get_class($e).': '.$e->getMessage());qtEventsResponse(['ok'=>false,'error'=>'Interner Ereignisfehler. Details im Server-Log.'],500);}
 }

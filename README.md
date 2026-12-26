@@ -1,8 +1,8 @@
-# QuantTrend 12.5.34
+# QuantTrend 12.5.35
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.34
+**Aktueller Main-Stand:** 12.5.35
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
@@ -39,7 +39,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 
 Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjustierte Reihen inkrementelle Aktualisierungen mit überlappender Historie aus. Stimmen mindestens zwei überlappende Bars nicht in ihren OHLC-Werten überein, wird die Delta-Aktualisierung verworfen und die vollständige Historie neu geladen. Ein Full-Backfill ersetzt den Cache nur, wenn er jeden bisher gespeicherten Handelstag enthält und den bisherigen Zeitraum vollständig abdeckt; sonst bleibt der alte Bestand explizit stale. Adjustierte Yahoo-Reihen werden wegen rückwirkender Corporate-Action-Anpassungen stets vollständig neu geladen. Provider-Kontingente werden pro UTC-Tag lokal geführt. HTTP-429-Antworten lösen einen persistenten, providerbezogenen exponentiellen Cooldown mit Beachtung von `Retry-After` aus; während der Pause werden keine weiteren Provideranfragen gesendet. Yahoo-Zeitzonen werden mit Python `zoneinfo` ausgewertet; unter Windows muss bei fehlender IANA-Zeitzonendatenbank das Paket `tzdata` verfügbar sein (`python -m pip install tzdata`). Die Bridge fällt bei fehlender Zeitzone nicht stillschweigend auf UTC zurück. Ein Cache-Fallback wird im Antwortobjekt explizit als `stale` markiert; die Browseroberfläche lehnt solche Daten vor Installation und Training ab. Der PHP-Relay gibt weiterhin keine abgelaufenen Cache-Antworten als aktuelle Marktdaten aus.
 
-## Robustheitskorrekturen in 12.5.34
+## Robustheitskorrekturen in 12.5.35
 
 - Research- und Trainings-Worker besitzen jetzt Fehlerkanäle für nicht deserialisierbare Nachrichten sowie Inaktivitäts-Watchdogs. Der Trainings-Watchdog wird bei Fortschrittsmeldungen zurückgesetzt; der Research-Worker wird nach 120 Sekunden ohne Abschlussmeldung beendet.
 - Research-Abschlüsse bleiben auch bei fehlgeschlagenem SHA-256-Digest speicherbar. Digest- und Persistenzfehler werden explizit ausgewiesen; sie hinterlassen keinen unbehandelten Promise-Fehler und keinen dauerhaft blockierten Laufzustand.
@@ -50,6 +50,7 @@ Die lokale Bridge cached validierte OHLCV-Reihen atomar und führt für unadjust
 - HTTP-429-Antworten erzeugen einen persistenten providerbezogenen Cooldown mit exponentiellem Backoff; lokale Wiederholungen während der Sperre verlängern sie nicht.
 - PHP-Relay-Cacheeinträge mit zukünftiger Änderungszeit werden verworfen; Diagnose-Rate-Limits verwenden private, begrenzte und fail-closed geprüfte Dateien.
 - Ereignisstudien verwenden zweiseitige, zentrierte Block-Bootstrap-p-Werte; richtungsneutrale, sich aufhebende Ereignissignale gehen nicht in gerichtete Renditeauswertungen ein.
+- Die Event-Intelligence-POST-Endpunkte begrenzen Anfragen auf 30 pro Client-IP und Minute. Der private, größenbegrenzte Zustand wird unter exklusivem `flock()` aktualisiert; beschädigte oder nicht verfügbare Speicherung wird fail-closed mit HTTP 503 behandelt, Überschreitungen mit HTTP 429 und `Retry-After`.
 
 ## Marktdatenversorgung und Mindesthistorie
 
@@ -83,6 +84,12 @@ Die CI führt zusätzlich den Browser-Persistenztest mit Playwright aus. Ein gr�
 ## Sicherheits- und Entscheidungsgrenze
 
 QuantTrend liefert Analysen und Entscheidungshilfen. Es besitzt keinen Order-Execution-Pfad. Optionale Server-Synchronisierung benötigt explizite Host-Konfiguration und private Zugangsdaten; es werden keine Standardtokens ausgeliefert. Die lokale Market-Data-Bridge bindet ausschliesslich an `127.0.0.1`, validiert Host, Origin und Provider-URLs und verfolgt keine Redirects; der PHP-Relay validiert Yahoo-Symbole nach URL-Decodierung und begrenzt die Abfrageparameter der Marktprovider. Das Apache-Image ergänzt grundlegende Response-Security-Header. Die State-Synchronisierung berücksichtigt bei Same-Origin-Prüfungen das vom TLS-terminierenden Proxy gesetzte öffentliche Schema und den öffentlichen Port. Der Relay teilt Yahoo-429-Backoff host- und symbolübergreifend, schützt sein Cache-Verzeichnis gegen Symlinks und erzwingt private Berechtigungen. Die State-Synchronisierung begrenzt bereits das Einlesen des Request-Bodys, lehnt unsichere Speicherpfade ab und prüft Modus 0700. Tactical-Opportunity-Scoring bleibt ohne vollständige Instrumentenidentität gesperrt; ungültige Kalenderdaten werden in der Event-Analyse nicht normalisiert.
+
+### Event-API-Rate-Limit
+
+Die rechenintensiven POST-Aktionen von `events.php` sind auf 30 Anfragen pro Client-IP und 60-Sekunden-Fenster begrenzt. Überschreitungen liefern HTTP 429 und `Retry-After`. Der gemeinsame Zustand liegt in einer privaten Datei außerhalb des Webroots (Verzeichnis-Modus 0700, Datei-Modus 0600), wird mit `flock()` serialisiert und ist auf 10.000 Client-Einträge bzw. 2 MiB begrenzt. Beschädigter Zustand, unsichere Dateirechte und Speicherfehler führen fail-closed zu HTTP 503. Die Begrenzung gilt pro Anwendungsinstanz, nicht als verteilter globaler Zähler über mehrere Replikate.
+
+Direkte Client-Adressen werden aus `REMOTE_ADDR` übernommen. Bei privaten Reverse-Proxies wird `X-Forwarded-For` nur ausgewertet, wenn die Proxy-Adresse in den standardmäßig zugelassenen privaten Netzen liegt (IPv4 RFC1918 sowie IPv6 ULA/Link-Local). Der Proxy muss die tatsächliche Client-IP an die rechte Seite der Header-Kette anhängen; fehlt der Header, wird die Proxy-Adresse selbst als Client-Schlüssel verwendet (alle dahinterliegenden Nutzer teilen dann das Limit). Abweichende Proxy-Netze können über die serverseitige Umgebungsvariable `QT_TRUSTED_PROXY_CIDRS` als kommaseparierte CIDR-Liste festgelegt werden. Nicht vertrauenswürdige Forwarded-Header werden ignoriert.
 
 ### Relay-Diagnose
 
