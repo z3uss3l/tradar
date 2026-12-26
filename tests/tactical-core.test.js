@@ -141,3 +141,11 @@ test('Ungültige Qualitätsgrenzwerte, Zeitreferenz und Instrumentprofile sperre
  assert.ok(T.assessDataQuality({...base,instrumentType:'equity_fund'}).reasons.some(reason=>reason.includes('Instrumenttyp')));
  assert.ok(T.assessDataQuality({...base,instrumentType:'unknown'}).reasons.some(reason=>reason.includes('Prüfprofil')));
 });
+
+test('Opportunity-Scoring ohne Instrumentenidentität wird fail-closed gesperrt',()=>{
+ const input={bars:bars(),quote:quote(),now,capitalEUR:300,roundTripCostEUR:2,switchCostEUR:0,uncertaintyPct:.1,
+  signals:{expectedReturnPct:8,forecastConfidence:.8,riskScore:.2,momentumScore:.7,fundamentalScore:.6,liquidityScore:.8}};
+ const result=T.scoreOpportunity(input);
+ assert.equal(result.eligible,false);
+ assert.ok(result.vetoReasons.some(reason=>reason.includes('Instrumentenidentität fehlt')));
+});
