@@ -169,7 +169,7 @@ $dir=$resolvedCacheDir;
 $key=hash('sha256',$url);$cache=$dir.'/'.$key.'.json';
 $ttl=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com','stooq.com'],true)?3600:
     (in_array($host,['news.google.com','www.deutschlandfunk.de','www.tagesschau.de'],true)?600:900);
-function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=false): array {
+function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=false, ?int $expectedLastLimited=null): array {
     $path=$dir.'/yahoo-provider-quota.lock';
     if(is_link($path)) reply(503,'Yahoo-Quota-Sperre ist ungültig.');
     $handle=@fopen($path,'c+');
@@ -178,7 +178,9 @@ function yahooProviderQuota(string $dir, ?float $retryAfter=null, bool $reset=fa
     if(!flock($handle,LOCK_EX)){fclose($handle);reply(503,'Yahoo-Quota-Sperre kann nicht gesetzt werden.');}
     rewind($handle);$state=json_decode((string)stream_get_contents($handle),true);
     if(!is_array($state))$state=[];
-    if($reset){$state['until']=0;$state['strikes']=0;}
+    if($reset && $expectedLastLimited!==null
+        && (int)($state['last_limited']??0)===$expectedLastLimited
+        && (float)($state['until']??0)<=microtime(true)){$state['until']=0;$state['strikes']=0;}
     elseif($retryAfter!==null){
         $strikes=min(5,(int)($state['strikes']??0)+1);
         $pause=max(max(0,$retryAfter),min(1800,60*(2**($strikes-1))));
@@ -205,7 +207,8 @@ $now=microtime(true);$until=(float)($state['until']??0);
 if($until>$now)reply(429,'Anbieter pausiert bis '.gmdate('c',(int)ceil($until)).'. Cache und vorhandene Daten bleiben erhalten.',(int)ceil($until-$now));
 $isGdelt=$host==='api.gdeltproject.org';
 $isYahoo=in_array($host,['query1.finance.yahoo.com','query2.finance.yahoo.com'],true);
-if($isYahoo){$quota=yahooProviderQuota($dir);$quotaUntil=(float)($quota['until']??0);if($quotaUntil>$now)reply(429,'Yahoo-Providerlimit aktiv; gemeinsame Pause für alle Yahoo-Hosts und Symbole bis '.gmdate('c',(int)ceil($quotaUntil)).'.',(int)ceil($quotaUntil-$now));}
+$quotaLastLimited=0;
+if($isYahoo){$quota=yahooProviderQuota($dir);$quotaLastLimited=(int)($quota['last_limited']??0);$quotaUntil=(float)($quota['until']??0);if($quotaUntil>$now)reply(429,'Yahoo-Providerlimit aktiv; gemeinsame Pause für alle Yahoo-Hosts und Symbole bis '.gmdate('c',(int)ceil($quotaUntil)).'.',(int)ceil($quotaUntil-$now));}
 if($isGdelt&&$now-(float)($state['last']??0)<6)reply(429,'Zentrale GDELT-Abfragepause aktiv.',(int)ceil(6-($now-(float)$state['last'])));
 $state['last']=$now;remember($lock,$state);
 $body='';$headers=[];$tooLarge=false;$status=0;$ok=false;
@@ -235,7 +238,7 @@ if($limited){$retry=$headers['retry-after']??'';$seconds=is_numeric($retry)?(flo
 if($ok===false||$status!==200||$body===''){$state['until']=microtime(true)+30;remember($lock,$state);reply(502,$tooLarge?'Anbieterantwort überschreitet 20 MB.':'Quelle derzeit nicht abrufbar'.($status?' (HTTP '.$status.')':' (Verbindung/Zeitlimit)').'.',30);}
 if($isGdelt){$j=json_decode($body,true);if(!is_array($j)||!isset($j['articles'])||!is_array($j['articles'])){$state['until']=microtime(true)+60;remember($lock,$state);reply(502,'GDELT liefert keine gültige Artikelliste.',60);}}
 $type='text/plain; charset=utf-8';$trim=ltrim($body);if(str_starts_with($trim,'{')||str_starts_with($trim,'['))$type='application/json; charset=utf-8';elseif(str_starts_with($trim,'<')){if(preg_match('/<(?:!doctype\\s+html|html)\\b/i',$trim))reply(502,'Anbieter liefert HTML statt Daten.');$type='application/xml; charset=utf-8';}
-$state['until']=0;$state['strikes']=0;remember($lock,$state);if($isYahoo)yahooProviderQuota($dir,null,true);
+$state['until']=0;$state['strikes']=0;remember($lock,$state);if($isYahoo)yahooProviderQuota($dir,null,true,$quotaLastLimited);
 $data=['body'=>$body,'type'=>$type];$tmp=tempnam($dir,'write-');if($tmp!==false){chmod($tmp,0600);if(file_put_contents($tmp,json_encode($data,JSON_INVALID_UTF8_SUBSTITUTE))!==false)rename($tmp,$cache);else @unlink($tmp);}
 // Bounded cleanup of expired cache entries; locks are never removed.
 if(random_int(1,20)===1){$n=0;foreach(glob($dir.'/*.json')?:[] as $old){if(++$n>200)break;if(time()-(int)filemtime($old)>86400)@unlink($old);}}
