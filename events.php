@@ -21,6 +21,75 @@ final class QTEventError extends RuntimeException {
 }
 
 /**
+ * Checks an IP address against an IPv4/IPv6 CIDR without trusting textual prefix tricks.
+ */
+function qtEventsIpInCidr(string $ip, string $cidr): bool {
+    $parts = explode('/', trim($cidr), 2);
+    $address = @inet_pton($ip);
+    $network = @inet_pton($parts[0]);
+    if ($address === false || $network === false || strlen($address) !== strlen($network)) return false;
+    $bits = strlen($address) * 8;
+    $prefix = isset($parts[1]) && ctype_digit($parts[1]) ? (int)$parts[1] : ($bits);
+    if ($prefix < 0 || $prefix > $bits) return false;
+    $wholeBytes = intdiv($prefix, 8);
+    $remainingBits = $prefix % 8;
+    if (substr($address, 0, $wholeBytes) !== substr($network, 0, $wholeBytes)) return false;
+    if ($remainingBits === 0) return true;
+    $mask = (0xff << (8 - $remainingBits)) & 0xff;
+    return (ord($address[$wholeBytes]) & $mask) === (ord($network[$wholeBytes]) & $mask);
+}
+
+/**
+ * Resolves the client address behind a trusted private reverse proxy.
+ * The proxy must append the connecting client address to X-Forwarded-For.
+ * Public/untrusted REMOTE_ADDR values never cause forwarded headers to be trusted.
+ */
+function qtEventsClientIp(array $server): string {
+    $remote = $server['REMOTE_ADDR'] ?? '';
+    if (!is_string($remote) || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        throw new QTEventError('Client-IP für Ereignisrate fehlt oder ist ungültig; Fail-Closed.', 503);
+    }
+    $configured = getenv('QT_TRUSTED_PROXY_CIDRS');
+    $cidrs = $configured === false || trim($configured) === ''
+        ? ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10']
+        : preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($cidrs) || !$cidrs) throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+
+    $trustedRemote = false;
+    foreach ($cidrs as $cidr) {
+        if (!is_string($cidr) || !str_contains($cidr, '/')) {
+            throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
+        }
+        [$network, $prefix] = explode('/', $cidr, 2);
+        $packed = @inet_pton($network);
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+            throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
+        }
+        if (qtEventsIpInCidr($remote, $cidr)) $trustedRemote = true;
+    }
+    if (!$trustedRemote) return $remote;
+
+    $forwarded = $server['HTTP_X_FORWARDED_FOR'] ?? '';
+    if (!is_string($forwarded) || $forwarded === '' || strlen($forwarded) > 1024) {
+        throw new QTEventError('Client-IP hinter Trusted Proxy fehlt; Fail-Closed.', 503);
+    }
+    $chain = explode(',', $forwarded);
+    if (count($chain) > 10) throw new QTEventError('Trusted-Proxy-Kette ist zu lang.', 503);
+    foreach (array_reverse($chain) as $candidate) {
+        $candidate = trim($candidate);
+        if (filter_var($candidate, FILTER_VALIDATE_IP) === false) {
+            throw new QTEventError('Weitergeleitete Client-IP ist ungültig; Fail-Closed.', 503);
+        }
+        $trusted = false;
+        foreach ($cidrs as $cidr) {
+            if (qtEventsIpInCidr($candidate, $cidr)) { $trusted = true; break; }
+        }
+        if (!$trusted) return $candidate;
+    }
+    throw new QTEventError('Trusted-Proxy-Kette enthält keine verifizierbare Client-IP; Fail-Closed.', 503);
+}
+
+/**
  * Persistent per-client request limiter for computational Event Intelligence POST actions.
  * Uses REMOTE_ADDR only; forwarded headers are deliberately not trusted here.
  * Returns zero when admitted, otherwise the number of seconds until the fixed window resets.
@@ -978,7 +1047,7 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
         }
         // Rate-limit computational POST actions after origin validation and before reading the body.
         // REMOTE_ADDR is used intentionally; client-supplied X-Forwarded-For is not trusted.
-        $retryAfter = qtEventsConsumeRateLimit((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        $retryAfter = qtEventsConsumeRateLimit(qtEventsClientIp($_SERVER));
         if ($retryAfter > 0) {
             throw new QTEventError('Ereignis-API-Rate-Limit erreicht. Bitte nach Ablauf von Retry-After erneut versuchen.', 429, $retryAfter);
         }
