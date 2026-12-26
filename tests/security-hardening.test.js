@@ -151,6 +151,7 @@ test('State sync bounds stored-record reads and rejects symlinked lock files',()
 
 test('Relay diagnostics rate-limit state is private, bounded and fail-closed',()=>{
  assert.match(relay,/\$rateDir=sys_get_temp_dir\(\)\.\'\/qt-diagnostics-/);
+ assert.match(relay,/if\(!is_string\(\$requested\)\)/);
  assert.match(relay,/is_link\(\$ratePath\)/);
  assert.match(relay,/\$ratePermissions===false/);
  assert.match(relay,/stream_get_contents\(\$rateHandle,65537\)/);
