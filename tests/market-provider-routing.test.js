@@ -205,7 +205,7 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
 // Yahoo query1/query2 are one provider quota; a 429 on either host blocks both.
 {
  const start=html.indexOf('function providerCircuitKey(');
- const end=html.indexOf('\nlet gdeltLastRequest',start);
+ const end=html.indexOf('\nasync function fetchGdelt',start);
  assert.ok(start>=0&&end>start,'Yahoo circuit-key boundary exists');
  const context={circuit:new Map(),gdeltStore:()=>{},fault:(code,message)=>Object.assign(new Error(message),{code})};
  vm.runInNewContext(html.slice(start,end)+'\nthis.__key=providerCircuitKey;this.__limit=rateLimit;',context);
