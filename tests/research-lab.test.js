@@ -46,7 +46,8 @@ test('gepaarter Bootstrap liefert zentrierten Nulltest und reproduzierbare Grenz
 test('Research Lab preregisters the actual candidate set and verifies worker output',()=>{
  const lab=fs.readFileSync(path.join(__dirname,'..','research-lab.js'),'utf8');
  assert.match(lab,/protocol:'qt-research-shadow\/1\.1'/);
- assert.match(lab,/candidateCount:prereg\.candidateIds\.length/);
+ assert.match(lab,/candidateIds:input\.adaptive\.length\?candidateIds\.slice\(0,6\)\.concat\('adaptive',candidateIds\.slice\(6\)\):candidateIds/);
+ assert.match(lab,/worker\.postMessage\(input\)/);
  assert.match(lab,/result\.candidateCount!==rec\.prereg\?\.candidateIds\?\.length/);
  assert.match(lab,/JSON\.stringify\(result\.candidateIds\)!==JSON\.stringify\(rec\.prereg\?\.candidateIds\)/);
 
@@ -70,7 +71,7 @@ test('negative Holdout-Indizes werden fail-closed abgewiesen',()=>{
 
 test('Research Lab input digest covers the actual OOS input, not only preregistration metadata',()=>{
  const lab=fs.readFileSync(path.join(__dirname,'..','research-lab.js'),'utf8');
- assert.match(lab,/inputDigest:await digestSHA256\(JSON\.stringify\(input\)\)/);
+ assert.match(lab,/record\.inputDigest=await digestSHA256\(JSON\.stringify\(input\)\)/);
  assert.match(lab,/preregDigest:await digestSHA256\(JSON\.stringify\(prereg\)\)/);
  assert.match(lab,/preregDigest:rec\.preregDigest,inputDigest:rec\.inputDigest/);
 });
