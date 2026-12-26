@@ -635,7 +635,7 @@ final class QTEventEngine {
         $left=$rep[(int)floor(.025*($draws-1))];$right=$rep[(int)ceil(.975*($draws-1))];
         $extreme=0;foreach($rep as $r)if(abs($r-$estimate)>=abs($estimate))$extreme++;
         return ['n'=>$n,'block'=>$block,'draws'=>$draws,'mean_signed_net'=>$estimate,
-            'ci_95'=>[$left,$right],'p_two_sided'=>($extreme+1)/($draws+1),
+            'ci_95'=>[$left,$right],'null_exceedances'=>$extreme,'p_two_sided'=>min(1.0,2.0*($extreme+1)/($draws+1)),
             'reason'=>'Moving-Block-Bootstrap, zentrierte Referenz-Nullhypothese; abhängig von Blocklänge und Stichprobe.'];
     }
 
