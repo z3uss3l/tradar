@@ -161,5 +161,6 @@ test('Research Lab preserves malformed optional collections for recovery and rem
  await h.flush();
  h.context.window.__QT_RESEARCH_LAB__.render();
  assert.deepEqual(h.state.researchLab.invalidHypotheses,{legacy:'kept'});
- assert.deepEqual(Array.from(h.state.researchLab.hypotheses),[]);
+ assert.equal(Array.isArray(h.state.researchLab.hypotheses),true);
+ assert.equal(h.state.researchLab.hypotheses.length,4,'default hypotheses are seeded after recovery');
 });
