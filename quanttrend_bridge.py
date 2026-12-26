@@ -44,6 +44,8 @@ TTL_SECONDS = int(os.environ.get("QUANTTREND_BRIDGE_TTL", "3600"))
 MAX_STALE_SECONDS = int(os.environ.get("QUANTTREND_BRIDGE_MAX_STALE", str(7 * 86400)))
 DAILY_LIMIT = int(os.environ.get("QUANTTREND_BRIDGE_DAILY", "300"))
 MAX_BODY = 16 * 1024 * 1024
+MAX_CACHE_BYTES = 32 * 1024 * 1024
+MAX_QUOTA_BYTES = 64 * 1024
 ASSET_SYMBOLS = {
     "SPY": {"yahoo": "SPY", "stooq": "spy.us"},
     "QQQ": {"yahoo": "QQQ", "stooq": "qqq.us"},
@@ -338,6 +340,8 @@ def cache_load(key: str) -> dict[str, Any] | None:
     if path.is_symlink():
         return None
     try:
+        if path.stat().st_size > MAX_CACHE_BYTES:
+            return None
         record = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(record, dict) or record.get("schema") != 1:
             return None
@@ -410,6 +414,8 @@ def take_quota(provider: str) -> bool:
         raise BridgeError("Bridge-Providerkontingent darf kein symbolischer Link sein.")
     with _io_lock:
         try:
+            if path.exists() and path.stat().st_size > MAX_QUOTA_BYTES:
+                raise BridgeError("Bridge-Providerkontingent überschreitet die zulässige Dateigröße.")
             used = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(used, dict):
                 raise ValueError("invalid quota record")
