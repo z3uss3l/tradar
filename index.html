@@ -883,7 +883,8 @@ function backtest(b,ind,pred,cfg){
    else if(stopHit){exit=pos.side===1?Math.min(bar.open,stop):Math.max(bar.open,stop);
     why=takeHit?'Beide → Stop':(pos.trail&&((pos.side===1&&pos.dn>pos.entry)||(pos.side===-1&&pos.up<pos.entry))?'Trailing Stop':'Stop');}
    else if(takeHit){exit=take;why='Ziel';}
-   else if(i-pos.start+1>=cfg.h||i===end){exit=bar.close;why=i===end?'Testende':'Zeitablauf';}
+   else if(i-pos.start+1>=cfg.h){exit=bar.close;why='Zeitablauf';}
+   else if(i===end){exit=bar.close;why='Testende';}
    if(pos.side<0&&cfg.borrowApr>0){const fee=pos.qty*bar.close*cfg.borrowApr/cfg.annual;cash-=fee;pos.funding+=fee;}
    if(exit!==null){
     const adv=priorDollarVolume(b,i),impact=orderImpact(pos.qty*exit,adv,ind[Math.max(0,i-1)].atr/exit,cfg.impactY??0);
