@@ -83,7 +83,7 @@ for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XE
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
 // Non-priority assets use the same explicitly adjusted Twelve Data basis.
-vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes(\"SPY\");',context);
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const genericTwelve=context.__routes.find(r=>r.p==='twelve');
 assert.ok(genericTwelve,'Twelve Data route remains available for non-priority assets');
 assert.equal(genericTwelve.basis,'adjusted');
