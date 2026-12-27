@@ -1,10 +1,16 @@
-# QuantTrend 12.5.42
+# QuantTrend 12.5.43
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.42
+**Aktueller Main-Stand:** 12.5.43
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.43
+
+- Marktinstallationen werden jetzt erst nach erfolgreicher dauerhafter Speicherung als erfolgreich bestätigt.
+- Schlägt IndexedDB-/localStorage-Persistenz fehl, werden der vorherige Datensatz und das vorherige Ergebnis im Arbeitsspeicher wiederhergestellt; Live-Fetch-Marker und UI-Nebenwirkungen werden nicht vorzeitig committed.
+- Neue Regressionstests prüfen Rollback bei Schreibfehlern sowie erfolgreiche Speicherung und Ergebnisinvalidierung.
 
 ## Release 12.5.42
 
