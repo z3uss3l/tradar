@@ -38,7 +38,8 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 (async()=>{
  let c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
  const originalSet=c.state.sets.SPY,originalResult=c.state.results.SPY,originalParent=c.state.parents.SPY,originalHealth=c.state.marketHealth.SPY;
- await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ const rejectedBars=bars();rejectedBars[1].close=102.5;
+ await assert.rejects(c.runInstall(rejectedBars,'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
  assert.equal(c.state.sets.SPY,originalSet,'failed persistence restores the exact prior dataset object');
  assert.equal(c.state.results.SPY,originalResult,'failed persistence restores the prior model result');
  assert.equal(c.state.parents.SPY,originalParent,'failed persistence restores the prior training lineage');
