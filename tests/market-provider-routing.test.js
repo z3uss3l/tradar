@@ -118,12 +118,12 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 // The provider timezone used for pre-install validation must also reach install().
 {
  const start=html.indexOf('async function loadMarket(');
- const end=html.indexOf('\\nfunction ',start);
+ const end=html.indexOf('\nfunction ',start);
  assert.ok(start>=0&&end>start,'loadMarket function boundary exists');
  const loader=html.slice(start,end);
- assert.match(loader,/timezone=raw\\.__quanttrendTimezone\\|\\|marketTimezoneForAsset\\(asset\\)/,
+ assert.match(loader,/timezone=raw\.__quanttrendTimezone\|\|marketTimezoneForAsset\(asset\)/,
    'loadMarket resolves the timezone from provider metadata or the asset exchange');
- assert.match(loader,/install\\(raw,route\\.source,basis,!forceReplace,asset,timezone\\)/,
+ assert.match(loader,/install\(raw,route\.source,basis,!forceReplace,asset,timezone\)/,
    'the exact validated provider timezone is passed into install rather than reusing a stale stored timezone');
 }
 
