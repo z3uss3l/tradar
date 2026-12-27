@@ -11,6 +11,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 - Marktinstallationen werden jetzt erst nach erfolgreicher dauerhafter Speicherung als erfolgreich bestätigt.
 - Schlägt IndexedDB-/localStorage-Persistenz fehl, werden der vorherige Datensatz und das vorherige Ergebnis im Arbeitsspeicher wiederhergestellt; Live-Fetch-Marker und UI-Nebenwirkungen werden nicht vorzeitig committed.
 - Neue Regressionstests prüfen Rollback bei Schreibfehlern sowie erfolgreiche Speicherung und Ergebnisinvalidierung.
+- Die Mindesthistorie von 500 Bars für Prioritäts-ETFs wird innerhalb von `install()` vor jeder Zustandsänderung geprüft; ein verkürzter Datensatz kann weder persistiert werden noch bestehende Ergebnisse invalidieren.
 
 ## Release 12.5.42
 
