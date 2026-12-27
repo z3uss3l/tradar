@@ -1535,17 +1535,22 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const changed=!old||old.fingerprint!==fingerprint||old.source!==source||old.basis!==basis;
  const hadResult=Object.prototype.hasOwnProperty.call(state.results||{},asset);
  const previousResult=state.results?.[asset];
+ const hadParent=Object.prototype.hasOwnProperty.call(state.parents||{},asset);
+ const previousParent=state.parents?.[asset];
  const previousHealth=state.marketHealth?.[asset];
- // Stage the new dataset and its dependent-result invalidation together. If the
- // durable write fails, restore the exact previous in-memory references.
+ // Stage the new dataset and its dependent-result/lineage invalidation together.
+ // If the durable write fails, restore the exact previous in-memory references.
  state.sets[asset]=next;
  if(changed&&state.results)delete state.results[asset];
+ if(changed&&state.parents)delete state.parents[asset];
  try{
   await save();
  }catch(error){
   if(old)state.sets[asset]=old;else delete state.sets[asset];
   if(hadResult){state.results||={};state.results[asset]=previousResult;}
   else if(state.results)delete state.results[asset];
+  if(hadParent){state.parents||={};state.parents[asset]=previousParent;}
+  else if(state.parents)delete state.parents[asset];
   if(previousHealth)state.marketHealth[asset]=previousHealth;
   else if(state.marketHealth)delete state.marketHealth[asset];
   throw error;
