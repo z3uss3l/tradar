@@ -115,6 +115,18 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(alpha.incremental,true);
  assert.equal(new URL(alpha.url).searchParams.get('outputsize'),'compact','Alpha Vantage incremental refresh uses the latest compact window and merges it with the stored full history');
 }
+// The provider timezone used for pre-install validation must also reach install().
+{
+ const start=html.indexOf('async function loadMarket(');
+ const end=html.indexOf('\\nfunction ',start);
+ assert.ok(start>=0&&end>start,'loadMarket function boundary exists');
+ const loader=html.slice(start,end);
+ assert.match(loader,/timezone=raw\\.__quanttrendTimezone\\|\\|marketTimezoneForAsset\\(asset\\)/,
+   'loadMarket resolves the timezone from provider metadata or the asset exchange');
+ assert.match(loader,/install\\(raw,route\\.source,basis,!forceReplace,asset,timezone\\)/,
+   'the exact validated provider timezone is passed into install rather than reusing a stale stored timezone');
+}
+
 console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
 
 // Yahoo daily timestamps identify exchange-local midnight; converting them as UTC dates shifts XETRA bars.
