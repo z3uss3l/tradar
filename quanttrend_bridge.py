@@ -178,12 +178,19 @@ def validate_bars(rows: list[dict[str, Any]], as_of_date: date | None = None) ->
         bar = {"date": d.isoformat()}
         for key in ("open", "high", "low", "close"):
             bar[key] = finite_number(row.get(key), key)
-        volume = row.get("volume")
-        try:
-            volume = float(volume) if volume not in (None, "") and not isinstance(volume, bool) else None
-        except (TypeError, ValueError):
-            volume = None
-        bar["volume"] = volume if volume is not None and math.isfinite(volume) and volume >= 0 else None
+        raw_volume = row.get("volume")
+        if raw_volume is None or raw_volume == "":
+            bar["volume"] = None
+        else:
+            if isinstance(raw_volume, bool):
+                raise BridgeError(f"Ungültiges Volumen am {bar['date']}: boolescher Wert.")
+            try:
+                volume = float(raw_volume)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise BridgeError(f"Ungültiges Volumen am {bar['date']}: kein numerischer Wert.") from exc
+            if not math.isfinite(volume) or volume < 0:
+                raise BridgeError(f"Ungültiges Volumen am {bar['date']}: Wert muss endlich und nicht negativ sein.")
+            bar["volume"] = volume
         if bar["high"] < max(bar["open"], bar["close"], bar["low"]):
             raise BridgeError(f"OHLC-Inkonsistenz am {bar['date']}: High zu niedrig.")
         if bar["low"] > min(bar["open"], bar["close"], bar["high"]):
