@@ -344,5 +344,33 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertFalse(B.allowed_origin("null"))
 
 
+    def test_invalid_present_volume_fails_closed_but_missing_volume_remains_unknown(self):
+        day = (date.today() - timedelta(days=5)).isoformat()
+        base = {"date": day, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5}
+        for invalid in (-1, "NaN", "Infinity", "not-a-number", True):
+            with self.subTest(volume=invalid):
+                with self.assertRaisesRegex(B.BridgeError, "Ungültiges Volumen"):
+                    B.validate_bars([{**base, "volume": invalid}])
+        for missing in (None, ""):
+            with self.subTest(volume=missing):
+                parsed = B.validate_bars([{**base, "volume": missing},
+                                          {**base, "date": (date.today() - timedelta(days=4)).isoformat(), "volume": missing}])
+                self.assertEqual([row["volume"] for row in parsed], [None, None])
+        valid = B.validate_bars([{**base, "volume": 0},
+                                 {**base, "date": (date.today() - timedelta(days=4)).isoformat(), "volume": "1250"}])
+        self.assertEqual([row["volume"] for row in valid], [0.0, 1250.0])
+
+    def test_provider_volume_corruption_is_not_silently_downgraded_to_missing(self):
+        day = (date.today() - timedelta(days=5)).isoformat()
+        payload = {"chart": {"result": [{
+            "meta": {"exchangeTimezoneName": "UTC"},
+            "timestamp": [int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())],
+            "indicators": {"quote": [{"open": [100], "high": [101], "low": [99],
+                                       "close": [100], "volume": [-100]}]}
+        }]}}
+        with mock.patch.object(B, "fetch_url", return_value=json.dumps(payload).encode("utf-8")):
+            with self.assertRaisesRegex(B.BridgeError, "Ungültiges Volumen"):
+                B.yahoo_bars("SPY", False)
+
 if __name__ == "__main__":
     unittest.main()
