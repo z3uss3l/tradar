@@ -1527,6 +1527,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
   valid=validateBars([...map.values()],effectiveTimezone);
   valid.excluded+=excluded;
  }
+ if(ETF_PRIORITY.includes(asset)&&valid.bars.length<500)throw Error('Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; Installation mit '+valid.bars.length+' Bars wird vor der Zustandsänderung abgewiesen.');
  const fingerprint=await hashData(valid.bars);
  const next={
   ...valid,source,basis,timezone:effectiveTimezone,fingerprint,
