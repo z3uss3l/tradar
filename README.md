@@ -1,10 +1,16 @@
-# QuantTrend 12.5.41
+# QuantTrend 12.5.42
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.41
+**Aktueller Main-Stand:** 12.5.42
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.42
+
+- Der Marktanbieter-Import übergibt die bereits validierte Börsen-Zeitzone jetzt auch an die Installation.
+- Ein alter Zeitzonenwert eines gespeicherten oder importierten Datensatzes kann dadurch neue Provider-Bars nicht mehr mit einer abweichenden Tagesgrenze erneut validieren.
+- Regressionstest sichert die durchgängige Weitergabe der Provider-Zeitzone vom Abruf bis zur Installation.
 
 ## Release 12.5.41
 
