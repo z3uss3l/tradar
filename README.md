@@ -1,10 +1,16 @@
-# QuantTrend 12.5.40
+# QuantTrend 12.5.41
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.40
+**Aktueller Main-Stand:** 12.5.41
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.41
+
+- Die lokale Market-Bridge verwirft jetzt vorhandene, aber ungültige Volumenwerte statt sie stillschweigend als fehlendes Volumen umzudeuten.
+- Ausschließlich tatsächlich fehlende Volumenangaben bleiben `null`; gültige Null- und positive Volumenwerte bleiben erhalten.
+- Regressionstests decken negative, nicht endliche, nicht numerische und boolesche Volumenwerte sowie legitime fehlende Werte ab.
 
 ## Release 12.5.40
 
