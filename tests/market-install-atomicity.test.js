@@ -14,14 +14,14 @@ const bars=()=>[
  {date:'2026-12-21',open:100,high:102,low:99,close:101,volume:1000},
  {date:'2026-12-22',open:101,high:103,low:100,close:102,volume:1200}
 ];
-const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},parent={trainedAt:'2026-12-22'},health={mode:'loading',attempts:[]}}={})=>{
+const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},parent={trainedAt:'2026-12-22'},health={mode:'loading',attempts:[]},asset='SPY',priority=[]}={})=>{
  const oldBars=bars(),oldFingerprint='old-fingerprint';
  const oldSet={bars:oldBars,source:'Yahoo Finance',basis:'adjusted',timezone:'America/New_York',fingerprint:oldFingerprint,fetchedAt:'2026-12-22T12:00:00.000Z'};
- const state={asset:'SPY',sets:{SPY:oldSet},results:{SPY:result},parents:{SPY:parent},marketHealth:{SPY:health}};
+ const state={asset,sets:{[asset]:oldSet},results:{[asset]:result},parents:{[asset]:parent},marketHealth:{[asset]:health}};
  const effects=[];
  const context={
-  state,ASSETS:{SPY:['SPDR S&P 500','etf','USD']},
-  sessionMarketFetches:new Map([['SPY','confirmed-live-fetch']]),
+  state,ASSETS:{[asset]:['Test Asset','etf','USD']},ETF_PRIORITY:priority,
+  sessionMarketFetches:new Map([[asset,'confirmed-live-fetch']]),
   marketTimezoneForAsset:()=> 'UTC',
   validateBars:rows=>({bars:rows.map(row=>({...row})).sort((a,b)=>a.date.localeCompare(b.date)),excluded:0}),
   hashData:async rows=>JSON.stringify(rows)===JSON.stringify(oldBars)?oldFingerprint:'sha256-'+JSON.stringify(rows).length,
@@ -62,5 +62,14 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'changed market data invalidates the dependent model result');
  assert.equal(Object.hasOwn(c.state.parents,'SPY'),false,'changed market data invalidates the dependent training lineage');
  assert.ok(c.effects.some(effect=>effect[0]==='render'),'successful install updates the active UI after persistence');
- console.log('Market installation atomicity, rollback and lineage invalidation: passed');
+
+ let saves=0;
+ c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
+ const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
+ await assert.rejects(c.runInstall(bars(),'Twelve Data','adjusted',false,'EUNL.DE','UTC'),/mindestens 500 abgeschlossene Bars/);
+ assert.equal(c.state.sets['EUNL.DE'],prioritySet,'an under-length priority-ETF response cannot replace the existing dataset');
+ assert.equal(c.state.results['EUNL.DE'],priorityResult,'a rejected priority history cannot invalidate model results');
+ assert.equal(c.state.parents['EUNL.DE'],priorityParent,'a rejected priority history cannot invalidate training lineage');
+ assert.equal(saves,0,'a rejected priority history is stopped before persistence');
+ console.log('Market installation atomicity, rollback, lineage invalidation and priority-history guard: passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
