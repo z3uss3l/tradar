@@ -20,7 +20,7 @@ const get=id=>{
 };
 const context={state:{asset:'SPY',settings:{alphaTier:'premium'}},$:get,save:()=>{}};
 vm.createContext(context);
-vm.runInContext(applySource+'\n'+saveSource+'\\nthis.applySettings=applySettings;this.settingsSave=settingsSave;',context);
+vm.runInContext(applySource+'\n'+saveSource+'\nthis.applySettings=applySettings;this.settingsSave=settingsSave;',context);
 
 context.applySettings();
 assert.equal(get('alphaTier').value,'premium','saved Alpha Vantage tier is restored to the selector');
