@@ -258,3 +258,20 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  assert.equal(context.__canReplace({basis:'adjusted'},'unknown'),false);
  assert.equal(context.__canReplace({basis:'raw'},'unknown'),true);
 }
+
+
+// German-listed ETFs are supported by Twelve Data and must show missing-key guidance.
+{
+ const start=html.indexOf('function marketAccessHints()');
+ const end=html.indexOf('\\nfunction renderDataPreflight',start);
+ assert.ok(start>=0&&end>start,'market access hint function boundary exists');
+ const elements={provider:{value:'auto'},symbol:{value:''},fallbacks:{checked:true}};
+ const context={state:{asset:'EUNL.DE'},ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],GOLD:['Gold','future','USD']},ETF_META:{'EUNL.DE':{}},$:id=>elements[id],keyFor:()=>''};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.hints=marketAccessHints;',context);
+ const hints=context.hints().join(' ');
+ assert.match(hints,/Twelve Data/,'German ETF shows missing Twelve Data key guidance');
+ assert.match(hints,/Alpha Vantage/,'German ETF shows missing Alpha Vantage key guidance');
+ context.state.asset='GOLD';
+ context.ETF_META={};
+ assert.deepEqual(Array.from(context.hints()),[],'unsupported futures do not show irrelevant API-key guidance');
+}
