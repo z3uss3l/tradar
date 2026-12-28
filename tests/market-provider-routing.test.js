@@ -275,10 +275,11 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  const context={localStorage,Date,JSON,Object,Array,Number,Math,String,fault:(code,message)=>Object.assign(new Error(message),{code})};
  vm.runInNewContext(html.slice(start,end)+'\nthis.reserve=reserveFreeProviderRequest;',context);
  const now=Date.parse('2026-12-28T00:00:00Z');
- for(let i=0;i<20;i++)context.reserve('alpha','alpha-key',now+i*15000);
- assert.throws(()=>context.reserve('alpha','alpha-key',now+20*15000),/Tagesbudget/,'Alpha Vantage local budget stops before the documented 25/day cap');
- assert.throws(()=>context.reserve('alpha','alpha-key',now+86400000-1),/Tagesbudget/,'Alpha Vantage uses a rolling 24-hour safety window');
- assert.equal(context.reserve('alpha','different-alpha-key',now).dailyUsed,1,'quota counters are isolated by API key');
+ const alphaNow=Date.parse('2026-12-28T23:57:00Z');
+ for(let i=0;i<20;i++)context.reserve('alpha','alpha-key',alphaNow+i*15000);
+ assert.throws(()=>context.reserve('alpha','alpha-key',alphaNow+5*60000),/Tagesbudget/,'Alpha Vantage rolling 24-hour budget remains enforced across UTC midnight');
+ assert.throws(()=>context.reserve('alpha','alpha-key',alphaNow+86400000-1),/Tagesbudget/,'Alpha Vantage uses a rolling 24-hour safety window');
+ assert.equal(context.reserve('alpha','different-alpha-key',alphaNow).dailyUsed,1,'quota counters are isolated by API key');
  const fresh=new Map(),storage2={getItem:k=>fresh.get(k)||null,setItem:(k,v)=>fresh.set(k,v)};
  const c2={...context,localStorage:storage2};
  vm.runInNewContext(html.slice(start,end)+'\nthis.reserve=reserveFreeProviderRequest;',c2);
