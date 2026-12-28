@@ -299,5 +299,8 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.match(html.slice(applyStart,applyEnd),/alphaKey.*twelveKey/,'applySettings restores both API keys');
  assert.match(html,/delete backupState\.settings\.alphaKey;delete backupState\.settings\.twelveKey/,'portable backup excludes both API keys');
  assert.match(html,/localApiKeys=.*alphaKey.*twelveKey/,'backup restore preserves the locally stored API keys');
+ const syncStart=html.indexOf('async function syncToServer()'),syncEnd=html.indexOf('\nfunction bindServerSync',syncStart);
+ assert.ok(syncStart>=0&&syncEnd>syncStart,'server sync function exists');
+ assert.match(html.slice(syncStart,syncEnd),/const syncState=structuredClone\(state\);if\(syncState\.settings\)\{delete syncState\.settings\.alphaKey;delete syncState\.settings\.twelveKey;\}/,'server sync excludes both local API keys');
  assert.doesNotMatch(html,/id="alphaTier"|Premium|premium/i,'UI and routing contain no paid-tier selection');
 }
