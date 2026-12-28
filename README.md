@@ -1,19 +1,22 @@
-# QuantTrend 12.5.45
+# QuantTrend 12.5.46
 
-## 12.5.45
+## 12.5.46
+- QuantTrend uses free API access only. Removed Alpha Vantage Premium selection, persistence, adjusted-history endpoint and all paid-tier routing.
+- Alpha Vantage is restricted to `TIME_SERIES_DAILY` with `outputsize=compact`; its raw history is not used as an automatic fallback for priority ETFs requiring at least 500 bars.
+- Legacy saved `alphaTier` values are ignored and are not written back. API keys remain session-only and are never exported.
+- Preserved the existing free Twelve Data, Yahoo Finance, Stooq and Binance routes and their source-integrity checks.
 - Fixed provider-access diagnostics for German-listed ETFs: missing Twelve Data and Alpha Vantage keys are now surfaced when those providers are eligible.
 
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.45
+**Aktueller Main-Stand:** 12.5.46
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
 ## Release 12.5.44
 
-- Die Auswahl Alpha Vantage Free/Premium wird als nicht geheime Provider-Einstellung dauerhaft gespeichert und nach dem Laden des Arbeitsstands wiederhergestellt.
-- Änderungen am Alpha-Vantage-Zugang aktualisieren unmittelbar die Provider-Hinweise; API-Schlüssel selbst bleiben weiterhin ausschließlich sitzungsgebunden und werden nicht exportiert.
+- In diesem Zwischenstand wurde eine Alpha-Vantage-Free/Premium-Auswahl eingeführt. Sie wurde in 12.5.46 vollständig entfernt, da QuantTrend ausschließlich kostenlose API-Zugänge verwenden darf.
 
 ## Release 12.5.43
 
