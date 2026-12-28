@@ -16,7 +16,6 @@ const elements={
   fallbacks:{checked:true},
   twelveKey:{value:'test-twelve-key'},
   alphaKey:{value:'test-alpha-key'},
-  alphaTier:{value:'free'}
 };
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
@@ -47,18 +46,14 @@ assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available when explic
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
 assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
-elements.alphaTier.value='premium';
-elements.provider.value='auto';
-vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
-const premiumAuto=context.__routes.filter(r=>r.p==='alpha');
-assert.equal(premiumAuto.length,1,'An explicitly selected Alpha Vantage Premium tier becomes eligible for priority ETF fallback');
-assert.equal(new URL(premiumAuto[0].url).searchParams.get('function'),'TIME_SERIES_DAILY_ADJUSTED');
-assert.equal(new URL(premiumAuto[0].url).searchParams.get('outputsize'),'full');
-assert.equal(premiumAuto[0].basis,'adjusted');
 elements.provider.value='alpha';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
-assert.equal(context.__routes.find(r=>r.p==='alpha').basis,'adjusted');
-elements.alphaTier.value='free';
+const explicitFree=context.__routes.filter(r=>r.p==='alpha');
+assert.equal(explicitFree.length,1,'Explicit Alpha Vantage uses the free endpoint only');
+assert.equal(new URL(explicitFree[0].url).searchParams.get('function'),'TIME_SERIES_DAILY');
+assert.equal(new URL(explicitFree[0].url).searchParams.get('outputsize'),'compact');
+assert.equal(explicitFree[0].basis,'raw');
+assert.doesNotMatch(routeSource,/alphaTier|alphaPremium|TIME_SERIES_DAILY_ADJUSTED|Premium/,'provider routing has no paid-tier path');
 elements.provider.value='auto';
 assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
   'Twelve Data first tries the exchange symbol');
@@ -111,7 +106,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
  assert.equal(new URL(twelve.url).searchParams.get('adjust'),'all');
  assert.equal(new URL(twelve.url).searchParams.has('outputsize'),false,'Twelve Data incremental date-bounded requests omit outputsize so it cannot truncate the requested interval');
- const alpha=context.__incremental({p:'alpha',url:'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY_ADJUSTED&symbol=EUNL.DEX&outputsize=full&apikey=test'},last);
+ const alpha=context.__incremental({p:'alpha',url:'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=EUNL.DEX&outputsize=compact&apikey=test'},last);
  assert.equal(alpha.incremental,true);
  assert.equal(new URL(alpha.url).searchParams.get('outputsize'),'compact','Alpha Vantage incremental refresh uses the latest compact window and merges it with the stored full history');
 }
@@ -190,27 +185,24 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
 }
 
 
-// Alpha Vantage Premium OHLC is adjusted from the provider's adjusted-close factor; Free data stays raw.
-
+// Alpha Vantage is restricted to the free, raw compact endpoint.
 {
  const start=html.indexOf('function alphaBars(');
  const end=html.indexOf('function binanceBars(',start);
- assert.ok(start>=0&&end>start,'Alpha Vantage parser exists');
+ assert.ok(start>=0&&end>start,'Alpha Vantage free parser exists');
  const context={Object,Number,Error};
- vm.runInNewContext(html.slice(start,end)+'\nthis.parse=alphaBars;',context);
- const adjusted=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. adjusted close':'95','6. volume':'1000','7. dividend amount':'0.5','8. split coefficient':'1.0'}}},true);
- assert.equal(adjusted.__quanttrendBasis,'adjusted');
- assert.equal(adjusted[0].open,95);
- assert.equal(adjusted[0].high,104.5);
- assert.equal(adjusted[0].low,85.5);
- assert.equal(adjusted[0].close,95);
- assert.equal(adjusted[0].volume,1000);
- const raw=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},false);
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.parse=alphaBars;',context);
+ const raw=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}});
  assert.equal(raw.__quanttrendBasis,'raw');
+ assert.equal(raw[0].open,100);
+ assert.equal(raw[0].high,110);
+ assert.equal(raw[0].low,90);
  assert.equal(raw[0].close,100);
- const missingVolume=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. adjusted close':'95','6. volume':undefined}}},true);
+ assert.equal(raw[0].volume,1000);
+ const missingVolume=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100'}}});
  assert.equal(missingVolume[0].volume,null,'missing provider volume remains unknown instead of becoming NaN');
- assert.throws(()=>context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},true),/keine vollständigen Adjusted-Close-Werte/);
+ assert.throws(()=>context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'0','5. volume':'1000'}}}),/OHLC ist ungültig/);
+ assert.doesNotMatch(html,/TIME_SERIES_DAILY_ADJUSTED|Premium|alphaTier/,'application exposes no paid Alpha Vantage tier');
 }
 
 
