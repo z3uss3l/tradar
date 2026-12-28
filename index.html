@@ -2375,7 +2375,7 @@ function reserveFreeProviderRequest(provider,key,now=Date.now()){
  let ledger;
  try{const raw=localStorage.getItem(storageName);ledger=raw?JSON.parse(raw):{};}catch(error){throw fault('QUOTA_STORAGE','Lokaler Kontingentspeicher nicht lesbar; API-Abruf aus Sicherheitsgründen gesperrt.');}
  if(!ledger||typeof ledger!=='object'||Array.isArray(ledger))throw fault('QUOTA_STORAGE','Lokaler Kontingentspeicher ist beschädigt; API-Abruf gesperrt.');
- const prior=ledger[id],entry=prior?.day===day?prior:{day,daily:0,dailyRequests:[],requests:[]};
+ const prior=ledger[id],entry=prior?{...prior,day,daily:prior.day===day?prior.daily:0}:{day,daily:0,dailyRequests:[],requests:[]};
  if(!Number.isSafeInteger(entry.daily)||entry.daily<0||!Array.isArray(entry.dailyRequests)||!Array.isArray(entry.requests)||entry.dailyRequests.some(t=>!Number.isFinite(t))||entry.requests.some(t=>!Number.isFinite(t)))throw fault('QUOTA_STORAGE','Lokaler Kontingentszähler ist ungültig; API-Abruf gesperrt.');
  entry.requests=entry.requests.filter(t=>t>now-60000&&t<=now);
  entry.dailyRequests=provider==='alpha'?entry.dailyRequests.filter(t=>t>now-86400000&&t<=now):entry.dailyRequests;
