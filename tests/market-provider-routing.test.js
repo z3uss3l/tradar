@@ -15,8 +15,7 @@ const elements={
   symbol:{value:''},
   fallbacks:{checked:true},
   twelveKey:{value:'test-twelve-key'},
-  alphaKey:{value:'test-alpha-key'},
-  alphaTier:{value:'free'}
+  alphaKey:{value:'test-alpha-key'}
 };
 const context={
   ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
@@ -39,33 +38,24 @@ const alpha=routes.filter(r=>r.p==='alpha');
 const twelve=routes.filter(r=>r.p==='twelve');
 assert.equal(alpha.length,0,'Alpha Vantage compact history is excluded from automatic priority-ETF routing because 100 bars cannot satisfy the 500-bar gate');
 assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
-assert.equal(twelve.length,2,'Twelve Data tries both exchange symbol and ISIN for German ETF');
+assert.equal(twelve.length,1,'Twelve Data Basic uses only the exchange symbol; no paid ISIN add-on fallback');
 elements.provider.value='alpha';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
+elements.provider.value='alpha';
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
-assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available when explicitly selected');
+assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available for non-priority assets on the free tier');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
 assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
-elements.alphaTier.value='premium';
-elements.provider.value='auto';
-vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
-const premiumAuto=context.__routes.filter(r=>r.p==='alpha');
-assert.equal(premiumAuto.length,1,'An explicitly selected Alpha Vantage Premium tier becomes eligible for priority ETF fallback');
-assert.equal(new URL(premiumAuto[0].url).searchParams.get('function'),'TIME_SERIES_DAILY_ADJUSTED');
-assert.equal(new URL(premiumAuto[0].url).searchParams.get('outputsize'),'full');
-assert.equal(premiumAuto[0].basis,'adjusted');
 elements.provider.value='alpha';
-vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes(\"EUNL.DE\");',context);
-assert.equal(context.__routes.find(r=>r.p==='alpha').basis,'adjusted');
-elements.alphaTier.value='free';
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('function'),'TIME_SERIES_DAILY','Alpha Vantage only uses the free daily endpoint');
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Alpha Vantage only requests compact free history');
+assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
+assert.doesNotMatch(html,/alphaTier|Premium|premium/i,'No paid-tier selector or premium routing remains');
 elements.provider.value='auto';
 assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
   'Twelve Data first tries the exchange symbol');
-assert.equal(new URL(twelve[1].url).searchParams.get('symbol'),'IE00B4L5Y983',
-  'Twelve Data uses the documented symbol parameter for the optional ISIN-access fallback');
-assert.equal(new URL(twelve[1].url).searchParams.has('isin'),false,
-  'Twelve Data does not send an unsupported standalone isin query parameter');
 assert.equal(new URL(twelve[0].url).searchParams.get('adjust'),'all','Twelve Data explicitly adjusts daily OHLC for splits and dividends');
 assert.equal(twelve[0].basis,'adjusted','Twelve Data adjust=all is represented as adjusted price basis');
 assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
@@ -74,12 +64,10 @@ assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA li
 for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XETR'],['IQQE.DE','IQQE','XETR']]){
   vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
   const twelveRoutes=context.__routes.filter(r=>r.p==='twelve');
-  assert.equal(twelveRoutes.length,2,'Twelve Data has symbol and ISIN fallback routes for '+asset);
-  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('symbol'),symbol,asset+' first uses its exchange symbol');
+  assert.equal(twelveRoutes.length,1,'Twelve Data Basic has only the exchange-symbol route for '+asset);
+  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('symbol'),symbol,asset+' uses its exchange symbol');
   assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
-  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('symbol'),context.ETF_META[asset].isin,asset+' second route uses the symbol parameter for the ISIN-access fallback');
-  assert.equal(new URL(twelveRoutes[1].url).searchParams.has('mic_code'),false,asset+' ISIN route remains unconstrained by a potentially mismatched MIC');
-  assert.equal(new URL(twelveRoutes[1].url).searchParams.get('adjust'),'all',asset+' ISIN fallback also requests dividend and split adjustment');
+  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('adjust'),'all',asset+' requests split and dividend adjustment within the Basic endpoint');
 }
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
 // Non-priority assets use the same explicitly adjusted Twelve Data basis.
@@ -127,7 +115,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
    'the exact validated provider timezone is passed into install rather than reusing a stale stored timezone');
 }
 
-console.log('Market provider routing: priority ETFs skip impossible Alpha compact history; Twelve Data uses MIC symbol and documented symbol-parameter ISIN fallback; keyless Yahoo/Stooq preserved');
+console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid ISIN fallback removed; keyless Yahoo/Stooq preserved');
 
 // Yahoo daily timestamps identify exchange-local midnight; converting them as UTC dates shifts XETRA bars.
 {
@@ -274,4 +262,42 @@ console.log('Market provider routing: priority ETFs skip impossible Alpha compac
  context.state.asset='GOLD';
  context.ETF_META={};
  assert.deepEqual(Array.from(context.hints()),[],'unsupported futures do not show irrelevant API-key guidance');
+}
+
+
+// Free API quota reservations are persistent, per-key, conservative, and fail closed.
+{
+ const start=html.indexOf('const FREE_PROVIDER_QUOTAS=');
+ const end=html.indexOf('async function reserveProviderRequest(',start);
+ assert.ok(start>=0&&end>start,'free-provider quota helper boundaries exist');
+ const store=new Map();
+ const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
+ const context={localStorage,Date,JSON,Object,Array,Number,Math,String,fault:(code,message)=>Object.assign(new Error(message),{code})};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.reserve=reserveFreeProviderRequest;',context);
+ const now=Date.parse('2026-12-28T00:00:00Z');
+ for(let i=0;i<20;i++)context.reserve('alpha','alpha-key',now+i*15000);
+ assert.throws(()=>context.reserve('alpha','alpha-key',now+20*15000),/Tagesbudget/,'Alpha Vantage local budget stops before the documented 25/day cap');
+ assert.throws(()=>context.reserve('alpha','alpha-key',now+86400000-1),/Tagesbudget/,'Alpha Vantage uses a rolling 24-hour safety window');
+ assert.equal(context.reserve('alpha','different-alpha-key',now).dailyUsed,1,'quota counters are isolated by API key');
+ const fresh=new Map(),storage2={getItem:k=>fresh.get(k)||null,setItem:(k,v)=>fresh.set(k,v)};
+ const c2={...context,localStorage:storage2};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.reserve=reserveFreeProviderRequest;',c2);
+ for(let i=0;i<7;i++)c2.reserve('twelve','twelve-key',now);
+ assert.throws(()=>c2.reserve('twelve','twelve-key',now),/pro Minute/,'Twelve Data stops at seven requests per minute, below the Basic limit of eight');
+ for(let i=0;i<700;i++)c2.reserve('twelve','twelve-daily-key',now+i*60000);
+ assert.throws(()=>c2.reserve('twelve','twelve-daily-key',now+700*60000),/Tagesbudget/,'Twelve Data stops at 700 daily credits, below the Basic limit of 800');
+ assert.match(html,/await reserveProviderRequest\('alpha'/,'Alpha requests reserve quota before network dispatch');
+ assert.match(html,/await reserveProviderRequest\('twelve'/,'Twelve Data requests reserve quota before network dispatch');
+}
+
+// API keys persist in local settings, survive backup restore, and never enter portable backups.
+{
+ const saveStart=html.indexOf('function settingsSave()'),saveEnd=html.indexOf('\nfunction validateTrainingEngineSource',saveStart);
+ const applyStart=html.indexOf('function applySettings()'),applyEnd=html.indexOf('\nfunction bind()',applyStart);
+ assert.ok(saveStart>=0&&saveEnd>saveStart&&applyStart>=0&&applyEnd>applyStart,'settings persistence functions exist');
+ assert.match(html.slice(saveStart,saveEnd),/alphaKey.*twelveKey/,'settingsSave persists both API keys');
+ assert.match(html.slice(applyStart,applyEnd),/alphaKey.*twelveKey/,'applySettings restores both API keys');
+ assert.match(html,/delete backupState\.settings\.alphaKey;delete backupState\.settings\.twelveKey/,'portable backup excludes both API keys');
+ assert.match(html,/localApiKeys=.*alphaKey.*twelveKey/,'backup restore preserves the locally stored API keys');
+ assert.doesNotMatch(html,/id="alphaTier"|Premium|premium/i,'UI and routing contain no paid-tier selection');
 }
