@@ -41,11 +41,11 @@ assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindeste
 assert.equal(twelve.length,1,'Twelve Data Basic uses only the exchange symbol; no paid ISIN add-on fallback');
 elements.provider.value='alpha';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
-elements.provider.value='alpha';
+assert.equal(context.__routes.filter(r=>r.p==='alpha').length,0,'Priority ETFs do not use Alpha compact history even when selected explicitly');
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
 assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available for non-priority assets on the free tier');
-assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'EUNL.DEX','Explicit Alpha Vantage uses the XETRA ticker suffix');
+assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'SPY','Explicit Alpha Vantage uses the requested non-priority ticker');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
 assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
 elements.provider.value='alpha';
