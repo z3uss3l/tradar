@@ -2,7 +2,7 @@
 
 ## 12.5.46
 - Free-only provider access: Alpha Vantage and Twelve Data API keys persist locally in the browser; portable backups omit credentials.
-- Added conservative per-key quota reservations (Alpha Vantage: 20 rolling 24-hour calls and 4/minute; Twelve Data Basic: 700/UTC-day credits and 7/minute). Failed/retried attempts count toward the local safety budget.
+- Added conservative per-key quota reservations (Alpha Vantage: 20 rolling 24-hour calls and 4/minute; Twelve Data Basic: 700/UTC-day credits and 7/minute). Failed/retried attempts count toward the local safety budget. Clearing browser site data also clears local keys and counters; usage from other apps/devices is not visible.
 - Removed paid-tier routing and Twelve Data ISIN/add-on fallback. Free Alpha Vantage compact history remains unavailable for priority ETFs requiring at least 500 bars.
 
 
