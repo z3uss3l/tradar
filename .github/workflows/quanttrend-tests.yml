@@ -53,6 +53,8 @@ jobs:
         run: node tests/market-backup-freshness.test.js
       - name: Market installation atomicity tests
         run: node tests/market-install-atomicity.test.js
+      - name: Provider configuration persistence tests
+        run: node tests/provider-config-persistence.test.js
       - name: Dependency diagnostics tests
         run: node tests/qt12_dependency_tests.js
       - name: Priority diagnostics tests
