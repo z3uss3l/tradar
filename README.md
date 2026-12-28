@@ -1,10 +1,15 @@
-# QuantTrend 12.5.43
+# QuantTrend 12.5.44
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.43
+**Aktueller Main-Stand:** 12.5.44
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
+
+## Release 12.5.44
+
+- Die Auswahl Alpha Vantage Free/Premium wird als nicht geheime Provider-Einstellung dauerhaft gespeichert und nach dem Laden des Arbeitsstands wiederhergestellt.
+- Änderungen am Alpha-Vantage-Zugang aktualisieren unmittelbar die Provider-Hinweise; API-Schlüssel selbst bleiben weiterhin ausschließlich sitzungsgebunden und werden nicht exportiert.
 
 ## Release 12.5.43
 
