@@ -285,10 +285,14 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  vm.runInNewContext(html.slice(start,end)+'\nthis.reserve=reserveFreeProviderRequest;',c2);
  for(let i=0;i<7;i++)c2.reserve('twelve','twelve-key',now);
  assert.throws(()=>c2.reserve('twelve','twelve-key',now),/pro Minute/,'Twelve Data stops at seven requests per minute, below the Basic limit of eight');
+ const batch=c2.reserve('twelve','twelve-batch-key',now,3);
+ assert.equal(batch.minuteUsed,3,'Twelve Data multi-symbol calls reserve one credit per requested symbol');
+ assert.equal(batch.dailyUsed,3,'Twelve Data daily usage counts per-symbol credits, not HTTP requests');
+ assert.throws(()=>c2.reserve('twelve','twelve-batch-key',now,6),/pro Minute/,'Multi-symbol calls cannot exceed the remaining per-minute credit budget');
  for(let i=0;i<700;i++)c2.reserve('twelve','twelve-daily-key',now+i*60000);
  assert.throws(()=>c2.reserve('twelve','twelve-daily-key',now+700*60000),/Tagesbudget/,'Twelve Data stops at 700 daily credits, below the Basic limit of 800');
  assert.match(html,/await reserveProviderRequest\('alpha'/,'Alpha requests reserve quota before network dispatch');
- assert.match(html,/await reserveProviderRequest\('twelve'/,'Twelve Data requests reserve quota before network dispatch');
+ assert.match(html,/await reserveProviderRequest\('twelve',[\s\S]{0,180}Math\.max\(1,symbolCount\)/,'Twelve Data reserves credits for every requested symbol before network dispatch');
 }
 
 // API keys persist in local settings, survive backup restore, and never enter portable backups.
