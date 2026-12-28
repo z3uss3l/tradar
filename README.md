@@ -1,4 +1,8 @@
-# QuantTrend 12.5.44
+# QuantTrend 12.5.45
+
+## 12.5.45
+- Fixed provider-access diagnostics for German-listed ETFs: missing Twelve Data and Alpha Vantage keys are now surfaced when those providers are eligible.
+
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
