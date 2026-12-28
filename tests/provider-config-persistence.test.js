@@ -15,23 +15,32 @@ const applySource=html.slice(applyStart,applyEnd);
 const saveSource=html.slice(saveStart,saveEnd);
 const elements=new Map();
 const get=id=>{
- if(!elements.has(id))elements.set(id,{id,value:id==='alphaTier'?'premium':'0.5',checked:false,tagName:'INPUT',defaultValue:'0.5',defaultChecked:false,options:[]});
+ if(!elements.has(id))elements.set(id,{id,value:'0.5',checked:false,tagName:'INPUT',defaultValue:'0.5',defaultChecked:false,options:[]});
  return elements.get(id);
 };
-const context={state:{asset:'SPY',settings:{alphaTier:'premium'}},$:get,save:()=>{}};
+const context={state:{asset:'SPY',settings:{alphaKey:'persisted-alpha-key',twelveKey:'persisted-twelve-key'}},$:get,save:()=>{}};
 vm.createContext(context);
 vm.runInContext(applySource+'\n'+saveSource+'\nthis.applySettings=applySettings;this.settingsSave=settingsSave;',context);
 
 context.applySettings();
-assert.equal(get('alphaTier').value,'premium','saved Alpha Vantage tier is restored to the selector');
+assert.equal(get('alphaKey').value,'persisted-alpha-key','saved Alpha Vantage key is restored into its password input');
+assert.equal(get('twelveKey').value,'persisted-twelve-key','saved Twelve Data key is restored into its password input');
 
-get('alphaTier').value='premium';
+get('alphaKey').value='updated-alpha-key';
+get('twelveKey').value='updated-twelve-key';
+get('apiKey').value='temporary-generic-key';
 context.settingsSave();
-assert.equal(context.state.settings.alphaTier,'premium','Alpha Vantage tier is included in durable settings');
-assert.equal(Object.hasOwn(context.state.settings,'alphaKey'),false,'Alpha Vantage API key is never persisted');
-assert.equal(Object.hasOwn(context.state.settings,'twelveKey'),false,'Twelve Data API key is never persisted');
-assert.equal(Object.hasOwn(context.state.settings,'apiKey'),false,'generic provider API key is never persisted');
+assert.equal(context.state.settings.alphaKey,'updated-alpha-key','Alpha Vantage key is included in durable local settings');
+assert.equal(context.state.settings.twelveKey,'updated-twelve-key','Twelve Data key is included in durable local settings');
+assert.equal(Object.hasOwn(context.state.settings,'apiKey'),false,'generic temporary provider key is not persisted');
 
-assert.match(html, /\$\('alphaTier'\)\.addEventListener\('change',\(\)=>\{settingsSave\(\);renderMarketHealth\(\)\}\)/,
- 'changing the tier persists it and refreshes provider hints immediately');
-console.log('Alpha Vantage tier persistence, restore, live hint refresh and API-key exclusion: passed');
+assert.match(html,/for\(const id of \['alphaKey','twelveKey'\]\)\$\(id\)\.addEventListener\('change',\(\)=>\{settingsSave\(\);renderMarketHealth\(\)\}\)/,
+ 'changing either dedicated key persists it and refreshes provider diagnostics');
+assert.match(html,/delete backupState\.settings\.alphaKey;delete backupState\.settings\.twelveKey/,
+ 'portable backups exclude both API keys');
+assert.match(html,/localApiKeys=\{alphaKey:state\.settings\?\.alphaKey\|\|'',twelveKey:state\.settings\?\.twelveKey\|\|''\}/,
+ 'backup restore preserves the locally stored API keys');
+assert.match(html,/const syncState=structuredClone\(state\);if\(syncState\.settings\)\{delete syncState\.settings\.alphaKey;delete syncState\.settings\.twelveKey;\}/,
+ 'server sync excludes both API keys');
+assert.doesNotMatch(html,/id="alphaTier"|Premium|premium/i,'no paid-tier selector or premium routing remains');
+console.log('Free-only provider configuration: local API-key persistence, restore and backup/sync credential exclusion passed');
