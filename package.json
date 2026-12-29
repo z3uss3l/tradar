@@ -1,0 +1,12 @@
+{
+  "name": "tradar-test-runtime",
+  "version": "12.5.46",
+  "private": true,
+  "description": "Pinned browser-test runtime for QuantTrend regression tests.",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
