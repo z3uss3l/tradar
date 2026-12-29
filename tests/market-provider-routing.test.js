@@ -318,7 +318,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  const end=html.indexOf('\\nasync function fetchText',start);
  assert.ok(start>=0&&end>start,'default same-origin relay helper boundaries exist');
  const context={URL};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.__relay=defaultMarketRelayProxy;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.__relay=defaultMarketRelayProxy;',context);
  const relay=(url,href)=>context.__relay(url,href);
  const hosted='https://quanttrend-preview.example/';
  const expected='https://quanttrend-preview.example/relay.php?url=';
@@ -346,8 +346,8 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
    'Loopback development servers may use their same-origin relay over HTTP');
  assert.equal(relay('https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y','file:///tmp/index.html'),'',
    'file:// builds do not assume a PHP relay exists');
- assert.match(html,/configuredProxy\\|\\|\\(!sensitive\\?defaultMarketRelayProxy\\(url,location\\.href\\):''\\)/,
+ assert.ok(html.includes("proxy=configuredProxy||(!sensitive?defaultMarketRelayProxy(url,location.href):'')"),
    'A user-configured proxy overrides the safe automatic default');
- assert.match(html,/target!==url&&\\[404,405,501\\]\\.includes\\(r\\.status\\)/,
+ assert.ok(html.includes('if(!r.ok&&target!==url&&[404,405,501].includes(r.status))'),
    'Static hosts without PHP retain the existing direct-provider fallback');
 }
