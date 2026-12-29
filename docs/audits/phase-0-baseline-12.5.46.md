@@ -85,6 +85,8 @@ Die CI führt keinen vollständigen Live-Provider-Datenlauf aus. Sie prüft insb
 
 Das Dockerfile basiert auf `php:8.3-apache` und kopiert die Browseranwendung sowie die PHP-Endpunkte in das Apache-Webroot.
 
+**Betriebsgrenze:** Der konfigurierte Render-Service verwendet den Free-Plan. Render dokumentiert Free-Web-Services ausdrücklich als nicht für Produktion vorgesehen: Sie fahren nach 15 Minuten ohne eingehenden Traffic herunter, benötigen beim nächsten Request ungefähr eine Minute zum Aufwachen und besitzen ein ephemeres Dateisystem. Der beobachtete anfängliche HTTP-503 mit anschließend erfolgreichem Abruf ist mit einem solchen Cold Start vereinbar, beweist ihn aber nicht. Die Render-URL ist daher als Preview zu behandeln, nicht als produktiver Verfügbarkeitsendpunkt. Quelle: [Render – Deploy for Free](https://render.com/docs/free).
+
 **Wichtige Feststellung:** `quanttrend_bridge.py` wird nicht in das Render-Container-Image kopiert. Die Bridge ist laut Architektur und UI eine optionale lokale Komponente. Ihr Fehlen im Render-Image ist deshalb für sich genommen kein Defekt und darf nicht als Ursache der Preview-Störung behauptet werden.
 
 ### Auffälliger Datenpfad für die Preview
@@ -115,7 +117,7 @@ Die Hauptdomain liefert über HTTP die Oberfläche mit Versionsangabe **12.4.2**
 
 Die öffentliche Diagnoseprobe meldete für die priorisierten ETFs Yahoo HTTP 200 mit fünf Bars im Diagnosefenster sowie Stooq HTTP 200 ohne parsebare Bars. Das ist nur ein begrenzter Diagnoseabruf und kein Nachweis über die Verfügbarkeit einer vollständigen Fünfjahreshistorie.
 
-Der HTTPS-Abruf der Hauptdomain schlug in den verwendeten externen Prüfdiensten mit einem TLS-/SSL-Fehler fehl; der HTTP-Aufruf war dagegen abrufbar. Ein unabhängiger Zertifikats-/TLS-Handshake-Test ist noch erforderlich. Deshalb wird noch keine abschließende Aussage über die TLS-Konfiguration getroffen. Bis zur Klärung darf der HTTP-Zugriff nicht als sichere Produktionsbereitstellung gelten.
+Der HTTPS-Abruf der Hauptdomain schlug in den verwendeten externen Prüfdiensten mit einem TLS-/SSL-Fehler fehl; der HTTP-Aufruf war dagegen abrufbar und blieb auf HTTP, ohne dass der Prüfdienst eine HTTPS-Weiterleitung meldete. Ein unabhängiger Zertifikats-/TLS-Handshake-Test ist noch erforderlich. Deshalb wird noch keine abschließende Aussage über die TLS-Konfiguration getroffen. Bis zur Klärung darf der HTTP-Zugriff nicht als sichere Produktionsbereitstellung gelten. Wenn Nutzer die Anwendung über HTTP öffnen, können HTML/JavaScript und alle nicht zusätzlich geschützten Browserdaten auf dem Transportweg manipuliert oder mitgelesen werden.
 
 ## 4. Produkt- und Implementierungsbefunde
 
