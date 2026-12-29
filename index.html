@@ -1087,10 +1087,13 @@ if(typeof self!=='undefined'&&typeof document==='undefined')self.onmessage=e=>{t
 'use strict';
 const $=id=>document.getElementById(id),E=new Function($('engine').textContent+';return {alphalens,monteCarlo,RESULT_VERSION,factorAt,indicators,labelAt,dataset,metrics,backtest,dsr,run,wilson,defaults,pav,calibrate,trainSplit,researchVolatility,researchRisk,researchSkill,researchCausality,researchBootstrap,cscvPBO,regimeAdaptiveEnsemble,conformalPredictionAudit,shrinkageCovariance,equalRiskContribution,purgeSamples,fractionalWeights,fractionalLogPrice,changePointCUSUM,metaLabels,fitDissimilarityGate,orderImpact,priorDollarVolume};')();
 function isSecureAppOrigin(href){try{const page=new URL(href);return page.protocol==='https:'||page.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(page.hostname.toLowerCase());}catch{return false;}}
+function isSecureSyncOrigin(href){try{const page=new URL(href);return page.protocol==='https:'||(page.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(page.hostname.toLowerCase()));}catch{return false;}}
 const SECURE_APP_ORIGIN=isSecureAppOrigin(location.href);
+const SECURE_SYNC_ORIGIN=isSecureSyncOrigin(location.href);
 const APP_VERSION = '12.5.47';
 const STORAGE_SCHEMA = 9;
-if(!SECURE_APP_ORIGIN){const warning=$('insecureOriginWarning');if(warning)warning.classList.remove('hidden');for(const id of ['apiKey','alphaKey','twelveKey','syncToken','syncPull','syncPush']){const field=$(id);if(field){field.disabled=true;field.title='Zugangsdaten sind nur über HTTPS oder lokal freigegeben.';}}}
+if(!SECURE_APP_ORIGIN){const warning=$('insecureOriginWarning');if(warning)warning.classList.remove('hidden');for(const id of ['apiKey','alphaKey','twelveKey']){const field=$(id);if(field){field.disabled=true;field.title='API-Schlüssel sind nur über HTTPS oder lokal freigegeben.';}}}
+if(!SECURE_SYNC_ORIGIN){for(const id of ['syncToken','syncPull','syncPush']){const field=$(id);if(field){field.disabled=true;field.title='Private Server-Synchronisierung benötigt HTTPS oder Loopback.';}}}
 const compatibleResults = ['10.0','10.1.1','10.1.2','10.1.3','10.1.4','10.1.5','10.1.6','10.2.0','10.3.0','10.4.0','11.1.0','12.3.0','12.3.1','12.3.2','12.4.0','12.4.1',E.RESULT_VERSION];
 document.querySelectorAll('[data-app-version]').forEach(el => el.textContent = APP_VERSION);
 const ASSETS={SPY:['SPDR S&P 500','etf','USD'],QQQ:['Invesco QQQ','etf','USD'],IWM:['iShares Russell 2000','etf','USD'],DIA:['SPDR Dow Jones','etf','USD'],VTI:['Vanguard Total Market','etf','USD'],VOO:['Vanguard S&P 500','etf','USD'],ARKK:['ARK Innovation','etf','USD'],XLF:['Financial Select','etf','USD'],XLK:['Technology Select','etf','USD'],XLE:['Energy Select','etf','USD'],GLD:['SPDR Gold Shares','etf','USD'],TLT:['iShares 20+ Treasury','etf','USD'],NVDA:['NVIDIA','stock','USD'],AAPL:['Apple','stock','USD'],TSLA:['Tesla','stock','USD'],MSFT:['Microsoft','stock','USD'],AMZN:['Amazon','stock','USD'],BTC:['Bitcoin / Tether','crypto','USDT'],GOLD:['Gold Futures (GC=F)','future','USD'],OIL:['Brent Futures (BZ=F)','future','USD'],'VWCE.DE':['Vanguard FTSE All-World UCITS','etf','EUR'],'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS ETF USD (Dist)','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened UCITS ETF 1C','etf','EUR']};
@@ -1437,7 +1440,7 @@ async function syncFromServer(){
  finally{syncBusy=false;}
 }
 async function syncToServer(){
- if(!SECURE_APP_ORIGIN)throw Error('Private Server-Synchronisierung ist nur über HTTPS oder lokal erlaubt.');
+ if(!SECURE_SYNC_ORIGIN)throw Error('Private Server-Synchronisierung ist nur über HTTPS oder Loopback erlaubt.');
  if(syncBusy)throw Error('Ein Sync-Vorgang läuft bereits.');
  syncBusy=true;$('syncStatus').textContent='Lokaler Stand wird gesichert …';
  try{
