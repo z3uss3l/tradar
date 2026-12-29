@@ -357,7 +357,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
 {
  const start=html.indexOf('function isSecureAppOrigin(');
  const end=html.indexOf('const SECURE_APP_ORIGIN',start);
- assert.ok(start>=0&&end>start,'secure-origin helper boundaries exist');
+ assert.ok(start>=0&&end>start,'secure app-origin helper boundaries exist');
  const context={URL};
  vm.runInNewContext(html.slice(start,end)+';this.__secure=isSecureAppOrigin;',context);
  const secure=href=>context.__secure(href);
@@ -369,14 +369,26 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.equal(secure('http://trade.erdgebunden.de/'),false,'remote HTTP origins are not trusted');
  assert.equal(secure('http://localhost.evil.example/'),false,'lookalike hostnames are not trusted');
  assert.equal(secure('ftp://trade.erdgebunden.de/'),false,'non-web protocols are not trusted');
+ const syncStart=html.indexOf('function isSecureSyncOrigin(');
+ const syncEnd=html.indexOf('const SECURE_APP_ORIGIN',syncStart);
+ assert.ok(syncStart>=0&&syncEnd>syncStart,'secure sync-origin helper boundaries exist');
+ const syncContext={URL};
+ vm.runInNewContext(html.slice(syncStart,syncEnd)+';this.__secureSync=isSecureSyncOrigin;',syncContext);
+ const secureSync=href=>syncContext.__secureSync(href);
+ assert.equal(secureSync('https://trade.erdgebunden.de/'),true,'HTTPS allows private sync');
+ assert.equal(secureSync('http://localhost:8765/'),true,'loopback allows local sync');
+ assert.equal(secureSync('file:///home/user/tradar/index.html'),false,'file builds do not enable server sync');
+ assert.equal(secureSync('http://trade.erdgebunden.de/'),false,'remote HTTP does not enable private sync');
  assert.match(html,/function keyFor\(p\)\{if\(!SECURE_APP_ORIGIN\)return ''/,
    'API provider keys are not used on remote insecure origins');
- const syncStart=html.indexOf('async function syncToServer(){');
- const syncEnd=html.indexOf('function bindServerSync',syncStart);
- assert.ok(syncStart>=0&&syncEnd>syncStart,'server sync function boundaries exist');
- assert.match(html.slice(syncStart,syncEnd),/if\(!SECURE_APP_ORIGIN\)throw Error/,
-   'private server synchronization fails closed on remote insecure origins');
+ const serverSyncStart=html.indexOf('async function syncToServer(){');
+ const serverSyncEnd=html.indexOf('function bindServerSync',serverSyncStart);
+ assert.ok(serverSyncStart>=0&&serverSyncEnd>serverSyncStart,'server sync function boundaries exist');
+ assert.match(html.slice(serverSyncStart,serverSyncEnd),/if\(!SECURE_SYNC_ORIGIN\)throw Error/,
+   'private server synchronization fails closed on remote insecure origins and file builds');
  assert.match(html,/id="insecureOriginWarning"/,'remote insecure origins display a visible warning');
- assert.match(html,/for\(const id of \['apiKey','alphaKey','twelveKey','syncToken','syncPull','syncPush'\]\)/,
-   'API keys and private sync controls are disabled on remote insecure origins');
+ assert.match(html,/for\(const id of \['apiKey','alphaKey','twelveKey'\]\)/,
+   'API key controls are disabled on remote insecure origins');
+ assert.match(html,/for\(const id of \['syncToken','syncPull','syncPush'\]\)/,
+   'private sync controls are disabled unless HTTPS or loopback is used');
 }
