@@ -66,7 +66,7 @@ Ergebnis: **success**
 
 Der statische Pages-Build und das Deployment waren erfolgreich.
 
-**Grenze des Nachweises:** GitHub Pages ist ein statischer Frontend-Build. Der Workflow dokumentiert ausdrücklich, dass PHP-Endpunkte dort nicht ausgeführt werden. Der erfolgreiche Pages-Deploy beweist daher weder den Render-PHP-Betrieb noch die Live-Kursdatenversorgung.
+**Grenze des Nachweises:** GitHub Pages ist ein statischer Frontend-Build. Der Workflow dokumentiert ausdrücklich, dass PHP-Endpunkte dort nicht ausgeführt werden. Der erfolgreiche Pages-Deploy beweist daher weder den Render-PHP-Betrieb noch die Live-Kursdatenversorgung. Nach dem Merge von PR #53 liefert die öffentliche Pages-Seite inzwischen die Version 12.5.46. Die PHP-Endpunkte `/events.php` und `/relay.php` sind dort nicht verfügbar (Abruf nicht gefunden); Pages bleibt daher ein statischer Frontend-Nachweis und kein vollständiges PHP-Deployment. Die Render-Preview liefert auch nach dem Main-Merge weiterhin `12.5.44`.
 
 Die CI führt keinen vollständigen Live-Provider-Datenlauf aus. Sie prüft insbesondere keine Verfügbarkeit der externen Anbieter, keine aktuell gültigen API-Schlüssel und keine produktive Render-Konfiguration.
 
@@ -228,8 +228,8 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
 | P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Offen |
 | P1 | Lokales Quota-Ledger auf Parallelzugriffe und Wiederherstellung testen | Offen |
-| P2 | README-Marktdatenabschnitt an Free-only 12.5.46 anpassen | Im Audit-Branch korrigiert; CI ausstehend |
-| P2 | Veraltete Alpha-Test-Fixture auf Free-only-Endpunkt umstellen | Im Audit-Branch korrigiert; CI ausstehend |
+| P2 | README-Marktdatenabschnitt an Free-only 12.5.46 anpassen | In PR #53 korrigiert und gemergt; CI erfolgreich |
+| P2 | Veraltete Alpha-Test-Fixture auf Free-only-Endpunkt umstellen | In PR #53 korrigiert und gemergt; Node-22/24- und PHP-8.1/8.3-CI erfolgreich |
 | P2 | Playwright-Version und Browser-Testlaufzeit reproduzierbar pinnen | Bestätigter Reproduzierbarkeitspunkt |
 | P2 | Docker-Basisimage und GitHub-Actions-Referenzen härten | Härtungsvorschlag |
 | P2 | `.gitignore` ergänzen und lokale Artefakt-/Secret-Pfade schützen | Repository-Hygiene |
@@ -252,4 +252,4 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 **Phase 0: IN ARBEIT – Baseline und CI geprüft, Live-/Security-Audit noch offen.**
 
-Der aktuelle Main-Commit ist CI-grün. Das ist eine belastbare Regression-Baseline, aber keine Produktionsfreigabe. Die Preview-Datenversorgung, die vollständige Secret-Historie, die Laufzeitkonfiguration und die Quota-Race-Eigenschaften müssen noch nachgewiesen werden.
+Der Ausgangs-Commit `698ede41768b50d1699419f131824e25396fd233` war CI-grün. Der PR #53 wurde mit erfolgreicher Node-22/24- und PHP-8.1/8.3-Prüfung gemergt. Der neue Main-Commit `da437bdc7bd40b4ada828a9bc6764736eb5947fe` hat die Pages-Veröffentlichung erfolgreich abgeschlossen; der Regression-Workflow war zum Zeitpunkt dieser Berichtsfassung noch in Arbeit. Das ist keine Produktionsfreigabe. Die Preview-Datenversorgung, die vollständige Secret-Historie, die Laufzeitkonfiguration und die Quota-Race-Eigenschaften müssen noch nachgewiesen werden.
