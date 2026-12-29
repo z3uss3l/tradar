@@ -70,6 +70,8 @@ Der statische Pages-Build und das Deployment waren erfolgreich.
 
 Die CI führt keinen vollständigen Live-Provider-Datenlauf aus. Sie prüft insbesondere keine Verfügbarkeit der externen Anbieter, keine aktuell gültigen API-Schlüssel und keine produktive Render-Konfiguration.
 
+Im Repository existieren nur der Regressionstest-Workflow und der GitHub-Pages-Deployment-Workflow. Ein automatisierter Deploy-Workflow für die Hauptdomain `trade.erdgebunden.de` (IONOS) ist nicht vorhanden. Damit ist der in GitHub geprüfte `main`-Stand nicht automatisch mit dem IONOS-Produktionsstand synchronisiert. Die konkrete externe/manuelle Upload-Prozedur ist noch zu ermitteln.
+
 ## 3. Deployment-Architektur und Preview
 
 ### Render-Konfiguration
