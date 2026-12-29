@@ -103,9 +103,9 @@ Fundstellen am Ausgangs-Commit:
 
 Die automatische Prioritätsroute verwendet bei konfiguriertem Twelve-Data-Key zunächst Twelve Data, danach Yahoo und Stooq. Alpha Vantage Free wird für die priorisierten ETFs wegen der maximal 100 Bars aus dem Compact-Endpunkt übersprungen.
 
-**Prüfhypothese, noch kein bestätigter Live-Befund:** Der nicht automatisch genutzte Same-Origin-Relay kann bei einer Browser-Preview relevant sein, wenn Yahoo oder Stooq direkte Browserzugriffe per CORS blockieren oder anderweitig nicht erreichbar sind. Das könnte zu `NO_PRICE_DATA` beitragen. Die tatsächliche Render-Antwort und Browser-Netzwerkfehler müssen noch in einer echten Laufzeitumgebung erfasst werden.
+**Prüfhypothese:** Der nicht automatisch genutzte Same-Origin-Relay kann bei einer Browser-Preview relevant sein, wenn Yahoo oder Stooq direkte Browserzugriffe per CORS blockieren oder anderweitig nicht erreichbar sind. Das könnte zu `NO_PRICE_DATA` beitragen. Die konkrete Ursache des fehlenden Kursdatenbestands in der Preview ist noch nicht nachgewiesen; dafür fehlen Browser-Netzwerkfehler und Provider-Antworten aus einer echten interaktiven Sitzung.
 
-Der Live-Aufruf der Render-Preview konnte in dieser Audit-Umgebung nicht zuverlässig abgerufen werden. Der aktuelle Render-Laufzeitstatus, die tatsächlich ausgelieferte Version und die aktuellen HTTP-Antworten bleiben daher offen. Es wird ausdrücklich nicht behauptet, die Preview sei aktuell live funktionsfähig oder aktuell defekt.
+Die Live-Abfrage war zunächst mit HTTP 503 nicht abrufbar; ein erneuter Abruf lieferte anschließend die öffentliche HTML-Seite und beide Endpunkte. Die Root-Seite und `/VERSION` liefern `12.5.44`. Die Oberfläche zeigt weiterhin die Alpha-Vantage-Free/Premium-Auswahl und erklärt API-Keys als ausschließlich sitzungsgebunden. Im initialen HTML steht „Keine Zeitreihe“ und „Noch nicht trainiert“. `/events.php?action=health` antwortet mit `ok: true`, `quanttrend-events/11.3` und Katalog `11.3.0`. Damit ist der PHP-Health-Endpunkt erreichbar, aber die ausgelieferte Anwendungsversion ist nachweislich älter als `main` 12.5.46. Die Versionshistorie zeigt Release 12.5.45 in Commit `aefdbcea169aa28242c58aa49cedfc6280dcf4aa` und 12.5.46 in `698ede41768b50d1699419f131824e25396fd233`; die Render-`VERSION` liegt somit mindestens zwei Releases zurück. Der exakte Render-Deployment-Commit und der Grund, warum Render nicht auf den aktuellen Main-Stand aktualisiert hat, sind noch über die Render-Deployment-Historie zu verifizieren.
 
 ## 4. Produkt- und Implementierungsbefunde
 
@@ -207,7 +207,8 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 | Priorität | Befund | Status |
 |---|---|---|
-| P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Offen |
+| P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
+| P1 | Render-Deployment auf `main` 12.5.46 aktualisieren und Deployment-Ursache ermitteln | Bestätigter Versionsrückstand; Render-Dashboard/Deployment-Commit offen |
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
 | P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Offen |
 | P1 | Lokales Quota-Ledger auf Parallelzugriffe und Wiederherstellung testen | Offen |
