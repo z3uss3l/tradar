@@ -351,3 +351,32 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.ok(html.includes('if(!r.ok&&target!==url&&[404,405,501].includes(r.status))'),
    'Static hosts without PHP retain the existing direct-provider fallback');
 }
+
+
+// Credentials and private server sync are disabled on remote insecure HTTP origins.
+{
+ const start=html.indexOf('function isSecureAppOrigin(');
+ const end=html.indexOf('const SECURE_APP_ORIGIN',start);
+ assert.ok(start>=0&&end>start,'secure-origin helper boundaries exist');
+ const context={URL};
+ vm.runInNewContext(html.slice(start,end)+';this.__secure=isSecureAppOrigin;',context);
+ const secure=href=>context.__secure(href);
+ assert.equal(secure('https://trade.erdgebunden.de/'),true,'HTTPS origins are trusted');
+ assert.equal(secure('file:///home/user/tradar/index.html'),true,'local file builds remain usable');
+ assert.equal(secure('http://localhost:8765/'),true,'localhost development remains usable');
+ assert.equal(secure('http://127.0.0.1:8765/'),true,'IPv4 loopback remains usable');
+ assert.equal(secure('http://[::1]:8765/'),true,'IPv6 loopback remains usable');
+ assert.equal(secure('http://trade.erdgebunden.de/'),false,'remote HTTP origins are not trusted');
+ assert.equal(secure('http://localhost.evil.example/'),false,'lookalike hostnames are not trusted');
+ assert.equal(secure('ftp://trade.erdgebunden.de/'),false,'non-web protocols are not trusted');
+ assert.match(html,/function keyFor\(p\)\{if\(!SECURE_APP_ORIGIN\)return ''/,
+   'API provider keys are not used on remote insecure origins');
+ const syncStart=html.indexOf('async function syncToServer(){');
+ const syncEnd=html.indexOf('\\nfunction bindServerSync',syncStart);
+ assert.ok(syncStart>=0&&syncEnd>syncStart,'server sync function boundaries exist');
+ assert.match(html.slice(syncStart,syncEnd),/if\(!SECURE_APP_ORIGIN\)throw Error/,
+   'private server synchronization fails closed on remote insecure origins');
+ assert.match(html,/id="insecureOriginWarning"/,'remote insecure origins display a visible warning');
+ assert.match(html,/for\(const id of \['apiKey','alphaKey','twelveKey','syncToken','syncPull','syncPush'\]\)/,
+   'API keys and private sync controls are disabled on remote insecure origins');
+}
