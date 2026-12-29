@@ -372,7 +372,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.match(html,/function keyFor\(p\)\{if\(!SECURE_APP_ORIGIN\)return ''/,
    'API provider keys are not used on remote insecure origins');
  const syncStart=html.indexOf('async function syncToServer(){');
- const syncEnd=html.indexOf('\\nfunction bindServerSync',syncStart);
+ const syncEnd=html.indexOf('function bindServerSync',syncStart);
  assert.ok(syncStart>=0&&syncEnd>syncStart,'server sync function boundaries exist');
  assert.match(html.slice(syncStart,syncEnd),/if\(!SECURE_APP_ORIGIN\)throw Error/,
    'private server synchronization fails closed on remote insecure origins');
