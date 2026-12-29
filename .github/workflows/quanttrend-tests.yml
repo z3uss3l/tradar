@@ -50,6 +50,8 @@ jobs:
         run: node tests/qt12_decision_tests.js
       - name: Market provider routing tests
         run: node tests/market-provider-routing.test.js
+      - name: Same-origin market relay integration tests
+        run: node --test tests/fetch-text-relay.test.js
       - name: Historical backup freshness tests
         run: node tests/market-backup-freshness.test.js
       - name: Market installation atomicity tests
