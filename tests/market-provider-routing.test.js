@@ -103,6 +103,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
   assert.equal(alpha.incremental,true);
   assert.equal(new URL(alpha.url).searchParams.get('function'),'TIME_SERIES_DAILY','Alpha Vantage incremental refresh must retain the free daily endpoint');
   assert.equal(new URL(alpha.url).searchParams.get('outputsize'),'compact','Alpha Vantage incremental refresh uses the latest free compact window and merges it with the stored history');
+}
 // The provider timezone used for pre-install validation must also reach install().
 {
  const start=html.indexOf('async function loadMarket(');
