@@ -2,6 +2,7 @@
 
 ## 12.5.47
 - On HTTPS hosting with the same-origin PHP relay, Yahoo Finance and Stooq market-data requests now use that relay automatically; no manual proxy URL is required. API-key requests remain direct and are never forwarded through the relay.
+- Remote insecure HTTP origins show a blocking warning and disable Alpha Vantage/Twelve Data keys, temporary API-key input and private server synchronization. HTTPS, local files and loopback development remain supported.
 - Static hosts without PHP retain the existing direct-provider fallback when the same-origin relay returns 404/405/501. Remote HTTP origins do not enable automatic relay routing; loopback development servers are allowed.
 
 ## 12.5.46
