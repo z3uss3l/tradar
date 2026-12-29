@@ -1,4 +1,8 @@
-# QuantTrend 12.5.46
+# QuantTrend 12.5.47
+
+## 12.5.47
+- On HTTPS hosting with the same-origin PHP relay, Yahoo Finance and Stooq market-data requests now use that relay automatically; no manual proxy URL is required. API-key requests remain direct and are never forwarded through the relay.
+- Static hosts without PHP retain the existing direct-provider fallback when the same-origin relay returns 404/405/501. Remote HTTP origins do not enable automatic relay routing; loopback development servers are allowed.
 
 ## 12.5.46
 - Free-only provider access: Alpha Vantage and Twelve Data API keys persist locally in the browser; portable backups omit credentials.
@@ -12,7 +16,7 @@
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.46
+**Aktueller Main-Stand:** 12.5.47
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
