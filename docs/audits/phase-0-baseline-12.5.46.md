@@ -217,7 +217,9 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 | Priorität | Befund | Status |
 |---|---|---|
-| P0 | Hauptdomain auf aktuellen Stand bringen und öffentlich erreichbaren Diagnose-Endpunkt schließen | Bestätigt: Hauptdomain 12.4.2; Diagnose-JSON ohne Token abrufbar |\n| P0 | HTTPS/TLS der Hauptdomain unabhängig prüfen und HTTP als unsicheren Zugriff behandeln | Externe HTTPS-Prüfung mit SSL-Fehler; unabhängiger Handshake-Test offen |\n| P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
+| P0 | Hauptdomain auf aktuellen Stand bringen und öffentlich erreichbaren Diagnose-Endpunkt schließen | Bestätigt: Hauptdomain 12.4.2; Diagnose-JSON ohne Token abrufbar |
+| P0 | HTTPS/TLS der Hauptdomain unabhängig prüfen und HTTP als unsicheren Zugriff behandeln | Externe HTTPS-Prüfung mit SSL-Fehler; unabhängiger Handshake-Test offen |
+| P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
 | P1 | Render-Deployment auf `main` 12.5.46 aktualisieren und Deployment-Ursache ermitteln | Bestätigter Versionsrückstand; Render-Dashboard/Deployment-Commit offen |
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
 | P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Offen |
@@ -232,7 +234,9 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 ## 8. Nächste Arbeitsschritte
 
-1. Hauptdomain sofort auf einen aktuellen, token-geschützten Relay-Stand bringen; den öffentlich erreichbaren Diagnose-Endpunkt bis zur Aktualisierung deaktivieren.\n2. HTTPS/TLS der Hauptdomain mit einem unabhängigen Handshake-Test prüfen; HTTP-Zugriff nicht als sichere Produktionsbereitstellung akzeptieren.\n3. Render-Preview aus einer Umgebung mit normalem Internetzugang prüfen: HTTP-Status, Health-Endpoint, HTML-Version, Browserkonsole und Provider-Netzwerkantworten.
+1. Hauptdomain sofort auf einen aktuellen, token-geschützten Relay-Stand bringen; den öffentlich erreichbaren Diagnose-Endpunkt bis zur Aktualisierung deaktivieren.
+2. HTTPS/TLS der Hauptdomain mit einem unabhängigen Handshake-Test prüfen; HTTP-Zugriff nicht als sichere Produktionsbereitstellung akzeptieren.
+3. Render-Preview aus einer Umgebung mit normalem Internetzugang prüfen: HTTP-Status, Health-Endpoint, HTML-Version, Browserkonsole und Provider-Netzwerkantworten.
 4. Same-Origin-Relay-Integration für gehostete PHP-Umgebungen gezielt testen. API-Key-Requests müssen weiterhin direkt und unter lokaler Quota-Reservierung laufen, sofern keine sichere serverseitige Secret-Verwaltung vorgesehen ist.
 5. Vollständigen Gitleaks-Scan im vollständigen Clone durchführen und Findings redigiert dokumentieren.
 6. Lokale Quota-Reservierung mit parallelen Tabs, Web-Locks-Verfügbarkeit, beschädigtem Ledger und gelöschtem Speicher testen.
