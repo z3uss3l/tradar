@@ -99,10 +99,10 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(new URL(twelve.url).searchParams.get('end_date'),'2026-12-17');
  assert.equal(new URL(twelve.url).searchParams.get('adjust'),'all');
  assert.equal(new URL(twelve.url).searchParams.has('outputsize'),false,'Twelve Data incremental date-bounded requests omit outputsize so it cannot truncate the requested interval');
- const alpha=context.__incremental({p:'alpha',url:'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY_ADJUSTED&symbol=EUNL.DEX&outputsize=full&apikey=test'},last);
- assert.equal(alpha.incremental,true);
- assert.equal(new URL(alpha.url).searchParams.get('outputsize'),'compact','Alpha Vantage incremental refresh uses the latest compact window and merges it with the stored full history');
-}
+  const alpha=context.__incremental({p:'alpha',url:'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=EUNL.DEX&outputsize=compact&apikey=test'},last);
+  assert.equal(alpha.incremental,true);
+  assert.equal(new URL(alpha.url).searchParams.get('function'),'TIME_SERIES_DAILY','Alpha Vantage incremental refresh must retain the free daily endpoint');
+  assert.equal(new URL(alpha.url).searchParams.get('outputsize'),'compact','Alpha Vantage incremental refresh uses the latest free compact window and merges it with the stored history');
 // The provider timezone used for pre-install validation must also reach install().
 {
  const start=html.indexOf('async function loadMarket(');
@@ -178,7 +178,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
 }
 
 
-// Alpha Vantage Premium OHLC is adjusted from the provider's adjusted-close factor; Free data stays raw.
+// Imported Alpha Vantage responses may contain adjusted OHLC; this parser compatibility does not enable a paid provider route.
 
 {
  const start=html.indexOf('function alphaBars(');
