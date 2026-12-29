@@ -68,7 +68,7 @@ test('Yahoo query1 and Stooq use the same-origin PHP relay on HTTPS hosting',asy
 
 test('API-key provider requests stay direct and reserve quota before dispatch',async()=>{
  const alpha='https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=SPY&apikey=test-alpha';
- const h=harness();
+ const h=harness({proxy:'https://custom-proxy.example/fetch?url='});
  assert.equal(await h.context.__fetchText(alpha),'provider-data');
  assert.deepEqual(h.calls,[alpha]);
  assert.equal(h.reservations.length,1);
@@ -76,7 +76,7 @@ test('API-key provider requests stay direct and reserve quota before dispatch',a
  assert.equal(h.reservations[0][1],'test-alpha');
 
  const twelve='https://api.twelvedata.com/time_series?symbol=EUNL,XMAW&apikey=test-twelve';
- const h2=harness();
+ const h2=harness({proxy:'https://custom-proxy.example/fetch?url='});
  assert.equal(await h2.context.__fetchText(twelve),'provider-data');
  assert.deepEqual(h2.calls,[twelve]);
  assert.equal(h2.reservations[0][0],'twelve');
