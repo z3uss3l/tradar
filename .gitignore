@@ -1,0 +1,13 @@
+node_modules/
+playwright-report/
+test-results/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+gitleaks-report*
+gitleaks.sarif
+results.sarif
