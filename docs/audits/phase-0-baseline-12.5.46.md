@@ -41,6 +41,8 @@ Die Python-Bridge importiert in der geprüften Datei ausschließlich Python-Stan
 
 Das Fehlen von `.gitignore` ist ein Repository-Hygienerisiko: lokale Cache-, Test-, Build- oder Secret-Dateien werden nicht durch eine zentrale Ignore-Regel vor versehentlichem Commit geschützt. Es wurde im aktuellen Tree keine `.env`-Datei gefunden; das ersetzt keinen Secret-Scan.
 
+**Korrektur nach der Baseline:** PR #55 hat inzwischen `.gitignore`, `package.json` und `package-lock.json` ergänzt. Playwright 1.66.1 ist als CI-only-Dev-Dependency exakt gepinnt; der Browser-Testlauf verwendet `npm ci`. Das ursprüngliche Fehlen der Manifeste bleibt als Befund des Ausgangs-Commits 12.5.46 dokumentiert, ist im aktuellen Main aber behoben.
+
 Das Fehlen einer Lizenz ist für ein öffentlich sichtbares Repository relevant: Die öffentliche Lesbarkeit allein erteilt Dritten keine pauschalen Nutzungs-, Änderungs- oder Weiterverbreitungsrechte.
 
 ## 2. CI-Baseline
@@ -176,9 +178,21 @@ Zusätzlich enthält derselbe Test noch einen historischen Kommentar zur Premium
 
 ## 5. Security- und Dependency-Status
 
+### Vollständiger Secret-Scan – abgeschlossen
+
+Der neue Workflow [Secret history scan](https://github.com/z3uss3l/tradar/actions/runs/52551475457) hat mit Gitleaks 8.30.1 sowohl die vollständige erreichbare Git-Historie (`gitleaks git --log-opts="--all"`) als auch den aktuellen Dateibestand (`gitleaks dir`) geprüft.
+
+**Ergebnis: keine Leaks gefunden.** Das Release-Archiv wurde vor Ausführung per SHA-256 verifiziert. Es wurden keine unredigierten Reports oder Scan-Artefakte veröffentlicht.
+
+Der erste Versuch mit dem offiziellen Gitleaks-Action-Wrapper hatte nur den PR-Commitbereich geprüft und wird nicht als Full-History-Nachweis gewertet. Der danach implementierte CLI-Lauf ist der maßgebliche Scan.
+
+### Dependency-Audit – JavaScript abgeschlossen
+
+PR #55 hat Playwright 1.66.1 mit Lockfile eingeführt. Auf Node 22 und Node 24 liefen `npm ci` und `npm audit --audit-level=high` erfolgreich; beide Läufe meldeten **0 Schwachstellen**. Python-Bridge: nur Standardbibliotheken; `tzdata` bleibt ein optionaler Windows-Bedarf. PHP: kein Composer-Abhängigkeitsbaum vorhanden.
+
 ### Bereits durch CI geprüfte Bereiche
 
-Die CI hat die vorhandenen Security-Regressionstests für PHP-Relay, State-Sync und lokale Bridge ausgeführt. Die Python-Tests und PHP-Integrationsprüfungen waren erfolgreich. Der Docker-Image-Build war erfolgreich.
+Die CI hat die vorhandenen Security-Regressionstests für PHP-Relay, State-Sync und lokale Bridge ausgeführt. Die Python-Tests und PHP-Integrationsprüfungen waren erfolgreich. Der Docker-Image-Build war erfolgreich. Nach PR #55 sind außerdem `actions/checkout`, `actions/setup-node`, `shivammathur/setup-php`, `actions/configure-pages`, `actions/upload-pages-artifact` und `actions/deploy-pages` in den Repository-Workflows auf vollständige Commit-SHAs gepinnt.
 
 ### Noch nicht ausgeführte Prüfungen
 
@@ -226,12 +240,12 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 | P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
 | P1 | Render-Deployment auf `main` 12.5.46 aktualisieren und Deployment-Ursache ermitteln | Bestätigter Versionsrückstand; Render-Dashboard/Deployment-Commit offen |
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
-| P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Offen |
+| P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Abgeschlossen: Gitleaks 8.30.1, keine Leaks im erreichbaren Verlauf oder Dateibestand |
 | P1 | Lokales Quota-Ledger auf Parallelzugriffe und Wiederherstellung testen | Offen |
 | P2 | README-Marktdatenabschnitt an Free-only 12.5.46 anpassen | In PR #53 korrigiert und gemergt; CI erfolgreich |
 | P2 | Veraltete Alpha-Test-Fixture auf Free-only-Endpunkt umstellen | In PR #53 korrigiert und gemergt; Node-22/24- und PHP-8.1/8.3-CI erfolgreich |
-| P2 | Playwright-Version und Browser-Testlaufzeit reproduzierbar pinnen | Bestätigter Reproduzierbarkeitspunkt |
-| P2 | Docker-Basisimage und GitHub-Actions-Referenzen härten | Härtungsvorschlag |
+| P2 | Playwright-Version und Browser-Testlaufzeit reproduzierbar pinnen | In PR #55 behoben: Playwright 1.66.1, Lockfile, `npm ci`, Audit 0 Findings |
+| P2 | Docker-Basisimage und GitHub-Actions-Referenzen härten | GitHub-Actions-Referenzen gepinnt; Docker-Basisimage/OS-Pakete noch offen |
 | P2 | `.gitignore` ergänzen und lokale Artefakt-/Secret-Pfade schützen | Repository-Hygiene |
 | P2 | Lizenzentscheidung dokumentieren | Governance offen |
 | P3 | Hacker-News-/Namensverwechslungsbehauptung weiter verifizieren | Unbestätigt |
@@ -250,6 +264,6 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 ## 9. Freigabestatus
 
-**Phase 0: IN ARBEIT – Baseline und CI geprüft, Live-/Security-Audit noch offen.**
+**Phase 0: IN ARBEIT – Repository-Baseline, vollständiger Secret-Scan, JavaScript-Dependency-Audit und CI geprüft; Live-/Deployment-Audit noch offen.**
 
 Der Ausgangs-Commit `698ede41768b50d1699419f131824e25396fd233` war CI-grün. Der PR #53 wurde mit erfolgreicher Node-22/24- und PHP-8.1/8.3-Prüfung gemergt. Der neue Main-Commit `da437bdc7bd40b4ada828a9bc6764736eb5947fe` hat die Pages-Veröffentlichung erfolgreich abgeschlossen; der Regression-Workflow war zum Zeitpunkt dieser Berichtsfassung noch in Arbeit. Das ist keine Produktionsfreigabe. Die Preview-Datenversorgung, die vollständige Secret-Historie, die Laufzeitkonfiguration und die Quota-Race-Eigenschaften müssen noch nachgewiesen werden.
