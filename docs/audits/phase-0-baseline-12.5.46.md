@@ -107,6 +107,16 @@ Die automatische Prioritätsroute verwendet bei konfiguriertem Twelve-Data-Key z
 
 Die Live-Abfrage war zunächst mit HTTP 503 nicht abrufbar; ein erneuter Abruf lieferte anschließend die öffentliche HTML-Seite und beide Endpunkte. Die Root-Seite und `/VERSION` liefern `12.5.44`. Die Oberfläche zeigt weiterhin die Alpha-Vantage-Free/Premium-Auswahl und erklärt API-Keys als ausschließlich sitzungsgebunden. Im initialen HTML steht „Keine Zeitreihe“ und „Noch nicht trainiert“. `/events.php?action=health` antwortet mit `ok: true`, `quanttrend-events/11.3` und Katalog `11.3.0`. Damit ist der PHP-Health-Endpunkt erreichbar, aber die ausgelieferte Anwendungsversion ist nachweislich älter als `main` 12.5.46. Die Versionshistorie zeigt Release 12.5.45 in Commit `aefdbcea169aa28242c58aa49cedfc6280dcf4aa` und 12.5.46 in `698ede41768b50d1699419f131824e25396fd233`; die Render-`VERSION` liegt somit mindestens zwei Releases zurück. Der exakte Render-Deployment-Commit und der Grund, warum Render nicht auf den aktuellen Main-Stand aktualisiert hat, sind noch über die Render-Deployment-Historie zu verifizieren.
 
+### Hauptdomain `trade.erdgebunden.de`
+
+Die Hauptdomain liefert über HTTP die Oberfläche mit Versionsangabe **12.4.2**. Das initiale HTML zeigt „Keine Zeitreihe“ und „Noch nicht trainiert“. Der Health-Endpunkt antwortet mit `ok: true`, Event-Service `quanttrend-events/11.3` und Katalog `11.3.0`.
+
+**P0-Sicherheitsbefund:** Der öffentliche Aufruf `/relay.php?diagnostics=1` lieferte ohne zusätzliches Diagnose-Token ein JSON mit Server- und Providerdiagnosen. Sichtbar waren unter anderem PHP-Version und verfügbare Transportfunktionen. Der aktuelle Main-Stand 12.5.46 verlangt an diesem Endpunkt dagegen `QT_DIAGNOSTICS_TOKEN` mit mindestens 32 Zeichen und verifiziert den Header `X-QuantTrend-Diagnostics-Token`; ohne Token ist der Endpunkt deaktiviert. Die Hauptdomain führt damit nachweislich eine ältere und weniger restriktive Relay-Version aus.
+
+Die öffentliche Diagnoseprobe meldete für die priorisierten ETFs Yahoo HTTP 200 mit fünf Bars im Diagnosefenster sowie Stooq HTTP 200 ohne parsebare Bars. Das ist nur ein begrenzter Diagnoseabruf und kein Nachweis über die Verfügbarkeit einer vollständigen Fünfjahreshistorie.
+
+Der HTTPS-Abruf der Hauptdomain schlug in den verwendeten externen Prüfdiensten mit einem TLS-/SSL-Fehler fehl; der HTTP-Aufruf war dagegen abrufbar. Ein unabhängiger Zertifikats-/TLS-Handshake-Test ist noch erforderlich. Deshalb wird noch keine abschließende Aussage über die TLS-Konfiguration getroffen. Bis zur Klärung darf der HTTP-Zugriff nicht als sichere Produktionsbereitstellung gelten.
+
 ## 4. Produkt- und Implementierungsbefunde
 
 ### 4.1 Fail-closed-Verhalten bei fehlenden Kursdaten
@@ -207,7 +217,7 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 | Priorität | Befund | Status |
 |---|---|---|
-| P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
+| P0 | Hauptdomain auf aktuellen Stand bringen und öffentlich erreichbaren Diagnose-Endpunkt schließen | Bestätigt: Hauptdomain 12.4.2; Diagnose-JSON ohne Token abrufbar |\n| P0 | HTTPS/TLS der Hauptdomain unabhängig prüfen und HTTP als unsicheren Zugriff behandeln | Externe HTTPS-Prüfung mit SSL-Fehler; unabhängiger Handshake-Test offen |\n| P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
 | P1 | Render-Deployment auf `main` 12.5.46 aktualisieren und Deployment-Ursache ermitteln | Bestätigter Versionsrückstand; Render-Dashboard/Deployment-Commit offen |
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
 | P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Offen |
@@ -222,13 +232,13 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 
 ## 8. Nächste Arbeitsschritte
 
-1. Live-Preview aus einer Umgebung mit normalem Internetzugang prüfen: HTTP-Status, TLS, Health-Endpoint, HTML-Version, Browserkonsole und Provider-Netzwerkantworten.
-2. Same-Origin-Relay-Integration für gehostete PHP-Umgebungen gezielt testen. API-Key-Requests müssen weiterhin direkt und unter lokaler Quota-Reservierung laufen, sofern keine sichere serverseitige Secret-Verwaltung vorgesehen ist.
-3. Vollständigen Gitleaks-Scan im vollständigen Clone durchführen und Findings redigiert dokumentieren.
-4. Lokale Quota-Reservierung mit parallelen Tabs, Web-Locks-Verfügbarkeit, beschädigtem Ledger und gelöschtem Speicher testen.
-5. Dokumentations- und Testdrift beheben, ohne historische Release-Notizen oder Parser-Kompatibilität zu entfernen.
-6. Dependency-/Build-Reproduzierbarkeit härten.
-7. Erst nach abgeschlossener Baseline die tieferen Security- und Architekturpatches beginnen.
+1. Hauptdomain sofort auf einen aktuellen, token-geschützten Relay-Stand bringen; den öffentlich erreichbaren Diagnose-Endpunkt bis zur Aktualisierung deaktivieren.\n2. HTTPS/TLS der Hauptdomain mit einem unabhängigen Handshake-Test prüfen; HTTP-Zugriff nicht als sichere Produktionsbereitstellung akzeptieren.\n3. Render-Preview aus einer Umgebung mit normalem Internetzugang prüfen: HTTP-Status, Health-Endpoint, HTML-Version, Browserkonsole und Provider-Netzwerkantworten.
+4. Same-Origin-Relay-Integration für gehostete PHP-Umgebungen gezielt testen. API-Key-Requests müssen weiterhin direkt und unter lokaler Quota-Reservierung laufen, sofern keine sichere serverseitige Secret-Verwaltung vorgesehen ist.
+5. Vollständigen Gitleaks-Scan im vollständigen Clone durchführen und Findings redigiert dokumentieren.
+6. Lokale Quota-Reservierung mit parallelen Tabs, Web-Locks-Verfügbarkeit, beschädigtem Ledger und gelöschtem Speicher testen.
+7. Dokumentations- und Testdrift beheben, ohne historische Release-Notizen oder Parser-Kompatibilität zu entfernen.
+8. Dependency-/Build-Reproduzierbarkeit härten.
+9. Erst nach abgeschlossener Baseline die tieferen Security- und Architekturpatches beginnen.
 
 ## 9. Freigabestatus
 
