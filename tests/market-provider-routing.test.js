@@ -310,3 +310,85 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.match(html.slice(syncStart,syncEnd),/const syncState=structuredClone\(state\);if\(syncState\.settings\)\{delete syncState\.settings\.alphaKey;delete syncState\.settings\.twelveKey;\}/,'server sync excludes both local API keys');
  assert.doesNotMatch(html,/id="alphaTier"|Premium|premium/i,'UI and routing contain no paid-tier selection');
 }
+
+
+// Hosted HTTPS builds automatically use the same-origin PHP relay for keyless market-data providers.
+{
+ const start=html.indexOf('function defaultMarketRelayProxy(');
+ const end=html.indexOf('async function fetchText',start);
+ assert.ok(start>=0&&end>start,'default same-origin relay helper boundaries exist');
+ const context={URL};
+ vm.runInNewContext(html.slice(start,end)+';this.__relay=defaultMarketRelayProxy;',context);
+ const relay=(url,href)=>context.__relay(url,href);
+ const hosted='https://quanttrend-preview.example/';
+ const expected='https://quanttrend-preview.example/relay.php?url=';
+ assert.equal(relay('https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d',hosted),expected,
+   'Yahoo chart requests use the same-origin relay on HTTPS hosting');
+ assert.equal(relay('https://query2.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d',hosted),expected,
+   'Yahoo secondary chart host uses the same-origin relay');
+ assert.equal(relay('https://stooq.com/q/d/l/?s=eunl.de&i=d',hosted),expected,
+   'Stooq CSV requests use the same-origin relay on HTTPS hosting');
+ assert.equal(relay('https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=SPY&apikey=test',hosted),'',
+   'Alpha Vantage API-key requests remain direct');
+ assert.equal(relay('https://api.twelvedata.com/time_series?symbol=EUNL&apikey=test',hosted),'',
+   'Twelve Data API-key requests remain direct');
+ assert.equal(relay('https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?token=test',hosted),'',
+   'Any credential-bearing query bypasses automatic relay routing');
+ assert.equal(relay('https://api.gdeltproject.org/api/v2/doc/doc?query=test',hosted),'',
+   'Unrelated public data providers are not silently rerouted');
+ assert.equal(relay('https://query1.finance.yahoo.com.evil.example/v8/finance/chart/EUNL.DE?range=5y',hosted),'',
+   'Host suffix lookalikes are not trusted');
+ assert.equal(relay('https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y','http://trade.erdgebunden.de/'),
+   '',
+   'Remote HTTP origins never auto-proxy market requests');
+ assert.equal(relay('https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y','http://localhost:8765/app/index.html'),
+   'http://localhost:8765/app/relay.php?url=',
+   'Loopback development servers may use their same-origin relay over HTTP');
+ assert.equal(relay('https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y','file:///tmp/index.html'),'',
+   'file:// builds do not assume a PHP relay exists');
+ assert.ok(html.includes("proxy=configuredProxy||(!sensitive?defaultMarketRelayProxy(url,location.href):'')"),
+   'A user-configured proxy overrides the safe automatic default');
+ assert.ok(html.includes('if(!r.ok&&target!==url&&[404,405,501].includes(r.status))'),
+   'Static hosts without PHP retain the existing direct-provider fallback');
+}
+
+
+// Credentials and private server sync are disabled on remote insecure HTTP origins.
+{
+ const start=html.indexOf('function isSecureAppOrigin(');
+ const end=html.indexOf('const SECURE_APP_ORIGIN',start);
+ assert.ok(start>=0&&end>start,'secure app-origin helper boundaries exist');
+ const context={URL};
+ vm.runInNewContext(html.slice(start,end)+';this.__secure=isSecureAppOrigin;',context);
+ const secure=href=>context.__secure(href);
+ assert.equal(secure('https://trade.erdgebunden.de/'),true,'HTTPS origins are trusted');
+ assert.equal(secure('file:///home/user/tradar/index.html'),true,'local file builds remain usable');
+ assert.equal(secure('http://localhost:8765/'),true,'localhost development remains usable');
+ assert.equal(secure('http://127.0.0.1:8765/'),true,'IPv4 loopback remains usable');
+ assert.equal(secure('http://[::1]:8765/'),true,'IPv6 loopback remains usable');
+ assert.equal(secure('http://trade.erdgebunden.de/'),false,'remote HTTP origins are not trusted');
+ assert.equal(secure('http://localhost.evil.example/'),false,'lookalike hostnames are not trusted');
+ assert.equal(secure('ftp://trade.erdgebunden.de/'),false,'non-web protocols are not trusted');
+ const syncStart=html.indexOf('function isSecureSyncOrigin(');
+ const syncEnd=html.indexOf('const SECURE_APP_ORIGIN',syncStart);
+ assert.ok(syncStart>=0&&syncEnd>syncStart,'secure sync-origin helper boundaries exist');
+ const syncContext={URL};
+ vm.runInNewContext(html.slice(syncStart,syncEnd)+';this.__secureSync=isSecureSyncOrigin;',syncContext);
+ const secureSync=href=>syncContext.__secureSync(href);
+ assert.equal(secureSync('https://trade.erdgebunden.de/'),true,'HTTPS allows private sync');
+ assert.equal(secureSync('http://localhost:8765/'),true,'loopback allows local sync');
+ assert.equal(secureSync('file:///home/user/tradar/index.html'),false,'file builds do not enable server sync');
+ assert.equal(secureSync('http://trade.erdgebunden.de/'),false,'remote HTTP does not enable private sync');
+ assert.match(html,/function keyFor\(p\)\{if\(!SECURE_APP_ORIGIN\)return ''/,
+   'API provider keys are not used on remote insecure origins');
+ const serverSyncStart=html.indexOf('async function syncToServer(){');
+ const serverSyncEnd=html.indexOf('function bindServerSync',serverSyncStart);
+ assert.ok(serverSyncStart>=0&&serverSyncEnd>serverSyncStart,'server sync function boundaries exist');
+ assert.match(html.slice(serverSyncStart,serverSyncEnd),/if\(!SECURE_SYNC_ORIGIN\)throw Error/,
+   'private server synchronization fails closed on remote insecure origins and file builds');
+ assert.match(html,/id="insecureOriginWarning"/,'remote insecure origins display a visible warning');
+ assert.match(html,/for\(const id of \['apiKey','alphaKey','twelveKey'\]\)/,
+   'API key controls are disabled on remote insecure origins');
+ assert.match(html,/for\(const id of \['syncToken','syncPull','syncPush'\]\)/,
+   'private sync controls are disabled unless HTTPS or loopback is used');
+}
