@@ -148,7 +148,7 @@ Das widerspricht dem tatsächlichen 12.5.46-Code und den Release-Angaben am Anfa
 
 Fundstelle: `README.md:113-115`.
 
-Die Release-Notizen zu 12.5.44 dürfen als historische Release-Dokumentation erhalten bleiben. Der aktuelle Abschnitt zur Marktdatenversorgung muss jedoch den Stand 12.5.46 beschreiben.
+Die Release-Notizen zu 12.5.44 dürfen als historische Release-Dokumentation erhalten bleiben. Der aktuelle Abschnitt zur Marktdatenversorgung wurde im Audit-Branch an den Free-only-Stand 12.5.46 angepasst. Die historische Release-Notiz 12.5.44 bleibt erhalten.
 
 ### 4.4 Veraltete Test-Fixture – bestätigter Befund
 
@@ -158,7 +158,7 @@ Die bestehende Test-Fixture prüft zwar, dass das inkrementelle Fenster auf `com
 
 Zusätzlich enthält derselbe Test noch einen historischen Kommentar zur Premium-OHLC-Anpassung. Die Parser-Unterstützung für bereits importierte Adjusted-Daten ist davon getrennt zu betrachten und darf nicht versehentlich entfernt werden.
 
-**Einordnung:** Kein Nachweis, dass die aktuelle UI einen Premium-Endpunkt aufruft. Es ist ein bestätigter Test-/Dokumentationsdrift, der korrigiert werden sollte, damit die Regressionstests den tatsächlich erlaubten Free-only-Pfad abbilden.
+**Einordnung:** Kein Nachweis, dass die aktuelle UI einen Premium-Endpunkt aufruft. Die Test-Fixture wurde im Audit-Branch auf `TIME_SERIES_DAILY` umgestellt und prüft jetzt explizit den Free-Endpunkt. Die Parser-Kompatibilität für bereits importierte Adjusted-Daten bleibt erhalten.
 
 ## 5. Security- und Dependency-Status
 
@@ -211,8 +211,8 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
 | P1 | Vollständigen Secret-Scan inkl. Historie durchführen | Offen |
 | P1 | Lokales Quota-Ledger auf Parallelzugriffe und Wiederherstellung testen | Offen |
-| P2 | README-Marktdatenabschnitt an Free-only 12.5.46 anpassen | Bestätigter Dokumentationsfehler |
-| P2 | Veraltete Alpha-Test-Fixture auf Free-only-Endpunkt umstellen | Bestätigter Testdrift |
+| P2 | README-Marktdatenabschnitt an Free-only 12.5.46 anpassen | Im Audit-Branch korrigiert; CI ausstehend |
+| P2 | Veraltete Alpha-Test-Fixture auf Free-only-Endpunkt umstellen | Im Audit-Branch korrigiert; CI ausstehend |
 | P2 | Playwright-Version und Browser-Testlaufzeit reproduzierbar pinnen | Bestätigter Reproduzierbarkeitspunkt |
 | P2 | Docker-Basisimage und GitHub-Actions-Referenzen härten | Härtungsvorschlag |
 | P2 | `.gitignore` ergänzen und lokale Artefakt-/Secret-Pfade schützen | Repository-Hygiene |
