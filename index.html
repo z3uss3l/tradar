@@ -1437,6 +1437,7 @@ async function syncFromServer(){
  finally{syncBusy=false;}
 }
 async function syncToServer(){
+ if(!SECURE_APP_ORIGIN)throw Error('Private Server-Synchronisierung ist nur über HTTPS oder lokal erlaubt.');
  if(syncBusy)throw Error('Ein Sync-Vorgang läuft bereits.');
  syncBusy=true;$('syncStatus').textContent='Lokaler Stand wird gesichert …';
  try{
