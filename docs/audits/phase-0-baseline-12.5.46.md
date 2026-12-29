@@ -121,7 +121,7 @@ Die Hauptdomain liefert über HTTP die Oberfläche mit Versionsangabe **12.4.2**
 
 Die öffentliche Diagnoseprobe meldete für die priorisierten ETFs Yahoo HTTP 200 mit fünf Bars im Diagnosefenster sowie Stooq HTTP 200 ohne parsebare Bars. Das ist nur ein begrenzter Diagnoseabruf und kein Nachweis über die Verfügbarkeit einer vollständigen Fünfjahreshistorie.
 
-Der HTTPS-Abruf der Hauptdomain schlug in den verwendeten externen Prüfdiensten mit einem TLS-/SSL-Fehler fehl; der HTTP-Aufruf war dagegen abrufbar und blieb auf HTTP, ohne dass der Prüfdienst eine HTTPS-Weiterleitung meldete. Ein unabhängiger Zertifikats-/TLS-Handshake-Test ist noch erforderlich. Deshalb wird noch keine abschließende Aussage über die TLS-Konfiguration getroffen. Bis zur Klärung darf der HTTP-Zugriff nicht als sichere Produktionsbereitstellung gelten. Wenn Nutzer die Anwendung über HTTP öffnen, können HTML/JavaScript und alle nicht zusätzlich geschützten Browserdaten auf dem Transportweg manipuliert oder mitgelesen werden.
+Der HTTPS-Abruf der Hauptdomain schlug in externen Prüfdiensten fehl. Ein zusätzlicher SSL-Labs-Test (API-Scan, Status `READY`) prüfte beide aufgelösten Adressen (IPv4 und IPv6) und meldete für beide `Failed to communicate with the secure server`; es wurden keine Zertifikatsketten und keine TLS-Protokolle erkannt. Der HTTP-Aufruf war dagegen abrufbar und blieb auf HTTP, ohne dass eine HTTPS-Weiterleitung gemeldet wurde. Damit ist ein funktionierender TLS-Zugang derzeit nicht nachgewiesen und HTTPS für diese Domain praktisch nicht nutzbar. Wenn Nutzer die Anwendung über HTTP öffnen, können HTML/JavaScript und alle nicht zusätzlich geschützten Browserdaten auf dem Transportweg manipuliert oder mitgelesen werden. Bis zur Bereitstellung eines gültigen TLS-Zertifikats darf die Hauptdomain nicht als sichere Produktionsbereitstellung verwendet werden.
 
 ## 4. Produkt- und Implementierungsbefunde
 
@@ -236,7 +236,7 @@ Die behauptete Hacker-News-/Scam-/Honey-Pot-Verbindung konnte mit den verfügbar
 | Priorität | Befund | Status |
 |---|---|---|
 | P0 | Hauptdomain auf aktuellen Stand bringen und öffentlich erreichbaren Diagnose-Endpunkt schließen | Bestätigt: Hauptdomain 12.4.2; Diagnose-JSON ohne Token abrufbar |
-| P0 | HTTPS/TLS der Hauptdomain unabhängig prüfen und HTTP als unsicheren Zugriff behandeln | Externe HTTPS-Prüfung mit SSL-Fehler; unabhängiger Handshake-Test offen |
+| P0 | HTTPS/TLS der Hauptdomain reparieren und HTTP als unsicheren Zugriff behandeln | SSL Labs: IPv4 und IPv6 ohne TLS-Protokoll/Zertifikatskette; HTTPS nicht nutzbar |
 | P1 | Live-Preview und tatsächliche Render-Datenversorgung reproduzieren | Teilweise: `/VERSION` und Health geprüft; Provider-Netzwerkpfad offen |
 | P1 | Render-Deployment auf `main` 12.5.46 aktualisieren und Deployment-Ursache ermitteln | Bestätigter Versionsrückstand; Render-Dashboard/Deployment-Commit offen |
 | P1 | Standardmäßigen Browser-Datenpfad und Same-Origin-Relay prüfen | Konkrete Prüfhypothese |
