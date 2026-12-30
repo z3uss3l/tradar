@@ -252,7 +252,7 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
   assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
   assert.ok(html.includes("priceSource:state.sets[asset]?.source"), 'event results store their source provenance');
-  assert.ok(html.includes("const eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
+  assert.ok(html.includes("const set=state.sets?.[state.asset],eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
 
     'ETF recommendations reject all ineligible adjusted-provider data');
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
