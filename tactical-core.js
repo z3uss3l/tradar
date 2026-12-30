@@ -30,6 +30,7 @@
   });
   const TYPES=new Set(["equity","government_bond","corporate_bond","money_market_fund","bond_fund","equity_fund"]);
   const finite=n=>typeof n==="number"&&Number.isFinite(n);
+  const allFinite=(...values)=>values.every(finite);
   function validIsin(isin){
     if(typeof isin!=="string"||!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) return false;
     let expanded="";
@@ -94,19 +95,31 @@
     const effectiveVenueFeeEUR=executionType==="etf_savings_plan"?0:venueFeeEUR;
     const spreadCost=notionalEUR*(qm.spreadBps/20000);
     const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
-    return {valid:true,executionType,orderFeeEUR,venueFeeEUR:effectiveVenueFeeEUR,feeEUR:orderFeeEUR+effectiveVenueFeeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
-      otherCostEUR:otherCost,totalEUR:orderFeeEUR+effectiveVenueFeeEUR+spreadCost+fxCost+otherCost,
-      spreadBps:qm.spreadBps,mid:qm.mid,executionReference:side==="buy"?qm.ask:qm.bid};
+    const feeEUR=orderFeeEUR+effectiveVenueFeeEUR;
+    const totalEUR=feeEUR+spreadCost+fxCost+otherCost;
+    const executionReference=side==="buy"?qm.ask:qm.bid;
+    if(!allFinite(orderFeeEUR,effectiveVenueFeeEUR,feeEUR,spreadCost,fxCost,otherCost,totalEUR,executionReference))
+      return {valid:false,reason:"Kostenberechnung erzeugt nicht-endliche Werte; Eingaben oder Kostenannahmen sind außerhalb des numerisch sicheren Bereichs."};
+    return {valid:true,executionType,orderFeeEUR,venueFeeEUR:effectiveVenueFeeEUR,feeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
+      otherCostEUR:otherCost,totalEUR,spreadBps:qm.spreadBps,mid:qm.mid,executionReference};
   }
   function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0,buyExecutionType="single_order",ingEtfSavingsPlanEligible=false,buyInstrumentType=null}){
     const common={baseFeeEUR,variableFeeRate,feeCapEUR,otherBps};
     const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,venueFeeEUR:fromVenueFeeEUR,fxBps:fromFxBps,...common});
     const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,venueFeeEUR:toVenueFeeEUR,fxBps:toFxBps,executionType:buyExecutionType,ingEtfSavingsPlanEligible,instrumentType:buyInstrumentType,...common});
     if(!sell.valid||!buy.valid) return {valid:false,reason:sell.reason||buy.reason};
-    return {valid:true,sell,buy,feesEUR:sell.feeEUR+buy.feeEUR,orderFeesEUR:sell.orderFeeEUR+buy.orderFeeEUR,venueFeesEUR:sell.venueFeeEUR+buy.venueFeeEUR,
-      spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,fxEUR:sell.fxCostEUR+buy.fxCostEUR,
-      otherEUR:sell.otherCostEUR+buy.otherCostEUR,totalEUR:sell.totalEUR+buy.totalEUR,
-      taxEUR:null,taxStatus:"not-estimated",
+    const totals={
+      feesEUR:sell.feeEUR+buy.feeEUR,
+      orderFeesEUR:sell.orderFeeEUR+buy.orderFeeEUR,
+      venueFeesEUR:sell.venueFeeEUR+buy.venueFeeEUR,
+      spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,
+      fxEUR:sell.fxCostEUR+buy.fxCostEUR,
+      otherEUR:sell.otherCostEUR+buy.otherCostEUR,
+      totalEUR:sell.totalEUR+buy.totalEUR
+    };
+    if(!allFinite(...Object.values(totals)))
+      return {valid:false,reason:"Kombinierte Wechselkosten sind numerisch nicht endlich; Vergleich wird fail-closed abgebrochen."};
+    return {valid:true,sell,buy,...totals,taxEUR:null,taxStatus:"not-estimated",
       note:"Steuerwirkung ist individuell und wird nicht als pauschale Gebühr erfunden."};
   }
   function assessDataQuality({bars,quote,now=Date.now(),instrumentType="equity",instrument=null,config={}}){
@@ -160,8 +173,11 @@
     const uncertaintyEUR=capitalEUR*uncertaintyPct/100;
     const netEUR=grossEUR-costsEUR-uncertaintyEUR;
     const hurdleEUR=costsEUR*cfg.switchCostMultiplier;
+    const netReturnPct=netEUR/capitalEUR*100;
+    if(!allFinite(grossEUR,costsEUR,uncertaintyEUR,netEUR,hurdleEUR,netReturnPct))
+      return {valid:false,eligible:false,reason:"Nettovorteil-Berechnung erzeugt nicht-endliche Werte; Entscheidung bleibt gesperrt."};
     return {valid:true,eligible:netEUR>0&&netEUR>=hurdleEUR,grossEUR,costsEUR,
-      uncertaintyEUR,netEUR,hurdleEUR,netReturnPct:netEUR/capitalEUR*100,
+      uncertaintyEUR,netEUR,hurdleEUR,netReturnPct,
       reason:netEUR<=0?"Erwarteter Vorteil wird durch Kosten und Unsicherheit aufgezehrt.":
         netEUR<hurdleEUR?"Nettovorteil unterschreitet die Wechselhürde.":"Wechselhürde erfüllt; weitere Risiko- und Datenprüfungen bleiben erforderlich."};
   }
@@ -199,6 +215,8 @@
     const uncertaintyEUR=capitalEUR*Math.max(0,uncertaintyPct)/100;
     const netIncrementalEUR=grossIncrementalEUR-switchCostEUR-uncertaintyEUR;
     const hurdleEUR=switchCostEUR*cfg.switchCostMultiplier;
+    if(!allFinite(grossIncrementalEUR,uncertaintyEUR,netIncrementalEUR,hurdleEUR))
+      return {valid:false,eligible:false,reason:"Hold-vs-Switch-Berechnung erzeugt nicht-endliche Werte; Entscheidung bleibt gesperrt."};
     return {valid:true,eligible:netIncrementalEUR>0&&netIncrementalEUR>=hurdleEUR,
       grossIncrementalEUR,uncertaintyEUR,switchCostEUR,netIncrementalEUR,hurdleEUR,
       reason:netIncrementalEUR>=hurdleEUR&&netIncrementalEUR>0?"Wechselhürde gegenüber Halten erfüllt.":"Halten ist nach Kosten und Unsicherheit vorzuziehen."};
