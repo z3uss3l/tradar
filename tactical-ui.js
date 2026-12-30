@@ -29,8 +29,11 @@ function calculate(){
   if(!Number.isFinite(timestamp)||timestamp>Date.now())throw Error('Zeitstempel fehlt oder liegt in der Zukunft.');
   if(!source)throw Error('Kursquelle fehlt.');
   if(!$('qtTacticalRealQuote').checked)throw Error('Quote nicht als tatsächlich abgelesener Geld-/Briefkurs bestätigt.');
-  const venue=$('qtTacticalVenue').value,venueFeeEUR=venue==='xetra'?2.90:venue==='other'?1.90:0;
-  const venueName=venue==='xetra'?'Xetra':venue==='other'?'München / Stuttgart / Euwax':'ING-Direkthandel';
+  const venue=$('qtTacticalVenue').value;
+  const venueFees={direct:0,other:1.90,xetra:2.90};
+  const venueNames={direct:'ING-Direkthandel',other:'München / Stuttgart / Euwax',xetra:'Xetra'};
+  if(!Object.hasOwn(venueFees,venue))throw Error('Unbekannter ING-Handelsplatz; Gebührenberechnung wird fail-closed abgebrochen.');
+  const venueFeeEUR=venueFees[venue],venueName=venueNames[venue];
   const instrument={id:asset,name:assetMeta[0],isin:meta.isin,type:instrumentType,currency:assetMeta[2],venue:venueName};
   const validation=T.validateInstrument(instrument);if(!validation.valid)throw Error(validation.errors.join(' '));
   const quote={bid,ask,timestamp,source,venue:venueName,currency:instrument.currency,realQuote:true};
