@@ -4011,7 +4011,7 @@ const QT12Dependency=(()=>{
   const key=assets.map(a=>{const set=state.sets?.[a];return [a,set?.fingerprint||'',set?.bars?.length||0,set?.basis||'',set?.bars?.at(-1)?.date||''].join(':')}).join('|');
   if(key!==cachedKey){cachedKey=key;cachedData=compute();}
   const d=cachedData,basisOK=d.dates.every(x=>x.basis==='adjusted');
-  const signals=assets.map(asset=>({asset,direction:state.qt12Recommendations?.[asset]?.direction||'—'}));
+  const signals=assets.map(asset=>({asset,direction:hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])?'NICHT BESTIMMBAR':state.qt12Recommendations?.[asset]?.direction||'—'}));
   const directional=signals.filter(x=>['STEIGEND','FALLEND'].includes(x.direction));
   const same=directional.length>=2&&directional.every(x=>x.direction===directional[0].direction);
   const direction=same?directional[0].direction:null;
@@ -4024,6 +4024,7 @@ const QT12Dependency=(()=>{
   const signalText=signals.map(x=>names[x.asset]+': '+(x.direction||'—')).join(' · ');
   const flags=[];
   if(!basisOK)flags.push('Mindestens eine Kursreihe ist nicht als adjustiert bestätigt; Ausschüttungseffekte können Renditekorrelationen verzerren.');
+  if(assets.some(asset=>hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])))flags.push('Mindestens eine adjustierte Yahoo-/Alpha-Kursreihe enthält noch nicht normalisiertes Rohvolumen. Das betreffende Asset bleibt für Signale und Training gesperrt, bis der vollständige Backfill abgeschlossen ist.');
   if(d.pairs.some(x=>x.n<120))flags.push('Mindestens ein ETF-Paar hat weniger als 120 gemeinsame Tagesrenditen.');
   if(same)flags.push('Alle verfügbaren Richtungsprognosen zeigen '+direction+'. Wegen der gemessenen Abhängigkeit ist das keine unabhängige Mehrfachbestätigung.');
   if(!flags.length)flags.push('Abhängigkeiten sind deskriptiv; Korrelation und Lead-Lag belegen keine Kausalität.');
