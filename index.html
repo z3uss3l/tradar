@@ -2628,12 +2628,15 @@ async function loadMarket(options={}){
    h.attempts.push(entry);renderMarketHealth();
    try{
     let data=await fetchText(route.url,route.json),raw=route.parse(data),basis=raw.__quanttrendBasis||route.basis,timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset),checked=validateBars(raw,timezone);
+    // Establish the incoming price basis before comparing historical coverage.
+    // Missing Adjusted-Close must be reported as a basis failure, not as a
+    // misleading missing-history/backfill failure.
+    if(!marketBasisCompatible(state.sets[asset],basis))throw Error('Provider liefert keine bestätigte Adjustierung; die vorhandene adjustierte Kursreihe bleibt erhalten.');
     if(sameSeries&&route.p==='yahoo'&&old?.basis==='adjusted'&&!route.incremental){
      const coverage=validateFullBackfillCoverage(old.bars,checked.bars);
      if(!coverage.ok)throw Error('Adjusted Yahoo benötigt einen vollständigen Backfill, der den gesamten gespeicherten Datenbestand abdeckt ('+coverage.reason+'); keine gemischte Historie installiert.');
      forceReplace=true;
     }
-    if(!marketBasisCompatible(state.sets[asset],basis))throw Error('Provider liefert keine bestätigte Adjustierung; die vorhandene adjustierte Kursreihe bleibt erhalten.');
     if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
     let current=state.sets[asset],compatible=current&&current.source===route.source&&current.basis===basis;
     if(route.incremental&&current){
@@ -2644,6 +2647,7 @@ async function loadMarket(options={}){
       route=baseRoute;
       data=await fetchText(route.url,route.json);raw=route.parse(data);
       basis=raw.__quanttrendBasis||route.basis;timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset);checked=validateBars(raw,timezone);
+      if(!marketBasisCompatible(state.sets[asset],basis))throw Error('Provider liefert keine bestätigte Adjustierung; die vorhandene adjustierte Kursreihe bleibt erhalten.');
       if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
       current=state.sets[asset];compatible=current&&current.source===route.source&&current.basis===basis;
       const coverage=validateFullBackfillCoverage(current?.bars,checked.bars);
