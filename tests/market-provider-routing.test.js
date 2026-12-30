@@ -264,6 +264,35 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.deepEqual(Array.from(context.hints()),[],'unsupported futures do not show irrelevant API-key guidance');
 }
 
+// All chunks of one Event API batch must share one catalog and guard identity.
+{
+ const start=html.indexOf('function eventBatchIdentity(');
+ const end=html.indexOf('\\nasync function syncEventsServer',start);
+ assert.ok(start>=0&&end>start,'event batch identity helper boundaries exist');
+ const context={Array,Set,String,Error,RegExp};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.identity=eventBatchIdentity;',context);
+ const sha='a'.repeat(64);
+ const valid=context.identity([
+  {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'paper'}},
+  {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'paper'}}
+ ]);
+ assert.equal(valid.catalog_version,'11.3.0');
+ assert.equal(valid.catalog_sha256,sha);
+ assert.equal(valid.mode,'paper');
+ assert.throws(()=>context.identity([
+  {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'paper'}},
+  {catalog_version:'11.3.1',catalog_sha256:'b'.repeat(64),event_guard:{mode:'paper'}}
+ ]),/wechselte/,'catalog replacement during chunk processing must reject the entire batch');
+ assert.throws(()=>context.identity([
+  {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'paper'}},
+  {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'live'}}
+ ]),/wechselte/,'mixed guard modes must reject the entire batch');
+ assert.throws(()=>context.identity([
+  {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'paper'}},
+  {catalog_version:'11.3.0',catalog_sha256:sha}
+ ]),/vollständige Katalog/,'a chunk without a guard identity must fail closed');
+}
+
 // Free API quota reservations are persistent, per-key, conservative, and fail closed.
 {
  const start=html.indexOf('const FREE_PROVIDER_QUOTAS=');
