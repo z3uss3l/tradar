@@ -1533,7 +1533,7 @@ async function verifyMarketDataFingerprint(bars,fingerprint){
 }
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset,timezone=null){
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
- const old=state.sets[asset],revisions=0;
+ const old=state.sets[asset];let revisions=0;
  const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
  const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
  if(preserveRawVolume){
