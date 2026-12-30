@@ -116,6 +116,7 @@ assert.match(html,/volumeBasis:hasUnverifiedAdjustedYahooVolume\(set\)\?'unverif
 assert.match(html,/currentResult\(asset\)\{const r=state\.results\?\.\[asset\],set=state\.sets\?\.\[asset\];if\(isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\)return null/,'QT12 cannot reuse stale model results when adjusted volume is unverified');
 
 assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy adjusted journal records without explicit volume-basis provenance are excluded from champion selection');
+assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy adjusted journal records without explicit volume-basis provenance are excluded from journal accuracy metrics');
 
  const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
  const end=html.indexOf('function validateFullBackfillCoverage(',start);
