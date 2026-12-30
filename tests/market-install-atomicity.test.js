@@ -88,6 +88,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
  c=makeContext();
+ c.state.sets.SPY.bars=[];
  const importedAdjusted=bars().map(bar=>({...bar,volume:null,rawVolume:bar.volume}));
  const imported=await c.runInstall(importedAdjusted,'Import yahoo-response.json','adjusted',false,'SPY','UTC');
  assert.equal(imported,true,'adjusted provider data imported from a file still retains explicit raw volume');
