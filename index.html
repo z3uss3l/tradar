@@ -2702,8 +2702,8 @@ async function loadMarket(options={}){
   throw Error('Kein Online-Abruf erfolgreich. '+(h.attempts.length?h.attempts.map(a=>a.provider+': '+a.status).join(' | '):'Keine Provider-Route verfügbar.'));
  }catch(e){
   h.mode='cache';h.error=cleanError(e);
-  if(!state.sets[asset]&&SNAPSHOTS[asset]){const snap=SNAPSHOTS[asset];await install(snap.bars,snap.source,snap.basis,false,asset);state.sets[asset].snapshotRetrievedAt=snap.retrieved_at;h.mode='snapshot';state.marketHealth[asset]=h;}
-  message(h.error+(state.sets[asset]?' Letzter geprüfter Datenstand bleibt nutzbar. Datum beachten.':' Keine Kurse erfunden. Originaldatei über Quellenlink öffnen und importieren.'),'error');await save();return false;
+  if((!state.sets[asset]||isDisallowedLegacyProviderSource(state.sets[asset]))&&SNAPSHOTS[asset]){const snap=SNAPSHOTS[asset];await install(snap.bars,snap.source,snap.basis,false,asset);state.sets[asset].snapshotRetrievedAt=snap.retrieved_at;h.mode='snapshot';state.marketHealth[asset]=h;}
+  message(h.error+(isDisallowedLegacyProviderSource(state.sets[asset])?' Twelve-Data-Basic-Altbestand bleibt unverändert archiviert, ist aber für sichtbare App-Nutzung gesperrt.':state.sets[asset]?' Letzter zulässiger, geprüfter Datenstand bleibt nutzbar. Datum beachten.':' Keine Kurse erfunden. Originaldatei über Quellenlink öffnen und importieren.'),'error');await save();return false;
  }finally{marketLoading=false;$('fetch').disabled=busy;$('asset').disabled=false;$('train').disabled=busy;renderMarketHealth();}
 }
 function sourceSlot(key,asset=state.asset){return ['sectorNews','earnings'].includes(key)?key+'@'+asset:key}
