@@ -205,9 +205,13 @@ function qt_origin_guard(): void {
         return;
     }
     $scheme = qt_request_scheme();
-    if (!$parts || !in_array($originScheme, ['http','https'], true)
+    if (!is_array($parts) || !in_array($originScheme, ['http','https'], true)
         || $originScheme !== $scheme || $originHost === '' || $originHost !== $requestHost
-        || $originPort !== qt_request_port($scheme)) {
+        || $originPort !== qt_request_port($scheme)
+        || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
+        || isset($hostParts['path']) || isset($hostParts['query']) || isset($hostParts['fragment'])
+        || isset($parts['user']) || isset($parts['pass'])
+        || isset($parts['path']) || isset($parts['query']) || isset($parts['fragment'])) {
         qt_reply(403, ['ok'=>false,'error'=>'Cross-Origin-Sync ist nicht erlaubt.']);
     }
 }
