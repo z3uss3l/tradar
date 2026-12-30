@@ -77,10 +77,10 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 
  {
   const start=html.indexOf('function validateRawVolumeArchive(');
-  const end=html.indexOf('\\nasync function mergeHistoricalAssetFromBackup(',start);
+  const end=html.indexOf('\nasync function mergeHistoricalAssetFromBackup(',start);
   assert.ok(start>=0&&end>start,'raw-volume archive validator has stable source boundaries');
   const context={};vm.createContext(context);
-  vm.runInContext(html.slice(start,end)+'\\nthis.validate=validateRawVolumeArchive;',context);
+  vm.runInContext(html.slice(start,end)+'\nthis.validate=validateRawVolumeArchive;',context);
   const valid=context.validate({
    '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'},{value:990,source:'Stooq',basis:'as-traded'}],
    '2026-12-22':{value:1200,source:'Yahoo Finance',basis:'as-traded'}
