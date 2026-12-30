@@ -338,6 +338,33 @@ qtEventsAssertSameOrigin([
 ]);
 qtAssert(true, 'Explicitly trusted reverse proxy may supply the public HTTPS scheme and port');
 
+qtEventsAssertSameOrigin([
+    'REMOTE_ADDR' => '10.0.0.1',
+    'HTTP_ORIGIN' => 'https://trade.example',
+    'HTTP_HOST' => 'trade.example',
+    'HTTP_X_FORWARDED_PROTO' => 'http, https',
+    'HTTP_X_FORWARDED_PORT' => '80, 443',
+    'SERVER_PORT' => '80'
+]);
+qtAssert(true, 'Event API trusts the rightmost proxy-appended scheme and port, not attacker-supplied leftmost values');
+
+putenv('QT_TRUSTED_PROXY_CIDRS=0.0.0.0/0');
+$wideProxyRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '10.0.0.1',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'trade.example',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_PORT' => '443',
+        'SERVER_PORT' => '80'
+    ]);
+} catch (QTEventError $e) {
+    $wideProxyRejected = $e->status === 503;
+}
+qtAssert($wideProxyRejected, 'A trust-all /0 proxy CIDR is rejected as unsafe configuration');
+
+
 putenv('QT_TRUSTED_PROXY_CIDRS=invalid-cidr');
 $invalidProxyOriginRejected = false;
 try {
