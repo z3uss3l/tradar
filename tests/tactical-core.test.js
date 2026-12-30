@@ -40,6 +40,8 @@ test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halb
  assert.equal(foreignWithFx.fxCostEUR,1.25);
  const foreignAboveMinimum=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada',currency:'USD'},fxBps:30});
  assert.equal(foreignAboveMinimum.fxCostEUR,1.50);
+ const fakeSavingsVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'ETF-Sparplan'}});
+ assert.equal(fakeSavingsVenue.valid,false,'a savings-plan label must not make a normal single order free of venue charges');
  const unknownVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Unbekannter Handelsplatz'}});
  assert.equal(unknownVenue.valid,false);
  const munich=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'München'}});
