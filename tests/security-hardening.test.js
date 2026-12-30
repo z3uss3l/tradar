@@ -175,3 +175,10 @@ test('all checkout actions are pinned to the verified immutable v7 commit',()=>{
  assert.ok(refs.every(ref=>ref==='3d3c42e5aac5ba805825da76410c181273ba90b1'),
    'every checkout action resolves to the same immutable commit verified for upstream v7');
 });
+
+test('Event API trusts forwarded scheme and port only from explicitly configured proxy CIDRs',()=>{
+ assert.match(events,/function qtEventsTrustsForwardedHeaders\\(array \\$server\\): bool/);
+ assert.match(events,/qtEventsTrustsForwardedHeaders\\(\\$server\\)/);
+ assert.match(events,/qtEventsAssertSameOrigin\\(\\$_SERVER\\)/);
+ assert.doesNotMatch(events,/\\$forwardedProto=trim\\(explode\\(',',\\(string\\)\\(\\$_SERVER\\['HTTP_X_FORWARDED_PROTO'\\]/);
+});
