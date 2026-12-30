@@ -90,7 +90,6 @@
     if(/stuttgart/.test(value)) return 1.90;
     if(/xetra|frankfurt|düsseldorf|duesseldorf|hamburg|hannover/.test(value)) return 2.90;
     if(/usa|kanada|canada|\bnyse\b|\bnasdaq\b|\btsx\b/.test(value)) return 14.90;
-    if(/etf[- ]?sparplan/.test(value)) return 0;
     return null;
   }
   function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=DEFAULTS.fxBps,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false,instrumentType=null}){
