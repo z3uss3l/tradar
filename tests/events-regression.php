@@ -327,6 +327,21 @@ qtEventsAssertSameOrigin([
 ]);
 qtAssert(true, 'Native HTTPS origin is validated from server transport metadata, not spoofed forwarded headers');
 
+$hostPortMismatchRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '192.168.1.25',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'trade.example:8443',
+        'HTTPS' => 'on',
+        'SERVER_PORT' => '443'
+    ]);
+} catch (QTEventError $e) {
+    $hostPortMismatchRejected = $e->status === 403;
+}
+qtAssert($hostPortMismatchRejected, 'Event API rejects a Host authority port that differs from the browser Origin even when SERVER_PORT matches');
+
+
 putenv('QT_TRUSTED_PROXY_CIDRS=10.0.0.0/8');
 qtEventsAssertSameOrigin([
     'REMOTE_ADDR' => '10.0.0.5',
