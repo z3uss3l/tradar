@@ -112,6 +112,10 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   vm.runInContext(html.slice(start,end)+'\nthis.eligible=journalVolumeBasisEligible;',context);
   const eligible=context.eligible;
   assert.equal(eligible({volumeBasis:'source-native'}),true);
+  assert.equal(eligible({volumeBasis:'source-native',basis:'adjusted',source:'Import adjusted-history.csv'}),false,'source-native volume is not proof of split-adjusted volume beside adjusted OHLC');
+  assert.equal(eligible({basis:'adjusted',source:'Import adjusted-history.csv'}),false,'adjusted manual-import journal rows without explicit volume provenance are excluded regardless of source label');
+  assert.equal(eligible({volumeBasis:'not-provided',basis:'adjusted',source:'Import adjusted-history.csv'}),true,'explicitly absent volume is safe beside adjusted OHLC');
+
   assert.equal(eligible({volumeBasis:'not-provided'}),true);
   assert.equal(eligible({volumeBasis:'not-provided',source:'Twelve Data Basic'}),false,'disallowed legacy Twelve Data journal rows are excluded even with explicit volume metadata');
   assert.equal(eligible({volumeBasis:'unverified'}),false);
