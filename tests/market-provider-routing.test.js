@@ -128,6 +128,7 @@ assert.match(html,/result=\(\)=>hasUnverifiedAdjustedYahooVolume\(active\(\)\)\?
 assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude mixed-basis adjusted data');
 assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,'prospective champion metrics exclude mixed-basis adjusted data');
 assert.match(html,/hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)\?'NICHT BESTIMMBAR'/,'portfolio dependency signals do not reuse stale directions');
+assert.match(html,/currentResult\(asset\)\{const r=state\.results\?\.\[asset\],set=state\.sets\?\.\[asset\];[\s\S]{0,300}!hasUnverifiedAdjustedYahooVolume\(set\)/,'QT12 central result validation rejects legacy adjusted Yahoo/Alpha data with unverified volume');
 
 assert.match(html,/const coverage=validateFullBackfillCoverage\(old\.bars,checked\.bars\)/,'adjusted Yahoo refresh verifies full historical coverage before replacement');
 
