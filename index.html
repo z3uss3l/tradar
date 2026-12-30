@@ -1558,13 +1558,16 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
   raw=raw.map(bar=>({...bar,volume:null}));
  }
  let valid=validateBars(raw,effectiveTimezone);
+ if(old&&old.source===source&&old.basis===basis){
+  const oldByDate=new Map(old.bars.map(bar=>[bar.date,bar]));
+  for(const bar of valid.bars){
+   if(oldByDate.has(bar.date)&&['open','high','low','close','volume'].some(key=>oldByDate.get(bar.date)[key]!==bar[key]))revisions++;
+  }
+ }
  if(merge&&old&&old.source===source&&old.basis===basis){
   const oldBars=preserveRawVolume?old.bars.map(bar=>({...bar,volume:null})):old.bars;
   const map=new Map(oldBars.map(bar=>[bar.date,bar]));
-  for(const bar of valid.bars){
-   if(map.has(bar.date)&&['open','high','low','close','volume'].some(key=>map.get(bar.date)[key]!==bar[key]))revisions++;
-   map.set(bar.date,bar);
-  }
+  for(const bar of valid.bars)map.set(bar.date,bar);
   const excluded=valid.excluded;
   valid=validateBars([...map.values()],effectiveTimezone);
   valid.excluded+=excluded;
