@@ -113,6 +113,8 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 assert.match(html,/const preserveRawVolume=basis==='adjusted'/,'all adjusted sources, including manual imports, are archived before volume is removed from model inputs');
 assert.match(html,/function hasUnverifiedAdjustedYahooVolume\(set\)\{\s*return !!\(set&&set\.basis==='adjusted'&&Array\.isArray\(set\.bars\)/,'adjusted-volume guard does not depend on source-name strings');
 assert.match(html,/volumeBasis:hasUnverifiedAdjustedYahooVolume\(set\)\?'unverified':set\.volumeBasis/,'new journal records carry the dataset volume-basis provenance');
+assert.match(html,/currentResult\(asset\)\{const r=state\.results\?\.\[asset\],set=state\.sets\?\.\[asset\];if\(isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\)return null/,'QT12 cannot reuse stale model results when adjusted volume is unverified');
+
 assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy adjusted journal records without explicit volume-basis provenance are excluded from champion selection');
 
  const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
@@ -123,6 +125,11 @@ assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy 
  const recent=new Date(Date.now()-86400000).toISOString().slice(0,10);
  const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
  assert.equal(context.bad(legacy),true);
+ const imported={source:'Import adjusted-history.csv',basis:'adjusted',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(imported),true,'manual adjusted imports are blocked regardless of filename or source label');
+ const mislabeled={source:'Verified source',basis:'adjusted',volumeBasis:'as-traded',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(mislabeled),true,'backup metadata cannot certify raw volume as adjusted');
+
  assert.equal(context.fresh(legacy),false,'legacy adjusted series with raw volume must force a refresh');
  const corrected={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:null}]};
  assert.equal(context.bad(corrected),false);
