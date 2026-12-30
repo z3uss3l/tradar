@@ -118,11 +118,19 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
  assert.equal(context.bad(legacy),true);
  assert.equal(context.fresh(legacy),false,'legacy adjusted series with raw volume must force a refresh');
+ const staleSnapshot={source:'Yahoo Finance',basis:'adjusted',bars:[{date:'2020-01-01',volume:null}]};
+ assert.equal(context.fresh(staleSnapshot),false,'old genuine snapshots must not be treated as current training data');
+
  const corrected={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:null}]};
  assert.equal(context.bad(corrected),false);
  assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
 }
 assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
+assert.match(html,/if\(!marketDataFresh\(set\)\)throw Error\('Training gesperrt: letzte abgeschlossene Kursbar/,
+ 'manual training fails closed when the latest genuine market bar is stale');
+assert.match(html,/diagnostic:'STALE_PRICE_DATA'/,
+ 'the ETF portfolio run records a distinct no-signal state for stale market data');
+
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
 assert.match(html,/!isDisallowedLegacyProviderSource\(set\)&&!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude disallowed Twelve Data and mixed-basis adjusted data');
