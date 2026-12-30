@@ -18,7 +18,7 @@ const elements={
   alphaKey:{value:'test-alpha-key'}
 };
 const context={
-  ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR']},
+  ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],'XMAW.DE':['Xtrackers MSCI AC World Screened','etf','EUR'],'IQQE.DE':['iShares MSCI EM UCITS','etf','EUR'],SPY:['SPDR S&P 500','etf','USD'],GOLD:['Gold Futures','future','USD']},
   ETF_PRIORITY:['EUNL.DE','XMAW.DE','IQQE.DE'],
   ETF_META:{'EUNL.DE':{isin:'IE00B4L5Y983',exchangeSymbol:'EUNL',yahoo:'EUNL.DE'},'XMAW.DE':{isin:'IE00BGHQ0G80',exchangeSymbol:'XMAW',twelveMic:'XETR',yahoo:'XMAW.DE'},'IQQE.DE':{isin:'IE00B0M63177',exchangeSymbol:'IQQE',twelveMic:'XETR',yahoo:'IQQE.DE'}},
   $:id=>elements[id],
@@ -38,13 +38,19 @@ const alpha=routes.filter(r=>r.p==='alpha');
 const twelve=routes.filter(r=>r.p==='twelve');
 assert.equal(alpha.length,0,'Alpha Vantage compact history is excluded from automatic priority-ETF routing because 100 bars cannot satisfy the 500-bar gate');
 assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
-assert.equal(twelve.length,1,'Twelve Data Basic uses only the exchange symbol; no paid ISIN add-on fallback');
+assert.equal(twelve.length,0,'Twelve Data Basic must not route German XETRA ETFs because international exchange data requires Grow');
+assert.ok(routes.some(r=>r.p==='yahoo')&&routes.some(r=>r.p==='stooq'),'German priority ETFs retain free Yahoo and Stooq routes');
 elements.provider.value='alpha';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 assert.equal(context.__routes.filter(r=>r.p==='alpha').length,0,'Priority ETFs do not use Alpha compact history even when selected explicitly');
+elements.provider.value='twelve';elements.fallbacks.checked=false;
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
+assert.equal(context.__routes.filter(r=>r.p==='twelve').length,0,'Explicit Twelve Data selection cannot call a paid-only XETRA market on the free-only app');
+assert.equal(context.__routes.length,0,'With fallback disabled, unsupported German Twelve Data selection fails closed');
+elements.provider.value='auto';elements.fallbacks.checked=true;
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
-assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available for non-priority assets on the free tier');
+assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available for non-priority US ETFs on the free tier');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'SPY','Explicit Alpha Vantage uses the requested non-priority ticker');
 assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
 assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
@@ -54,21 +60,13 @@ assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compa
 assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
 assert.doesNotMatch(html,/alphaTier|Premium|premium/i,'No paid-tier selector or premium routing remains');
 elements.provider.value='auto';
-assert.equal(new URL(twelve[0].url).searchParams.get('symbol'),'EUNL',
-  'Twelve Data first tries the exchange symbol');
-assert.equal(new URL(twelve[0].url).searchParams.get('adjust'),'all','Twelve Data explicitly adjusts daily OHLC for splits and dividends');
-assert.equal(twelve[0].basis,'adjusted','Twelve Data adjust=all is represented as adjusted price basis');
-assert.equal(new URL(twelve[0].url).searchParams.get('mic_code'),'XETR',
-  'Twelve Data receives the documented XETRA MIC code');
-assert.match(twelve[0].source,/XETR/,'Provider diagnostics identify the XETRA listing');
-for(const [asset,symbol,mic] of [['EUNL.DE','EUNL','XETR'],['XMAW.DE','XMAW','XETR'],['IQQE.DE','IQQE','XETR']]){
-  vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes('+JSON.stringify(asset)+');',context);
-  const twelveRoutes=context.__routes.filter(r=>r.p==='twelve');
-  assert.equal(twelveRoutes.length,1,'Twelve Data Basic has only the exchange-symbol route for '+asset);
-  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('symbol'),symbol,asset+' uses its exchange symbol');
-  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('mic_code'),mic,asset+' symbol route uses its provider MIC');
-  assert.equal(new URL(twelveRoutes[0].url).searchParams.get('adjust'),'all',asset+' requests split and dividend adjustment within the Basic endpoint');
-}
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
+const genericTwelve=context.__routes.find(r=>r.p==='twelve');
+assert.ok(genericTwelve,'Twelve Data Basic route remains available for US ETFs');
+assert.equal(genericTwelve.basis,'adjusted');
+assert.equal(new URL(genericTwelve.url).searchParams.get('adjust'),'all');
+vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("GOLD");',context);
+assert.equal(context.__routes.some(r=>r.p==='twelve'||r.p==='alpha'),false,'Free equity APIs are not called for futures');
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
 // Non-priority assets use the same explicitly adjusted Twelve Data basis.
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
@@ -249,22 +247,22 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
 }
 
 
-// German-listed ETFs are supported by Twelve Data and must show missing-key guidance.
+// German-listed ETFs must explain why the Twelve Data Basic free tier is ineligible.
 {
  const start=html.indexOf('function marketAccessHints()');
- const end=html.indexOf('\nfunction renderDataPreflight',start);
+ const end=html.indexOf('\\nfunction renderDataPreflight',start);
  assert.ok(start>=0&&end>start,'market access hint function boundary exists');
  const elements={provider:{value:'auto'},symbol:{value:''},fallbacks:{checked:true}};
- const context={state:{asset:'EUNL.DE'},ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],GOLD:['Gold','future','USD']},ETF_META:{'EUNL.DE':{}},$:id=>elements[id],keyFor:()=>''};
- vm.runInNewContext(html.slice(start,end)+'\nthis.hints=marketAccessHints;',context);
+ const context={state:{asset:'EUNL.DE'},ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],GOLD:['Gold','future','USD']},ETF_META:{'EUNL.DE':{}},ETF_PRIORITY:['EUNL.DE'],$:id=>elements[id],keyFor:()=>''};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.hints=marketAccessHints;',context);
  const hints=context.hints().join(' ');
- assert.match(hints,/Twelve Data/,'German ETF shows missing Twelve Data key guidance');
- assert.match(hints,/Alpha Vantage/,'German ETF shows missing Alpha Vantage key guidance');
+ assert.match(hints,/Twelve Data Basic/,'German ETF explains that the Basic plan cannot access XETRA');
+ assert.match(hints,/Grow/,'German ETF identifies the minimum Twelve Data tier for XETRA');
+ assert.doesNotMatch(hints,/API-Key fehlt/,'A missing-key warning must not suggest that adding a Basic key enables XETRA');
  context.state.asset='GOLD';
  context.ETF_META={};
  assert.deepEqual(Array.from(context.hints()),[],'unsupported futures do not show irrelevant API-key guidance');
 }
-
 
 // Free API quota reservations are persistent, per-key, conservative, and fail closed.
 {
