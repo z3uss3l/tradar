@@ -36,7 +36,20 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  return context;
 };
 (async()=>{
- let c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ let
+ c=makeContext();
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={
+  '2026-12-21':1000,
+  '2026-12-22':[{value:1200,source:'Twelve Data Basic',basis:'as-traded'}]
+ };
+ await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'][0].source,'legacy-unknown');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'][0].basis,'unverified','numeric legacy volume without source provenance must not be labelled as-traded');
+ const legacyTwelve=c.state.sets.SPY.rawVolumeArchive['2026-12-22'].find(item=>item.source==='Twelve Data Basic');
+ assert.equal(legacyTwelve.basis,'unverified','Twelve Data legacy volume provenance remains unverified even if an old archive claimed as-traded');
+
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
  const originalSet=c.state.sets.SPY,originalResult=c.state.results.SPY,originalParent=c.state.parents.SPY,originalHealth=c.state.marketHealth.SPY;
  const rejectedBars=bars();rejectedBars[1].close=102.5;
  await assert.rejects(c.runInstall(rejectedBars,'Stooq','raw',true,'SPY','UTC'),/IndexedDB write failed/);
