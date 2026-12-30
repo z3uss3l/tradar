@@ -461,6 +461,5 @@ assert.doesNotMatch(reserveSource,/return reserve\(\)/,'there is no unlocked loc
    'private sync controls are disabled unless HTTPS or loopback is used');
 }
 
-test('Adjusted Yahoo OHLC explicitly discloses unavailable volume basis in the local bridge UI',()=>{
- assert.match(html,/Yahoo adjusted OHLC \(Adj-Close-Faktor; Volumen bleibt unbekannt; historisch revidierbar\)/);
-});
+assert.match(html,/Yahoo adjusted OHLC \(Adj-Close-Faktor; Volumen bleibt unbekannt; historisch revidierbar\)/,
+ 'adjusted Yahoo OHLC explicitly discloses unavailable volume basis in the local bridge UI');
