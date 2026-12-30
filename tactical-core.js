@@ -18,6 +18,7 @@
     orderFeeCapEUR:69.90,
     venueFeeEUR:null,
     fxBps:null,
+    fxMinimumBps:25,
     maxSpreadBps:80,
     maxQuoteAgeMinutes:30,
     minBarsEquity:120,
@@ -83,11 +84,11 @@
   function ingVenueFeeEUR(venue){
     if(typeof venue!=="string"||!venue.trim()) return null;
     const value=venue.trim().toLocaleLowerCase("de-DE");
+    if(/euwax|frankfurt zertifikate/.test(value)) return null; // Derivative venues carry product-specific transaction charges and are outside the ETF-only UI.
     if(/direkthandel|\botc\b/.test(value)) return 0;
-    if(value.includes("frankfurt zertifikate")) return 1.90;
+    if(/münchen|munchen|munich/.test(value)) return null; // ING adds brokerage (Courtage), which is not modeled here.
+    if(/stuttgart/.test(value)) return 1.90;
     if(/xetra|frankfurt|düsseldorf|duesseldorf|hamburg|hannover/.test(value)) return 2.90;
-    if(/münchen|munchen|munich/.test(value)) return null; // ING lists additional Munich brokerage (Courtage), not modeled here.
-    if(/stuttgart|euwax/.test(value)) return 1.90;
     if(/usa|kanada|canada|\bnyse\b|\bnasdaq\b|\btsx\b/.test(value)) return 14.90;
     if(/etf[- ]?sparplan/.test(value)) return 0;
     return null;
@@ -100,8 +101,8 @@
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
     if(!qm.realQuote) return {valid:false,reason:"Kostenberechnung benötigt einen ausdrücklich bestätigten echten Geld-/Briefkurs."};
-    if(qm.currency!=="EUR"&&fxBps===null)
-      return {valid:false,reason:"ING-Fremdwährungsumrechnung ist für "+qm.currency+" nicht konfiguriert; die Kostenberechnung wird fail-closed abgebrochen."};
+    if(qm.currency!=="EUR"&&(fxBps===null||fxBps<DEFAULTS.fxMinimumBps))
+      return {valid:false,reason:"ING-Fremdwährungsumrechnung für "+qm.currency+" muss mindestens "+DEFAULTS.fxMinimumBps+" bp (0,25 %) betragen; geringere oder fehlende Annahmen werden fail-closed abgelehnt."};
     const effectiveFxBps=fxBps===null?0:fxBps;
     if(!["single_order","etf_savings_plan"].includes(executionType))
       throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
