@@ -3385,7 +3385,7 @@ function buildEventStudyCases(asset){
     return {cases,counters,basisVerified,benchmarkBasisVerified:!benchmark||benchmark.basis==='adjusted',catalogVersions:new Set(rows.map(r=>r.catalog_sha256).filter(Boolean)).size};
 }
 async function eventAnalogRun(){
-    const output=$('eventAnalogOutput'),asset=state.asset,epoch=networkEpoch;
+    const output=$('eventAnalogOutput'),asset=state.asset,epoch=networkEpoch,priceSource=state.sets?.[asset]?.source,priceFingerprint=state.sets?.[asset]?.fingerprint;
     try{
         const chosen=$('eventAnalogQuery').value;
         const headline=(state.eventArchive?.[asset]||[]).find(row=>row.id===chosen);
@@ -3398,7 +3398,7 @@ async function eventAnalogRun(){
         $('eventAnalogBtn').disabled=true;output.textContent='Prüfe '+comparable.length+' tatsächlich archivierte, bereits vor der Meldung abgeschlossene Kursfälle …';
         const result=await eventApi('analogs',{asset,horizon_bars:horizon,k:12,cost_bps:cost,basis_verified:basisVerified,
             query:{title:headline.title,date:headline.date,url:headline.url},cases:comparable});
-        if(epoch!==networkEpoch||asset!==state.asset)throw Error('Asset inzwischen geändert, kNN-Ergebnis verworfen.');
+        if(epoch!==networkEpoch||asset!==state.asset||state.sets?.[asset]?.source!==priceSource||state.sets?.[asset]?.fingerprint!==priceFingerprint)throw Error('Asset oder Kursdatenstand inzwischen geändert; kNN-Ergebnis verworfen.');
         const m=result.measured_effect;
         output.innerHTML='<p><strong>Event-kNN '+esc(asset)+' · '+horizon+' Bars</strong> · '+esc(headline.title)+
             '</p><p>'+result.eligible+' gleiche, rechtzeitig abgeschlossene Wirtschaftsfälle · '+result.selected+
@@ -3414,13 +3414,13 @@ async function eventAnalogRun(){
                 '<tr><td>'+esc(row.title)+'</td><td>'+esc(row.published_at)+' / '+esc(row.exit_at)+'</td><td>'+pct(row.similarity,1)+'</td><td>'+pct(row.net_return,2)+'</td><td>'+(Number.isFinite(row.directional_net_return)?pct(row.directional_net_return,2):'nicht verfügbar')+'</td><td>'+esc(row.event_ids.join(', '))+'</td></tr>').join('')+
             '</tbody></table></div><p class="sub">'+esc(result.interpretation||result.reason||'')+
             ' Anzeigemetriken sind explorativ; kein Out-of-sample-Nachweis. Auswahl und Hyperparameter nicht auf diese Ergebnisse optimieren.</p>';
-        state.eventAnalogs||={};state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint:state.sets[asset]?.fingerprint,priceSource:state.sets[asset]?.source,result};
+        state.eventAnalogs||={};state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint,priceSource,result};
         await save();
     }catch(err){output.textContent='Event-kNN: '+cleanError(err);log('warn',output.textContent);}
     finally{$('eventAnalogBtn').disabled=false;}
 }
 async function eventStudyRun(){
-    const el=$('eventStudyOutput'),asset=state.asset,epoch=networkEpoch;
+    const el=$('eventStudyOutput'),asset=state.asset,epoch=networkEpoch,priceSource=state.sets?.[asset]?.source,priceFingerprint=state.sets?.[asset]?.fingerprint;
     try{
         const costs=Number($('eventStudyCost').value);
         if(!Number.isFinite(costs)||costs<0||costs>100)throw Error('Kosten je Seite müssen zwischen 0 und 100 bps liegen.');
@@ -3429,7 +3429,7 @@ async function eventStudyRun(){
         if(cases.length>2500)throw Error(cases.length+' historische Fälle vorhanden. Maximale API-Eingabe 2500; keine stille Stichprobenkürzung. Bitte Archiv gezielt exportieren/aufteilen.');
         $('eventStudyBtn').disabled=true;el.textContent=cases.length+' echte, gereifte Event/Kurs-Paarungen werden mit chronologischem Purging geprüft …';
         const res=await eventApi('study',{cases,cost_bps:costs,basis_verified:basisVerified,benchmark_basis_verified:benchmarkBasisVerified});
-        if(epoch!==networkEpoch||asset!==state.asset)throw Error('Asset geändert; Auswertung verworfen.');
+        if(epoch!==networkEpoch||asset!==state.asset||state.sets?.[asset]?.source!==priceSource||state.sets?.[asset]?.fingerprint!==priceFingerprint)throw Error('Asset oder Kursdatenstand geändert; Auswertung verworfen.');
         const entries=Object.entries(res.results||{}),rank=entries.slice().sort((a,b)=>(b[1].untouched_test?.n||0)-(a[1].untouched_test?.n||0));
         const ratio=p=>Number.isFinite(p)?pct(p,1):'—';
         el.innerHTML='<p><strong>Historische Ereignisstudie · '+esc(asset)+'</strong> · '+(basisVerified?'Kursbasis bereinigt':'⚠ Kursbasis nicht als bereinigt verifiziert: nur deskriptive Ergebnisse; Split-/Dividendeneffekte möglich')+' · '+(!benchmarkBasisVerified?'⚠ Benchmark-Bereinigung unbestätigt · ':'')+res.cases_received+' gelieferte Paare · '+res.cases_used+' Regelzuordnungen · '+entries.length+' Ereignis-/Asset-/Horizont-Gruppen · '+catalogVersions+' archivierte Katalogprüfsummen · '+counters.benchmark+' mit SPY-Benchmark. '+costs+' bps je Seite.</p>'+
@@ -3438,7 +3438,7 @@ async function eventStudyRun(){
             return '<tr><td>'+esc(k)+'</td><td>'+ (train.n||0)+'</td><td>'+(test.n||0)+'</td><td>'+ratio(test.mean_after_cost_return)+'</td><td>'+ratio(test.mean_signed_net_return)+'</td><td>'+ratio(test.mean_pre_entry_gap)+'</td><td>'+(Number.isFinite(test.post_execution_spearman_ic)?fmt(test.post_execution_spearman_ic,3):'nicht verfügbar')+'</td><td>'+ratio(test.mean_benchmark_excess_return)+'</td><td>'+ratio(test.signed_hit_rate)+'</td><td>'+(Array.isArray(w)?ratio(w[0])+' – '+ratio(w[1]):'—')+'</td><td>'+(Number.isFinite(test.bonferroni_p_iid_reference)?fmt(test.bonferroni_p_iid_reference,5):'—')+'</td><td>'+(Number.isFinite(test.holm_p_block_reference)?fmt(test.holm_p_block_reference,5):'—')+'</td><td>'+esc(basisVerified&&benchmarkBasisVerified&&r.usable_for_claim?'Mindestschwelle; kein Alpha-Beweis':'Nur deskriptiv / unzureichend')+'</td></tr>';
           }).join('')+'</tbody></table></div>'+
           '<p class="sub">Kein Backtest-Alpha-Beweis: Ereignisse können zeitlich/inhaltlich abhängig sein, ebenso Kursbewegungen. Trainings-/Test-Split 70/30 mit überlappungsfreiem Training, nur abgeschlossene Folgebars. Gleichzeitige Nachrichten derselben Regel am selben Einstiegstag werden zusammengefasst. Gebührenabschlag '+costs+' bps je Seite; Slippage/Steuern/Finanzierung zusätzlich ungeklärt. Die Regelprioren werden nicht rückwirkend auf Testdaten angepasst. Der Spearman-IC wird bei konstanten oder zu wenigen Textwerten nicht geschätzt. Gap und Post-Execution-Rendite sind ausdrücklich getrennt. '+esc(res.interpretation)+'</p>';
-        state.eventStudies ||= {};state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint:state.sets[asset]?.fingerprint,priceSource:state.sets[asset]?.source};
+        state.eventStudies ||= {};state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint,priceSource};
         await save();
     }catch(err){el.textContent='Event-Studie: '+cleanError(err);log('warn',el.textContent);}
     finally{$('eventStudyBtn').disabled=false;}
@@ -4031,7 +4031,7 @@ const QT12Dependency=(()=>{
  }
  function render(){
   const el=document.getElementById('qt12Dependency');if(!el)return;
-  const key=assets.map(a=>{const set=state.sets?.[a];return [a,set?.fingerprint||'',set?.bars?.length||0,set?.basis||'',set?.bars?.at(-1)?.date||''].join(':')}).join('|');
+  const key=assets.map(a=>{const set=state.sets?.[a];return [a,set?.source||'',set?.fingerprint||'',set?.bars?.length||0,set?.basis||'',set?.bars?.at(-1)?.date||''].join(':')}).join('|');
   if(key!==cachedKey){cachedKey=key;cachedData=compute();}
   const d=cachedData,basisOK=d.dates.every(x=>x.basis==='adjusted');
   const signals=assets.map(asset=>({asset,direction:isDisallowedLegacyProviderSource(state.sets?.[asset])||hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])?'NICHT BESTIMMBAR':state.qt12Recommendations?.[asset]?.direction||'—'}));
