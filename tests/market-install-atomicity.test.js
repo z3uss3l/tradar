@@ -74,6 +74,18 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
+
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ const originalSet=c.state.sets.SPY;
+ originalSet.source='Yahoo Finance';originalSet.basis='adjusted';
+ originalSet.bars=originalSet.bars.map(bar=>({...bar,volume:null}));
+ originalSet.rawVolumeArchive={'2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}]};
+ const originalArchive=JSON.stringify(originalSet.rawVolumeArchive);
+ const refreshed=bars().map(bar=>({...bar,volume:null,rawVolume:999}));
+ await assert.rejects(c.runInstall(refreshed,'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ assert.equal(c.state.sets.SPY,originalSet,'failed archive persistence restores the exact previous dataset object');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),originalArchive,'failed persistence must not mutate nested raw-volume archive arrays through shared references');
+
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
  const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
