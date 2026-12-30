@@ -210,7 +210,7 @@ function qt_origin_guard(): void {
     $scheme = qt_request_scheme();
     if (!is_array($parts) || !in_array($originScheme, ['http','https'], true)
         || $originScheme !== $scheme || $originHost === '' || $originHost !== $requestHost
-        || $originPort !== qt_request_port($scheme)
+        || $originPort !== qt_request_port($scheme) || $hostPort !== $originPort
         || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
         || isset($hostParts['path']) || isset($hostParts['query']) || isset($hostParts['fragment'])
         || isset($parts['user']) || isset($parts['pass'])
