@@ -34,7 +34,7 @@ test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halb
  assert.equal(foreignNoFx.valid,false,'foreign-currency orders require an explicit FX conversion assumption');
  assert.match(foreignNoFx.reason,/Fremdwährungsumrechnung/);
  const foreignWithFx=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada',currency:'USD'},fxBps:25});
- assert.equal(foreignWithFx.fxFeeEUR,1.25);
+ assert.equal(foreignWithFx.fxCostEUR,1.25);
  const unknownVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Unbekannter Handelsplatz'}});
  assert.equal(unknownVenue.valid,false);
  const munich=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'München'}});
