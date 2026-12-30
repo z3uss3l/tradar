@@ -1,4 +1,10 @@
-# QuantTrend 12.5.47
+# QuantTrend 12.5.48
+
+## 12.5.48
+- Event API same-origin validation now trusts forwarded scheme/port only from explicitly configured `QT_TRUSTED_PROXY_CIDRS`; untrusted forwarded headers are ignored and malformed proxy configuration fails closed.
+- Free-only provider routing no longer sends German XETRA listings to Twelve Data Basic: Germany requires at least Grow. The app preserves Yahoo Finance/Stooq fallbacks and avoids wasting Basic credits on unsupported markets.
+- Alpha Vantage and Twelve Data Basic routes are restricted to supported equity instruments; free equity endpoints are no longer queried for futures.
+- npm package and lockfile metadata now match the deployed application release.
 
 ## 12.5.47
 - On HTTPS hosting with the same-origin PHP relay, Yahoo Finance and Stooq market-data requests now use that relay automatically; no manual proxy URL is required. API-key requests remain direct and are never forwarded through the relay.
@@ -17,7 +23,7 @@
 
 Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen. QuantTrend trennt Prognose, Risikoanalyse und Entscheidung; es führt keine Orders aus.
 
-**Aktueller Main-Stand:** 12.5.47
+**Aktueller Main-Stand:** 12.5.48
 **Produktiver Einstiegspunkt:** `index.html`  
 **Release-Prüfung:** Versionsangaben in der Anwendung und in dieser Dokumentation beziehen sich auf denselben Stand. Historische Modul-, Datenformat- und Archivversionen bleiben davon unabhängig.
 
