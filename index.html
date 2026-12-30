@@ -1533,9 +1533,22 @@ async function verifyMarketDataFingerprint(bars,fingerprint){
 }
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset,timezone=null){
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
- let valid=validateBars(raw,effectiveTimezone),old=state.sets[asset],revisions=0;
+ const old=state.sets[asset],revisions=0;
+ const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
+ const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
+ if(preserveRawVolume){
+  const archiveRows=[...(Array.isArray(old?.bars)?old.bars:[]),...(Array.isArray(raw)?raw:[])];
+  for(const bar of archiveRows){
+   const volume=Number(bar?.volume);
+   if(typeof bar?.date==='string'&&bar.volume!==null&&bar.volume!==undefined&&Number.isFinite(volume)&&volume>=0)
+    rawVolumeArchive[bar.date]=volume;
+  }
+  raw=raw.map(bar=>({...bar,volume:null}));
+ }
+ let valid=validateBars(raw,effectiveTimezone);
  if(merge&&old&&old.source===source&&old.basis===basis){
-  const map=new Map(old.bars.map(bar=>[bar.date,bar]));
+  const oldBars=preserveRawVolume?old.bars.map(bar=>({...bar,volume:null})):old.bars;
+  const map=new Map(oldBars.map(bar=>[bar.date,bar]));
   for(const bar of valid.bars){
    if(map.has(bar.date)&&['open','high','low','close','volume'].some(key=>map.get(bar.date)[key]!==bar[key]))revisions++;
    map.set(bar.date,bar);
@@ -1548,6 +1561,8 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const fingerprint=await hashData(valid.bars);
  const next={
   ...valid,source,basis,timezone:effectiveTimezone,fingerprint,
+  ...(preserveRawVolume&&Object.keys(rawVolumeArchive).length?{rawVolumeArchive,rawVolumeArchiveBasis:'as-traded'}:
+    old?.rawVolumeArchive?{rawVolumeArchive:old.rawVolumeArchive,rawVolumeArchiveBasis:old.rawVolumeArchiveBasis||'as-traded'}:{}),
   fetchedAt:new Date().toISOString(),revisions,currency:ASSETS[asset]?.[2]||'',interval:'1d'
  };
  const changed=!old||old.fingerprint!==fingerprint||old.source!==source||old.basis!==basis;
