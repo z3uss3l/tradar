@@ -99,6 +99,80 @@ function qtEventsClientIp(array $server): string {
 }
 
 /**
+ * Forwarded scheme/port headers are security-sensitive and may only be read
+ * from a socket peer explicitly listed in QT_TRUSTED_PROXY_CIDRS.
+ */
+function qtEventsTrustsForwardedHeaders(array $server): bool {
+    $remote = $server['REMOTE_ADDR'] ?? '';
+    if (!is_string($remote) || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        throw new QTEventError('Socket-Peer für Proxyprüfung fehlt oder ist ungültig; Fail-Closed.', 503);
+    }
+    $configured = getenv('QT_TRUSTED_PROXY_CIDRS');
+    $cidrs = $configured === false || trim($configured) === ''
+        ? []
+        : preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($cidrs) || ($configured !== false && trim($configured) !== '' && !$cidrs)) {
+        throw new QTEventError('Trusted-Proxy-Konfiguration ungültig.', 503);
+    }
+    $trusted = false;
+    foreach ($cidrs as $cidr) {
+        if (!is_string($cidr) || !str_contains($cidr, '/')) {
+            throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
+        }
+        [$network, $prefix] = explode('/', $cidr, 2);
+        $packed = @inet_pton($network);
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+            throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
+        }
+        if (qtEventsIpInCidr($remote, $cidr)) $trusted = true;
+    }
+    return $trusted;
+}
+
+/**
+ * Validates the browser Origin against the effective public origin. Reverse-proxy
+ * headers are ignored unless the actual TCP peer is an explicitly trusted proxy.
+ */
+function qtEventsAssertSameOrigin(array $server): void {
+    $origin = $server['HTTP_ORIGIN'] ?? '';
+    if (!is_string($origin)) throw new QTEventError('Origin ungültig.', 403);
+    if ($origin === '') return;
+
+    $requested = parse_url($origin);
+    $hostHeader = $server['HTTP_HOST'] ?? '';
+    if (!is_string($hostHeader) || $hostHeader === '') throw new QTEventError('Host ungültig.', 403);
+    $requestHost = strtolower((string)(parse_url('https://' . $hostHeader, PHP_URL_HOST) ?? ''));
+    $trustedProxy = qtEventsTrustsForwardedHeaders($server);
+    $forwardedProto = $trustedProxy
+        ? trim(explode(',', (string)($server['HTTP_X_FORWARDED_PROTO'] ?? ''))[0])
+        : '';
+    $proto = $forwardedProto !== ''
+        ? strtolower($forwardedProto)
+        : (($server['HTTPS'] ?? '') === 'on' ? 'https' : 'http');
+    $forwardedPort = $trustedProxy
+        ? trim(explode(',', (string)($server['HTTP_X_FORWARDED_PORT'] ?? ''))[0])
+        : '';
+    $targetPort = $trustedProxy && $forwardedProto !== ''
+        ? (ctype_digit($forwardedPort) && (int)$forwardedPort >= 1 && (int)$forwardedPort <= 65535
+            ? (int)$forwardedPort
+            : ($proto === 'https' ? 443 : 80))
+        : (int)($server['SERVER_PORT'] ?? ($proto === 'https' ? 443 : 80));
+    $originPort = is_array($requested)
+        ? (int)($requested['port'] ?? (($requested['scheme'] ?? '') === 'https' ? 443 : 80))
+        : 0;
+
+    if (!is_array($requested)
+        || !in_array($proto, ['http', 'https'], true)
+        || strtolower((string)($requested['host'] ?? '')) !== $requestHost
+        || ($requested['scheme'] ?? '') !== $proto
+        || $targetPort !== $originPort
+        || isset($requested['user']) || isset($requested['pass'])
+        || isset($requested['path']) || isset($requested['query']) || isset($requested['fragment'])) {
+        throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.', 403);
+    }
+}
+
+/**
  * Persistent per-client request limiter for computational Event Intelligence POST actions.
  * The caller must pass the socket peer address or the client address resolved through a trusted proxy.
  * Returns zero when admitted, otherwise the number of seconds until the fixed window resets.
@@ -1055,26 +1129,7 @@ if (!defined('QT_EVENTS_LIBRARY_ONLY')) {
         if ($method!=='POST') throw new QTEventError('Aktion erfordert POST.',405);
         $type=strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]));
         if ($type!=='application/json') throw new QTEventError('Nur application/json erlaubt.',415);
-        // Same-origin validation must use the public origin when behind a trusted reverse proxy.
-        // Render terminates TLS at the edge and forwards the request to Apache on internal port 10000.
-        // SERVER_PORT is therefore an internal port and must never be compared with the browser's
-        // public :443/:80 origin port when X-Forwarded-Proto is present.
-        $origin=$_SERVER['HTTP_ORIGIN']??'';
-        if($origin!==''){
-            $requested=parse_url($origin);
-            $hostHeader=(string)($_SERVER['HTTP_HOST']??'');
-            $requestHost=strtolower((string)(parse_url('https://'.$hostHeader,PHP_URL_HOST)??''));
-            $forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']??''))[0]);
-            $proto=$forwardedProto!==''?strtolower($forwardedProto):(($_SERVER['HTTPS']??'')==='on'?'https':'http');
-            $forwardedPort=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PORT']??''))[0]);
-            $targetPort=$forwardedProto!==''?(ctype_digit($forwardedPort)&&(int)$forwardedPort>=1&&(int)$forwardedPort<=65535?(int)$forwardedPort:($proto==='https'?443:80)):(int)($_SERVER['SERVER_PORT']??($proto==='https'?443:80));
-            $originPort=(int)($requested['port']??(($requested['scheme']??'')==='https'?443:80));
-            if(!$requested || !in_array($proto,['http','https'],true)
-                || strtolower((string)($requested['host']??''))!==$requestHost
-                || ($requested['scheme']??'')!==$proto
-                || $targetPort!==$originPort)
-                throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.',403);
-        }
+        qtEventsAssertSameOrigin($_SERVER);
         // Rate-limit computational POST actions after origin validation and before reading the body.
         // X-Forwarded-For is used only when REMOTE_ADDR matches a trusted proxy CIDR.
         $retryAfter = qtEventsConsumeRateLimit(qtEventsClientIp($_SERVER));
