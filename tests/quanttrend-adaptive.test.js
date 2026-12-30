@@ -256,15 +256,15 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set))throw Error('Twelve Data Basic Altbestand ist für sichtbare App-Nutzung nicht freigegeben; Event-Studie erst nach zulässigem Provider-Backfill.')"), 'event studies reject unlicensed legacy market data');
   assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
   assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
-  assert.ok(html.includes("state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint,priceSource};"), 'event studies store exact source provenance');
-  assert.ok(html.includes("state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint,priceSource,result};"), 'event analogs store exact source provenance');
+  assert.ok(html.includes("state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint,priceSource,priceBasis};"), 'event studies store exact source provenance');
+  assert.ok(html.includes("state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint,priceSource,priceBasis,result};"), 'event analogs store exact source provenance');
   assert.ok(html.includes("benchmarkBasisVerified:asset==='SPY'||!!benchmark&&benchmark.basis==='adjusted'"), 'event studies do not treat a missing or quarantined SPY benchmark as verified');
   assert.ok(html.includes("p.source===currentSet.source&&p.basis===currentSet.basis"), 'champion training records are grouped by the exact current provider and price basis');
   assert.ok(html.includes("source:currentSet.source,basis:currentSet.basis,model:best"), 'champion records retain provider and price-basis provenance');
   assert.ok(html.includes("p.source===set.source&&p.basis===set.basis"), 'adaptive reflection memory uses only predictions from the current provider and price basis');
   assert.ok(html.includes("if(changed&&state.champions)delete state.champions[asset]"), 'market-data revisions invalidate derived champion state');
   assert.ok(html.includes("delete nextChampions[asset]"), 'historical backup replacement invalidates source-specific champion state');
-  assert.ok(html.includes("state.sets?.[asset]?.source!==priceSource||state.sets?.[asset]?.fingerprint!==priceFingerprint"), 'event results are discarded if the underlying market dataset changes while analysis is running');
+  assert.ok(html.includes("state.sets?.[asset]?.source!==priceSource||state.sets?.[asset]?.basis!==priceBasis||state.sets?.[asset]?.fingerprint!==priceFingerprint"), 'event results are discarded if the underlying market dataset changes while analysis is running');
   assert.ok(html.includes("[a,set?.source||'',set?.fingerprint||'',set?.bars?.length||0,set?.basis||'',set?.bars?.at(-1)?.date||'']"), 'cross-ETF dependency cache is invalidated when provider provenance changes without a price fingerprint change');
   assert.ok(html.includes("const set=state.sets?.[state.asset],eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
 });
