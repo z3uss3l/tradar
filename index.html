@@ -1544,8 +1544,16 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
   for(const bar of archiveRows){
    const archivedValue=bar?.rawVolume??bar?.raw_volume??bar?.volume;
    const volume=Number(archivedValue);
-   if(typeof bar?.date==='string'&&archivedValue!==null&&archivedValue!==undefined&&Number.isFinite(volume)&&volume>=0)
-    rawVolumeArchive[bar.date]={value:volume,source:String(bar._archiveSource||source),basis:'as-traded'};
+   if(typeof bar?.date==='string'&&archivedValue!==null&&archivedValue!==undefined&&Number.isFinite(volume)&&volume>=0){
+    const archivedSource=String(bar._archiveSource||source);
+    let entries=rawVolumeArchive[bar.date];
+    if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
+      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
+    const entry={value:volume,source:archivedSource,basis:'as-traded'};
+    const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
+    if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
+    rawVolumeArchive[bar.date]=entries;
+   }
   }
   raw=raw.map(bar=>({...bar,volume:null}));
  }
