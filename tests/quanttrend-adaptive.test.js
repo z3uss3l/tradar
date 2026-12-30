@@ -239,6 +239,10 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
     'legacy Twelve Data Basic datasets are source-ineligible even when their volume field is missing');
   assert.ok(html.includes("return isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set)?null:state.results[state.asset]"),
     'legacy Twelve Data data cannot expose an old main-panel model result');
+  assert.ok(html.includes("active=()=>isDisallowedLegacyProviderSource(state.sets[state.asset])?null:state.sets[state.asset]"),
+    'legacy Twelve Data data is hidden from the active market-data view');
+  assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null"),
+    'ETF recommendations reject all ineligible adjusted-provider data');
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
   assert.ok(html.includes("currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];if(hasUnverifiedAdjustedYahooVolume(set))return null;"),
