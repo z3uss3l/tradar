@@ -68,7 +68,7 @@ function qtEventsClientIp(array $server): string {
         }
         [$network, $prefix] = explode('/', $cidr, 2);
         $packed = @inet_pton($network);
-        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix < 1 || (int)$prefix > strlen($packed) * 8) {
             throw new QTEventError('Trusted-Proxy-CIDR ungültig.', 503);
         }
         if (qtEventsIpInCidr($remote, $cidr)) $trustedRemote = true;
@@ -195,15 +195,13 @@ function qtEventsAssertSameOrigin(array $server): void {
         return;
     }
     $trustedProxy = qtEventsTrustsForwardedHeaders($server);
-    $forwardedProto = $trustedProxy
-        ? trim(explode(',', (string)($server['HTTP_X_FORWARDED_PROTO'] ?? ''))[0])
-        : '';
+    $protoValues = explode(',', (string)($server['HTTP_X_FORWARDED_PROTO'] ?? ''));
+    $forwardedProto = $trustedProxy ? trim((string)end($protoValues)) : '';
     $proto = $forwardedProto !== ''
         ? strtolower($forwardedProto)
         : (($server['HTTPS'] ?? '') === 'on' ? 'https' : 'http');
-    $forwardedPort = $trustedProxy
-        ? trim(explode(',', (string)($server['HTTP_X_FORWARDED_PORT'] ?? ''))[0])
-        : '';
+    $portValues = explode(',', (string)($server['HTTP_X_FORWARDED_PORT'] ?? ''));
+    $forwardedPort = $trustedProxy ? trim((string)end($portValues)) : '';
     $targetPort = $trustedProxy && $forwardedProto !== ''
         ? (ctype_digit($forwardedPort) && (int)$forwardedPort >= 1 && (int)$forwardedPort <= 65535
             ? (int)$forwardedPort
