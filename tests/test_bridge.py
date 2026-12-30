@@ -303,7 +303,9 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertEqual(basis, "adjusted")
         self.assertEqual(len(result), 2)
         self.assertIsNone(result[0]["volume"],
-                          "adjusted OHLC must not retain volume measured in unadjusted historical shares")
+                          "adjusted OHLC must not expose raw volume as model-ready volume")
+        self.assertEqual(result[0]["raw_volume"], 900)
+        self.assertEqual(result[1]["raw_volume"], 1000)
         self.assertIsNone(result[1]["volume"])
 
     def test_yahoo_daily_bars_use_exchange_local_calendar_dates(self):
