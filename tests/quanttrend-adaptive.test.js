@@ -257,6 +257,12 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set))throw Error('Twelve Data Basic Altbestand ist für sichtbare App-Nutzung nicht freigegeben; Event-Studie erst nach zulässigem Provider-Backfill.')"), 'event studies reject unlicensed legacy market data');
   assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
   assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
+  assert.ok(html.includes("const rawVolumeArchive=structuredClone(old?.rawVolumeArchive||{})"), 'adjusted raw-volume archive staging deep-clones nested source entries before a write');
+  assert.ok(html.includes("state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint:state.sets[asset]?.fingerprint,priceSource:state.sets[asset]?.source}"), 'event-study results retain source provenance');
+  assert.ok(html.includes("state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint:state.sets[asset]?.fingerprint,priceSource:state.sets[asset]?.source,result}"), 'event analog results retain source provenance');
+  assert.ok(html.includes("const eligible=!isDisallowedLegacyProviderSource(set)"), 'event archive exports suppress disallowed market sources');
+  assert.ok(html.includes("priceSource===set?.source&&state.eventStudies?.[state.asset]?.priceFingerprint===set?.fingerprint"), 'event-study exports require exact source and fingerprint lineage');
+
 
 });
 
