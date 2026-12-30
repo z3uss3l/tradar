@@ -243,6 +243,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  const elements={provider:{value:'auto'},symbol:{value:''},fallbacks:{checked:true}};
  const context={state:{asset:'EUNL.DE'},ASSETS:{'EUNL.DE':['iShares Core MSCI World UCITS','etf','EUR'],GOLD:['Gold','future','USD']},ETF_META:{'EUNL.DE':{}},ETF_PRIORITY:['EUNL.DE'],$:id=>elements[id],keyFor:()=>''};
  vm.runInNewContext(html.slice(start,end)+'\nthis.hints=marketAccessHints;',context);
+ elements.provider.value='twelve';
  const hints=context.hints().join(' ');
  assert.match(hints,/Twelve Data Basic/,'German ETF explains that the Basic plan is not licensed for display');
  assert.match(hints,/Non-Display-Nutzung/,'German ETF explains the Basic license restriction');
