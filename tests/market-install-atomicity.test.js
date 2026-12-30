@@ -74,6 +74,52 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
+
+ {
+  const start=html.indexOf('function validateRawVolumeArchive(');
+  const end=html.indexOf('\\nasync function mergeHistoricalAssetFromBackup(',start);
+  assert.ok(start>=0&&end>start,'raw-volume archive validator has stable source boundaries');
+  const context={};vm.createContext(context);
+  vm.runInContext(html.slice(start,end)+'\\nthis.validate=validateRawVolumeArchive;',context);
+  const valid=context.validate({
+   '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'},{value:990,source:'Twelve Data',basis:'unverified'}],
+   '2026-12-22':{value:1200,source:'Yahoo Finance',basis:'as-traded'}
+  });
+  assert.equal(valid['2026-12-21'].length,2,'distinct source provenance and eligibility states are retained');
+  assert.equal(valid['2026-12-21'][1].basis,'unverified');
+  assert.equal(valid['2026-12-22'][0].value,1200);
+  const legacy=context.validate({'2026-12-21':1000},'Yahoo Finance');
+  assert.equal(legacy['2026-12-21'][0].source,'legacy-unknown','legacy numeric archive does not invent source provenance');
+  assert.equal(legacy['2026-12-21'][0].basis,'unverified','legacy numeric archive is not treated as verified as-traded volume');
+  for(const malformed of [
+   {'2026-02-30':[{value:1,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':[{value:-1,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':[{value:1,source:'Yahoo',basis:'adjusted'}]},
+   {'2026-12-21':[{value:1,source:'Yahoo',basis:'as-traded'},{value:2,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':Array.from({length:9},(_,i)=>({value:i,source:'S'+i,basis:'as-traded'}))}
+  ])assert.throws(()=>context.validate(malformed),'malformed archive must be rejected');
+  assert.throws(()=>context.validate(Object.fromEntries(Array.from({length:30001},(_,i)=>['2026-'+String(Math.floor(i/31)+1).padStart(2,'0')+'-'+String(i%31+1).padStart(2,'0'),i]))),/30.000/);
+ }
+ assert.match(html,/set\.rawVolumeArchive=validateRawVolumeArchive\(set\.rawVolumeArchive,set\.source\)/,
+  'full backup restore validates the archived source-volume data');
+ assert.match(html,/next\.rawVolumeArchive=validateRawVolumeArchive\(candidate\.rawVolumeArchive,candidate\.source\)/,
+  'historical backup recovery validates the archived source-volume data');
+ {
+  const start=html.indexOf('function journalVolumeBasisEligible(');
+  const end=html.indexOf('\\nfunction settle(',start);
+  assert.ok(start>=0&&end>start,'journal volume-basis eligibility helper has stable source boundaries');
+  const context={};vm.createContext(context);
+  vm.runInContext(html.slice(start,end)+'\\nthis.eligible=journalVolumeBasisEligible;',context);
+  const eligible=context.eligible;
+  assert.equal(eligible({volumeBasis:'source-native'}),true);
+  assert.equal(eligible({volumeBasis:'not-provided'}),true);
+  assert.equal(eligible({volumeBasis:'unverified'}),false);
+  assert.equal(eligible({volumeBasis:null,basis:'adjusted',source:'Yahoo Finance'}),false);
+  assert.equal(eligible({volumeBasis:'unexpected',basis:'adjusted',source:'Yahoo Finance'}),false);
+  assert.equal(eligible({basis:'adjusted',source:'Yahoo Finance'}),false,'legacy adjusted-provider journal rows without explicit volume provenance are excluded');
+  assert.equal(eligible({basis:'raw',source:'Stooq'}),true,'legacy raw-source journal rows remain eligible');
+ }
+
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
  const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
