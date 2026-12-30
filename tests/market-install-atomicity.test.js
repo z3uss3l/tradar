@@ -108,8 +108,11 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   const start=html.indexOf('function journalVolumeBasisEligible(');
   const end=html.indexOf('\nfunction settle(',start);
   assert.ok(start>=0&&end>start,'journal volume-basis eligibility helper has stable source boundaries');
+  const disallowedStart=html.indexOf('function isDisallowedLegacyProviderSource(');
+  const disallowedEnd=html.indexOf('\\nfunction hasUnverifiedAdjustedYahooVolume(',disallowedStart);
+  assert.ok(disallowedStart>=0&&disallowedEnd>disallowedStart,'legacy provider eligibility dependency has stable source boundaries');
   const context={};vm.createContext(context);
-  vm.runInContext(html.slice(start,end)+'\nthis.eligible=journalVolumeBasisEligible;',context);
+  vm.runInContext(html.slice(disallowedStart,disallowedEnd)+'\\n'+html.slice(start,end)+'\\nthis.eligible=journalVolumeBasisEligible;',context);
   const eligible=context.eligible;
   assert.equal(eligible({volumeBasis:'source-native'}),true);
   assert.equal(eligible({volumeBasis:'source-native',basis:'adjusted',source:'Import adjusted-history.csv'}),false,'source-native volume is not proof of split-adjusted volume beside adjusted OHLC');
