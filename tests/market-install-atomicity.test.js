@@ -74,6 +74,23 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
+
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={'2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}],'2026-12-22':null};
+ const originalArchive=JSON.stringify(c.state.sets.SPY.rawVolumeArchive);
+ await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),originalArchive,
+  'failed persistence cannot mutate nested raw-volume archive entries through a shallow copy');
+
+ c=makeContext();
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={'2026-12-21':null};
+ await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-21']),
+  JSON.stringify([{value:1000,source:'Yahoo Finance',basis:'as-traded'}]),
+  'null legacy archive entries are not coerced into fabricated zero volume');
+
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
  const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
