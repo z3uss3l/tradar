@@ -42,5 +42,5 @@ assert.match(html,/localApiKeys=\{alphaKey:state\.settings\?\.alphaKey\|\|'',twe
  'backup restore preserves the locally stored API keys');
 assert.match(html,/const syncState=structuredClone\(state\);if\(syncState\.settings\)\{delete syncState\.settings\.alphaKey;delete syncState\.settings\.twelveKey;\}/,
  'server sync excludes both API keys');
-assert.doesNotMatch(html,/id="alphaTier"|Premium|premium/i,'no paid-tier selector or premium routing remains');
+assert.doesNotMatch(html,/id=["']alphaTier["']|name=["']alphaTier["']|value=["']premium["']|function=TIME_SERIES_DAILY_ADJUSTED|outputsize=full|adjust=all/i,'no paid-tier selector or premium routing remains');
 console.log('Free-only provider configuration: local API-key persistence, restore and backup/sync credential exclusion passed');
