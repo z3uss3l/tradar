@@ -113,6 +113,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   const eligible=context.eligible;
   assert.equal(eligible({volumeBasis:'source-native'}),true);
   assert.equal(eligible({volumeBasis:'not-provided'}),true);
+  assert.equal(eligible({volumeBasis:'not-provided',source:'Twelve Data Basic'}),false,'disallowed legacy Twelve Data journal rows are excluded even with explicit volume metadata');
   assert.equal(eligible({volumeBasis:'unverified'}),false);
   assert.equal(eligible({volumeBasis:null,basis:'adjusted',source:'Yahoo Finance'}),false);
   assert.equal(eligible({volumeBasis:'unexpected',basis:'adjusted',source:'Yahoo Finance'}),false);
