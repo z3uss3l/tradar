@@ -2515,9 +2515,13 @@ function marketAccessHints(){
  if(state.asset==='BTC')return [];
  const selected=$('provider').value;
  const hints=[];
- if(selected==='twelve'||keyFor('twelve'))hints.push('Twelve Data Basic ist nur für interne Non-Display-Nutzung lizenziert. QuantTrend zeigt Kursreihen in Charts und Tabellen; deshalb wird der kostenlose Basic-Tarif für kein Asset als Kursquelle verwendet. XETRA ist zusätzlich nicht im Basic-Marktumfang enthalten.');
- if(selected==='alpha'||keyFor('alpha'))hints.push('Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 für jedes Training. Der Free-Endpunkt wird daher nicht als Kursquelle verwendet; kein Premium-Aufruf. Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.');
-
+ const fallbackHint=$('fallbacks').checked
+  ?'Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.'
+  :selected==='auto'
+   ?'Yahoo Finance wird ohne API-Key als Hauptquelle genutzt; Stooq nur mit aktivierten Alternativen.'
+   :'Aktivieren Sie Alternativen, damit Yahoo Finance und Stooq ohne API-Key als Ausweichquellen genutzt werden.';
+ if(selected==='twelve'||keyFor('twelve'))hints.push('Twelve Data Basic ist nur für interne Non-Display-Nutzung lizenziert. QuantTrend zeigt Kursreihen in Charts und Tabellen; deshalb wird der kostenlose Basic-Tarif für kein Asset als Kursquelle verwendet. XETRA ist zusätzlich nicht im Basic-Marktumfang enthalten. '+fallbackHint);
+ if(selected==='alpha'||keyFor('alpha'))hints.push('Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 für jedes Training. Der Free-Endpunkt wird daher nicht als Kursquelle verwendet; kein Premium-Aufruf. '+fallbackHint);
  return hints;
 }
 function renderDataPreflight(){
