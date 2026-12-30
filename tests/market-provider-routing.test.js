@@ -121,7 +121,7 @@ assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy 
  const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
  const end=html.indexOf('function validateFullBackfillCoverage(',start);
  assert.ok(start>=0&&end>start,'adjusted Yahoo volume integrity gate exists');
- const context={Date};
+ const context={Date,isDisallowedLegacyProviderSource:()=>false};
  vm.runInNewContext(html.slice(start,end)+'\nthis.fresh=marketDataFresh;this.bad=hasUnverifiedAdjustedYahooVolume;',context);
  const recent=new Date(Date.now()-86400000).toISOString().slice(0,10);
  const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
