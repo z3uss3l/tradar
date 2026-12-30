@@ -127,6 +127,8 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   const legacy=context.validate({'2026-12-21':1000},'Yahoo Finance');
   assert.equal(legacy['2026-12-21'][0].source,'legacy-unknown','legacy numeric archive is retained without inventing provenance');
   assert.equal(context.validate({'2026-12-21':1000},'Twelve Data')['2026-12-21'][0].basis,'unverified');
+  assert.equal(context.validate({'2026-12-21':1000},'Import adjusted-history.csv')['2026-12-21'][0].basis,'unverified',
+   'unknown manual-import volume provenance is not promoted to as-traded');
   for(const malformed of [
    {'2026-02-30':[{value:1,source:'Yahoo',basis:'as-traded'}]},
    {'2026-12-21':[{value:-1,source:'Yahoo',basis:'as-traded'}]},
