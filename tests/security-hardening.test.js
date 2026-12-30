@@ -184,3 +184,27 @@ test('Event API trusts forwarded scheme and port only from explicitly configured
  assert.ok(events.includes('qtEventsAssertSameOrigin($_SERVER)'));
  assert.ok(!events.includes("$forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']"));
 });
+
+test('Operational sync, event, relay and local-bridge requests share the abort registry',()=>{
+ assert.ok(html.includes('function trackNetworkController(timeoutMs=30000)'));
+ assert.ok(html.includes('networkControllers.add(controller)'));
+ assert.ok(html.includes('networkControllers.delete(controller)'));
+ for(const [name,next] of [
+  ['async function syncServerRequest(','async function syncFromServer('],
+  ['async function syncEventsServer(','function captureNews('],
+  ['async function eventApi(','async function eventCatalogProbe('],
+  ['async function diagnoseEventRelay(','async function sourceFetch(']
+ ]){
+  const start=html.indexOf(name),end=html.indexOf(next,start);
+  assert.ok(start>=0&&end>start,name+' boundaries exist');
+  const body=html.slice(start,end);
+  assert.ok(body.includes('trackNetworkController('),name+' registers its AbortController');
+  assert.ok(body.includes('tracked.release()'),name+' releases its controller');
+ }
+ const bridgeStart=html.indexOf("$('bridgeFetch').addEventListener('click'");
+ const bridgeEnd=html.indexOf(" $('portfolioRefresh')",bridgeStart);
+ assert.ok(bridgeStart>=0&&bridgeEnd>bridgeStart,'local bridge handler boundaries exist');
+ const bridge=html.slice(bridgeStart,bridgeEnd);
+ assert.ok(bridge.includes('trackNetworkController('));
+ assert.ok(bridge.includes('tracked?.release()'));
+});
