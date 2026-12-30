@@ -74,6 +74,27 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed after archive update');}});
+ const rollbackSet=c.state.sets.SPY;
+ rollbackSet.source='Yahoo Finance';rollbackSet.basis='adjusted';
+ rollbackSet.rawVolumeArchive={'2026-12-21':[{value:777,source:'Yahoo Finance',basis:'as-traded'}]};
+ const originalArchive=rollbackSet.rawVolumeArchive,originalEntries=originalArchive['2026-12-21'];
+ await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed after archive update/);
+ assert.equal(c.state.sets.SPY,rollbackSet,'failed adjusted install restores the original dataset reference');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive,originalArchive,'failed adjusted install preserves the original archive object');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'],originalEntries,'failed adjusted install preserves the original per-date array reference');
+ assert.deepEqual(JSON.parse(JSON.stringify(originalEntries)),[{value:777,source:'Yahoo Finance',basis:'as-traded'}],'failed adjusted install cannot mutate an existing archived source value');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-22'],undefined,'failed adjusted install cannot leak newly archived dates');
+
+ c=makeContext();
+ c.state.sets.SPY.bars=[];
+ const importedAdjusted=bars().map(bar=>({...bar,volume:null,rawVolume:bar.volume}));
+ const imported=await c.runInstall(importedAdjusted,'Import yahoo-response.json','adjusted',false,'SPY','UTC');
+ assert.equal(imported,true,'adjusted provider data imported from a file still retains explicit raw volume');
+ assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'imported adjusted OHLC does not expose raw volume to model features');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-21']),JSON.stringify([{value:1000,source:'Import yahoo-response.json',basis:'as-traded'}]));
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-22']),JSON.stringify([{value:1200,source:'Import yahoo-response.json',basis:'as-traded'}]));
+
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
  const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
