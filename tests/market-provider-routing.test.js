@@ -109,25 +109,28 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 
 
 {
- const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
+ const start=html.indexOf('function hasUnverifiedAdjustedVolume(');
  const end=html.indexOf('function validateFullBackfillCoverage(',start);
  assert.ok(start>=0&&end>start,'adjusted Yahoo volume integrity gate exists');
  const context={Date};
- vm.runInNewContext(html.slice(start,end)+'\nthis.fresh=marketDataFresh;this.bad=hasUnverifiedAdjustedYahooVolume;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.fresh=marketDataFresh;this.bad=hasUnverifiedAdjustedVolume;',context);
  const recent=new Date(Date.now()-86400000).toISOString().slice(0,10);
  const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
  assert.equal(context.bad(legacy),true);
  assert.equal(context.fresh(legacy),false,'legacy adjusted series with raw volume must force a refresh');
+ const importedLegacy={source:'Import SPY.csv',basis:'adjusted',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(importedLegacy),true,'legacy adjusted imports with unverified volume are also blocked regardless of filename/source label');
+ assert.equal(context.fresh(importedLegacy),false,'legacy adjusted imports cannot bypass the volume-basis freshness gate');
  const corrected={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:null}]};
  assert.equal(context.bad(corrected),false);
  assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
 }
 assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
-assert.match(html,/result=\(\)=>hasUnverifiedAdjustedYahooVolume\(active\(\)\)\?null:state\.results\[state\.asset\]/,'stale model results are hidden while adjusted Yahoo/Alpha volume basis is unverified');
-assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude mixed-basis adjusted data');
-assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,'prospective champion metrics exclude mixed-basis adjusted data');
-assert.match(html,/hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)\?'NICHT BESTIMMBAR'/,'portfolio dependency signals do not reuse stale directions');
+assert.match(html,/result=\(\)=>hasUnverifiedAdjustedVolume\(active\(\)\)\?null:state\.results\[state\.asset\]/,'stale model results are hidden while adjusted volume basis is unverified');
+assert.match(html,/!hasUnverifiedAdjustedVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude mixed-basis adjusted data');
+assert.match(html,/!hasUnverifiedAdjustedVolume\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,'prospective champion metrics exclude mixed-basis adjusted data');
+assert.match(html,/hasUnverifiedAdjustedVolume\(state\.sets\?\.\[asset\]\)\?'NICHT BESTIMMBAR'/,'portfolio dependency signals do not reuse stale directions');
 
 assert.match(html,/const coverage=validateFullBackfillCoverage\(old\.bars,checked\.bars\)/,'adjusted Yahoo refresh verifies full historical coverage before replacement');
 
