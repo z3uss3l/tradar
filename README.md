@@ -69,7 +69,7 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 ## Release 12.5.38
 
 - Tactical-Quote-Mittelpunkte werden über eine überlaufsichere Berechnung bestimmt.
-- ING-Kosten werden anhand des gewählten Handelsplatzes abgeleitet und gegen die Gebührenannahme validiert. Unbekannte Handelsplätze und widersprüchliche Gebühren sperren die Berechnung; München bleibt wegen zusätzlicher Courtage ausgeschlossen, bis diese vollständig modelliert ist.
+- ING-Kosten werden anhand des gewählten Handelsplatzes abgeleitet und gegen die Gebührenannahme validiert. Unbekannte Handelsplätze und widersprüchliche Gebühren sperren die Berechnung; München bleibt wegen zusätzlicher Courtage ausgeschlossen, bis diese vollständig modelliert ist. Bei Fremdwährungsquotes verlangt der Tactical-Kern außerdem eine explizite FX-Kostenannahme; ohne diese wird die Berechnung gesperrt.
 - Nicht endliche Spread-/Altersberechnungen werden fail-closed abgelehnt.
 - Regressionstests decken extreme endliche Bid-/Ask-Werte und den Schutz vor einem fälschlich als null ausgewiesenen Spread ab.
 
