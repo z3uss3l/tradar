@@ -13,8 +13,8 @@ const E = new Function(engine + ';return {RESULT_VERSION,run,dataset,metrics,bac
 const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
 const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
-const adjustedVolumeGuardMatch = html.match(/function hasUnverifiedAdjustedYahooVolume\(set\)\{[\s\S]*?\n\}/);
-assert.ok(adjustedVolumeGuardMatch, 'adjusted Yahoo/Alpha volume integrity guard must exist');
+const adjustedVolumeGuardMatch = html.match(/function hasUnverifiedAdjustedVolume\(set\)\{[\s\S]*?\n\}/);
+assert.ok(adjustedVolumeGuardMatch, 'adjusted OHLC volume integrity guard must exist');
 
 function fixture() {
   const count = 320;
@@ -230,8 +230,8 @@ test('equal-risk-contribution converges for 2, 8 and 12 assets', () => {
   }
 });
 
-test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bars', () => {
-  const guard = new Function(adjustedVolumeGuardMatch[0] + ';return hasUnverifiedAdjustedYahooVolume;')();
+test('adjusted OHLC volume integrity guard rejects mixed-basis legacy bars', () => {
+  const guard = new Function(adjustedVolumeGuardMatch[0] + ';return hasUnverifiedAdjustedVolume;')();
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:1000}]}),true);
   assert.equal(guard({source:'Alpha Vantage',basis:'adjusted',bars:[{volume:1000}]}),true);
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
