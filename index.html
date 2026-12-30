@@ -1535,7 +1535,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
  const old=state.sets[asset];let revisions=0;
  const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
- const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
+ const rawVolumeArchive=structuredClone(old?.rawVolumeArchive||{});
  if(preserveRawVolume){
   const archiveRows=[
    ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source})):[]),
@@ -1544,11 +1544,11 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
   for(const bar of archiveRows){
    const archivedValue=bar?.rawVolume??bar?.raw_volume??bar?.volume;
    const volume=Number(archivedValue);
-   if(typeof bar?.date==='string'&&archivedValue!==null&&archivedValue!==undefined&&Number.isFinite(volume)&&volume>=0){
+   if(typeof bar?.date==='string'&&archivedValue!==null&&archivedValue!==undefined&&archivedValue!==''&&Number.isFinite(volume)&&volume>=0){
     const archivedSource=String(bar._archiveSource||source);
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
-      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
+      entries!==null&&entries!==undefined&&entries!==''&&Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
     const entry={value:volume,source:archivedSource,basis:'as-traded'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
