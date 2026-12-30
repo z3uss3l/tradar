@@ -236,6 +236,8 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.equal(guard({source:'Alpha Vantage',basis:'adjusted',bars:[{volume:1000}]}),true);
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
+  assert.match(html,/currentResult\\(asset\\)\\{const r=state\\.results\\?\\.\\[asset\\],set=state\\.sets\\?\\.\\[asset\\];if\\(hasUnverifiedAdjustedYahooVolume\\(set\\)\\)return null;/,
+    'ETF recommendations reject stale model results while adjusted Yahoo/Alpha volume basis is unverified');
 });
 
 test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM arm', () => {
