@@ -259,6 +259,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.doesNotMatch(hints,/API-Key fehlt/,'A missing-key warning must not suggest that adding a Basic key enables XETRA');
  elements.provider.value='alpha';
  assert.match(context.hints().join(' '),/100 Tagesbars/,'Alpha Vantage selection explains why Free compact history is insufficient for training');
+ elements.provider.value='auto';
  context.state.asset='GOLD';
  context.ETF_META={};
  assert.deepEqual(Array.from(context.hints()),[],'unsupported futures do not show irrelevant API-key guidance');
