@@ -2625,6 +2625,17 @@ function validateIncrementalOverlap(oldBars,newBars,tolerance=.005,minimumOverla
  if(overlap<minimumOverlap)return {ok:false,overlap,reason:'Zu wenige gemeinsame Bars ('+overlap+'/'+minimumOverlap+').'};
  return {ok:true,overlap,reason:null};
 }
+function fullMarketBackfillRoute(route,oldBars,bufferDays=45,now=Date.now()){
+ if(route?.p!=='yahoo'||!Array.isArray(oldBars)||!oldBars.length)return route;
+ if(!Number.isSafeInteger(bufferDays)||bufferDays<0||bufferDays>365)throw Error('Ungültiger Yahoo-Backfill-Puffer.');
+ const firstDate=oldBars[0]?.date;
+ if(typeof firstDate!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(firstDate)||!Number.isFinite(Date.parse(firstDate+'T00:00:00Z')))throw Error('Erster gespeicherter Handelstag ist ungültig; vollständiger Yahoo-Backfill gesperrt.');
+ const period1=Math.floor((Date.parse(firstDate+'T00:00:00Z')-bufferDays*864e5)/1000);
+ const period2=Math.floor((now+2*864e5)/1000);
+ if(!Number.isSafeInteger(period1)||!Number.isSafeInteger(period2)||period2<=period1)throw Error('Yahoo-Backfill-Zeitraum ist ungültig.');
+ const url=new URL(route.url);url.searchParams.delete('range');url.searchParams.set('period1',String(period1));url.searchParams.set('period2',String(period2));
+ return {...route,url:url.toString(),incremental:false,backfillFrom:new Date(period1*1000).toISOString().slice(0,10)};
+}
 function incrementalMarketRoute(route,lastDate,basis='unknown'){
  if(route.p==='yahoo'&&basis==='adjusted')return {...route,incremental:false};
  const from=new Date(Date.parse(lastDate+'T00:00:00Z')-7*864e5).toISOString().slice(0,10),to=dateNow(),url=new URL(route.url);
@@ -2652,6 +2663,7 @@ async function loadMarket(options={}){
    if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
    const old=state.sets[asset],sameSeries=sameMarketSeries(old,baseRoute);
    let route=sameSeries?incrementalMarketRoute(baseRoute,old.bars.at(-1).date,old.basis):baseRoute,forceReplace=false;
+   if(sameSeries&&route.p==='yahoo'&&old?.basis==='adjusted'&&!route.incremental)route=fullMarketBackfillRoute(route,old.bars);
    const entry={provider:route.source+' · '+new URL(route.url).host,status:route.incremental?'inkrementell ab '+route.from+' lädt …':'historischer Backfill lädt …'};
    if(route.p==='yahoo'&&old?.basis==='adjusted'&&!route.incremental){const remaining=marketBackfillRetryRemaining(asset,'yahoo');if(remaining>0){entry.status='Adjusted-Backfill nach vorherigem Fehlschlag pausiert; nächster Versuch in '+Math.ceil(remaining/60000)+' Minuten.';h.attempts.push(entry);log('warn',route.source+': '+entry.status);continue;}}
    h.attempts.push(entry);renderMarketHealth();
@@ -2673,7 +2685,7 @@ async function loadMarket(options={}){
      if(!overlap.ok){
       entry.status='Inkrementalantwort nicht konsistent ('+overlap.reason+'); vollständiger Backfill wird angefordert.';
       log('warn',route.source+': '+entry.status);
-      route=baseRoute;
+      route=fullMarketBackfillRoute(baseRoute,current?.bars||old?.bars||[]);
       data=await fetchText(route.url,route.json);raw=route.parse(data);
       basis=raw.__quanttrendBasis||route.basis;timezone=raw.__quanttrendTimezone||marketTimezoneForAsset(asset);checked=validateBars(raw,timezone);
       if(!marketBasisCompatible(state.sets[asset],basis))throw Error('Provider liefert keine bestätigte Adjustierung; die vorhandene adjustierte Kursreihe bleibt erhalten.');
