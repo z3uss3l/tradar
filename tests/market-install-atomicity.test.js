@@ -77,10 +77,10 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 
  {
   const start=html.indexOf('function validateRawVolumeArchive(');
-  const end=html.indexOf('\\nasync function mergeHistoricalAssetFromBackup(',start);
+  const end=html.indexOf('\nasync function mergeHistoricalAssetFromBackup(',start);
   assert.ok(start>=0&&end>start,'raw-volume archive validator has stable source boundaries');
   const context={};vm.createContext(context);
-  vm.runInContext(html.slice(start,end)+'\\nthis.validate=validateRawVolumeArchive;',context);
+  vm.runInContext(html.slice(start,end)+'\nthis.validate=validateRawVolumeArchive;',context);
   const valid=context.validate({
    '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'},{value:990,source:'Twelve Data',basis:'unverified'}],
    '2026-12-22':{value:1200,source:'Yahoo Finance',basis:'as-traded'}
@@ -106,10 +106,10 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   'historical backup recovery validates the archived source-volume data');
  {
   const start=html.indexOf('function journalVolumeBasisEligible(');
-  const end=html.indexOf('\\nfunction settle(',start);
+  const end=html.indexOf('\nfunction settle(',start);
   assert.ok(start>=0&&end>start,'journal volume-basis eligibility helper has stable source boundaries');
   const context={};vm.createContext(context);
-  vm.runInContext(html.slice(start,end)+'\\nthis.eligible=journalVolumeBasisEligible;',context);
+  vm.runInContext(html.slice(start,end)+'\nthis.eligible=journalVolumeBasisEligible;,context);
   const eligible=context.eligible;
   assert.equal(eligible({volumeBasis:'source-native'}),true);
   assert.equal(eligible({volumeBasis:'not-provided'}),true);
