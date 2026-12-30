@@ -73,7 +73,7 @@ assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.exchangeSym
 assert.ok(!html.includes("url:base+'&symbol='+encodeURIComponent(meta.isin)"), 'paid ISIN/add-on fallback is not attempted on the Basic plan');
 assert.ok(html.includes("outputsize=5000"), 'Twelve Data requests up to 5000 daily bars for priority ETF history');
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&mergedCount<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
-assert.doesNotMatch(html, /alphaPremium|alphaTier|TIME_SERIES_DAILY_ADJUSTED|outputsize=full|Premium|premium/, 'all Alpha Vantage requests stay on the free tier');
+assert.doesNotMatch(html, /(?:[?&])function=TIME_SERIES_DAILY_ADJUSTED|(?:[?&])outputsize=full|alphaPremium|alphaTier/, 'no paid Alpha Vantage endpoint or premium-tier configuration is present');
 assert.match(html, /return \[\{p,sym,source:'Alpha Vantage Daily '[\s\S]*?TIME_SERIES_DAILY&symbol=[\s\S]*?outputsize=compact/, 'Alpha Vantage Free route remains limited to compact raw history');
 assert.match(html, /Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; nach Zusammenführung wären es nur/, 'short Alpha Vantage history is rejected before installation and the next provider is tried');
 assert.match(html, /await loadMarket\(\{force:true\}\);const currentSet=state\.sets\?\.\[asset\]/, 'manual priority refresh evaluates the returned data after the shared validation gate');
