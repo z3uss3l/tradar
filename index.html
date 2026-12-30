@@ -1549,7 +1549,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
       Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
-    const entry={value:volume,source:archivedSource,basis:'as-traded'};
+    const entry={value:volume,source:archivedSource,basis:/twelve/i.test(archivedSource)?'unverified':'as-traded'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
     rawVolumeArchive[bar.date]=entries;
@@ -1576,7 +1576,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const fingerprint=await hashData(valid.bars);
  const next={
   ...valid,source,basis,timezone:effectiveTimezone,fingerprint,
-  ...(preserveRawVolume&&Object.keys(rawVolumeArchive).length?{rawVolumeArchive,rawVolumeArchiveBasis:'as-traded'}:
+  ...(preserveRawVolume&&Object.keys(rawVolumeArchive).length?{rawVolumeArchive,rawVolumeArchiveBasis:'source-qualified'}:
     old?.rawVolumeArchive?{rawVolumeArchive:old.rawVolumeArchive,rawVolumeArchiveBasis:old.rawVolumeArchiveBasis||'as-traded'}:{}),
   fetchedAt:new Date().toISOString(),revisions,currency:ASSETS[asset]?.[2]||'',interval:'1d'
  };
