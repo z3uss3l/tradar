@@ -2,7 +2,7 @@
 
 ## 12.5.48
 - Event API same-origin validation now trusts forwarded scheme/port only from explicitly configured `QT_TRUSTED_PROXY_CIDRS`; untrusted forwarded headers are ignored and malformed proxy configuration fails closed.
-- Free-only provider routing no longer sends German XETRA listings to Twelve Data Basic: Germany requires at least Grow. The app preserves Yahoo Finance/Stooq fallbacks and avoids wasting Basic credits on unsupported markets.
+- Free-only production routing uses only display-capable public sources (Yahoo Finance/Stooq and Binance for BTC). Alpha Vantage Free and Twelve Data Basic are not used as market-data sources because of their history and display-license limits; no paid route is enabled.
 - Twelve Data Basic is limited to internal non-display use; because QuantTrend renders market data in charts and tables, it is not used as a market-data source. XETRA is also outside the Basic market coverage.
 - Alpha Vantage Free compact history is capped at 100 daily bars, while every QuantTrend training run requires at least 500. Its route is therefore disabled for all assets; the locally stored key is not used to install an unusable short history or to trigger a paid endpoint.
 - Reverse-proxy origin checks accept an explicit `QT_PUBLIC_ORIGINS` list or Render's documented `RENDER_EXTERNAL_URL`; no undocumented proxy IP range is assumed.
