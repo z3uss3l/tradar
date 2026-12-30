@@ -102,7 +102,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
    'the exact validated provider timezone is passed into install rather than reusing a stale stored timezone');
 }
 
-console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid ISIN fallback removed; keyless Yahoo/Stooq preserved');
+console.log('Market provider routing: Alpha/Twelve API-key routes disabled by free-tier history/licensing limits; Yahoo/Stooq and Binance fallbacks preserved');
 
 // Yahoo daily timestamps identify exchange-local midnight; converting them as UTC dates shifts XETRA bars.
 {
