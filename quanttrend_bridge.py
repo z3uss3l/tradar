@@ -158,7 +158,7 @@ def finite_number(value: Any, field: str) -> float:
         raise BridgeError(f"Ungültiger Zahlenwert in {field}.")
     try:
         number = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise BridgeError(f"Ungültiger Zahlenwert in {field}.") from exc
     if not math.isfinite(number) or number <= 0:
         raise BridgeError(f"Nicht positiver oder nicht endlicher Wert in {field}.")
