@@ -2,7 +2,7 @@
 
 ## 12.5.48
 - Tactical-Quote-Mittelpunkte sowie Kosten-, Switch- und Nettovorteilsberechnungen sind gegen numerischen Overflow abgesichert.
-- ING-Handelsplatzkosten werden aus dem offiziellen Gebührenraster abgeleitet; unbekannte Handelsplätze, Gebührenkonflikte und nicht konfigurierte Fremdwährungsumrechnung sperren die Berechnung. München bleibt wegen zusätzlicher Courtage ausgeschlossen, bis diese vollständig modelliert ist.
+- ING-Handelsplatzkosten werden aus dem offiziellen Gebührenraster abgeleitet; unbekannte Handelsplätze und Gebührenkonflikte sperren die Berechnung. Für ETFs sind Direkthandel (0 €), Stuttgart (1,90 €) und Xetra (2,90 €) modelliert. München bleibt wegen zusätzlicher Courtage ausgeschlossen; Euwax und Frankfurt Zertifikate bleiben wegen zusätzlicher produktabhängiger Entgelte gesperrt. Fremdwährungsquotes benötigen mindestens 25 bp ING-Devisenkosten (0,25 %); niedrigere oder fehlende Annahmen werden fail-closed abgelehnt.
 - Event API same-origin validation now trusts forwarded scheme/port only from explicitly configured `QT_TRUSTED_PROXY_CIDRS`; untrusted forwarded headers are ignored and malformed proxy configuration fails closed.
 - Free-only production routing uses only display-capable public sources (Yahoo Finance/Stooq and Binance for BTC). Alpha Vantage Free and Twelve Data Basic are not used as market-data sources because of their history and display-license limits; no paid route is enabled.
 - Twelve Data Basic is restricted to personal/internal use; external display to users of an app requires separate commercial rights. Because this deployment's access restriction and display authorization have not been verified, its route remains conservatively disabled.
