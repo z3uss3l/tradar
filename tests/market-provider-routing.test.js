@@ -151,6 +151,7 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  const adjusted=context.__yahooBars(adjustedPayload);
  assert.equal(adjusted.__quanttrendBasis,'adjusted');
  assert.equal(adjusted[0].volume,null,'adjusted Yahoo OHLC must not expose unadjusted share volume');
+ assert.equal(adjusted[0].rawVolume,1000,'as-traded volume remains available for lossless archival');
 
 }
 
@@ -214,6 +215,7 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  assert.equal(adjusted[0].low,85.5);
  assert.equal(adjusted[0].close,95);
  assert.equal(adjusted[0].volume,null,'adjusted OHLC must not retain raw-share volume in a different price basis');
+ assert.equal(adjusted[0].rawVolume,1000,'as-traded Alpha volume remains available for archival');
  const raw=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},false);
  assert.equal(raw.__quanttrendBasis,'raw');
  assert.equal(raw[0].close,100);
