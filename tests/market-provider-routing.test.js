@@ -136,11 +136,11 @@ assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy 
  assert.equal(context.bad(corrected),false);
  assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
 }
-assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
+assert.match(html,/Training gesperrt: gespeicherte adjustierte Kursreihe/,'manual training rejects legacy mixed-basis adjusted data from every source');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
 assert.match(html,/!isDisallowedLegacyProviderSource\(set\)&&!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude disallowed Twelve Data and mixed-basis adjusted data');
-assert.ok(html.includes("p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||'')))"),
+assert.ok(html.includes("p.volumeBasis!==undefined||p.basis!=='adjusted'"),
 assert.ok(html.includes("!isDisallowedLegacyProviderSource(state.sets?.[asset])&&!isDisallowedLegacyProviderSource({source:p.source})&&p.volumeBasis!=='unverified'"),
  'prospective champion metrics exclude disallowed current and historical Twelve Data records plus mixed-basis adjusted data');
 
