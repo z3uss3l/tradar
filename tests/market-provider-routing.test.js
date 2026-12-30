@@ -127,7 +127,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(context.bad(corrected),false);
  assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
 }
-assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
+assert.match(html,/Training gesperrt: gespeicherte adjustierte OHLC-Reihen/,'manual training rejects legacy mixed-basis adjusted data regardless of source');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>hasUnverifiedAdjustedVolume\(active\(\)\)\?null:state\.results\[state\.asset\]/,'stale model results are hidden while adjusted OHLC volume basis is unverified');
 assert.match(html,/!hasUnverifiedAdjustedVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude mixed-basis adjusted data');
