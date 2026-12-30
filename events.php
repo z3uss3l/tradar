@@ -130,10 +130,6 @@ function qtEventsTrustsForwardedHeaders(array $server): bool {
 }
 
 /**
- * Validates the browser Origin against the effective public origin. Reverse-proxy
- * headers are ignored unless the actual TCP peer is an explicitly trusted proxy.
- */
-/**
  * Explicit public origins are preferred on platforms that terminate TLS before
  * the application container (for example Render). QT_PUBLIC_ORIGINS supports
  * custom domains; Render's documented RENDER_EXTERNAL_URL is included automatically.
@@ -223,7 +219,9 @@ function qtEventsAssertSameOrigin(array $server): void {
         || ($requested['scheme'] ?? '') !== $proto
         || $targetPort !== $originPort
         || isset($requested['user']) || isset($requested['pass'])
-        || isset($requested['path']) || isset($requested['query']) || isset($requested['fragment'])) {
+        || isset($requested['path']) || isset($requested['query']) || isset($requested['fragment'])
+        || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
+        || isset($hostParts['path']) || isset($hostParts['query']) || isset($hostParts['fragment'])) {
         throw new QTEventError('Nur Same-Origin-Aufrufe erlaubt.', 403);
     }
 }
