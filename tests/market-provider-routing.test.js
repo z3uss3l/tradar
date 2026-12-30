@@ -109,6 +109,12 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 
 
 {
+
+assert.match(html,/function hasUnverifiedAdjustedVolume\(set\)/,'adjusted volume guard is independent of provider source labels');
+assert.match(html,/const preserveRawVolume=basis==='adjusted'/,'every adjusted input, including manual imports, archives raw volume separately');
+assert.match(html,/volumeBasis:basis==='adjusted'\?'unknown'/,'adjusted datasets explicitly mark volume basis unknown');
+assert.match(html,/function currentResult\(asset\)\{const r=state\.results\?\.\[asset\],set=state\.sets\?\.\[asset\];if\(isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\)return null/,'portfolio training lifecycle rejects stale results when adjusted volume is unverified');
+
  const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
  const end=html.indexOf('function validateFullBackfillCoverage(',start);
  assert.ok(start>=0&&end>start,'adjusted Yahoo volume integrity gate exists');
