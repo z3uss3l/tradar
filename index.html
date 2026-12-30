@@ -2467,7 +2467,7 @@ function marketRoutes(asset){
  let selected=$('provider').value,override=$('symbol').value.trim(),preferred=selected==='auto'?(asset==='BTC'?'binance':'yahoo'):selected;
  const instrumentType=ASSETS[asset]?.[1]||'';
  const twelveBasicEligible=['etf','stock'].includes(instrumentType)&&!String(asset).endsWith('.DE');
- const alphaFreeEligible=['etf','stock'].includes(instrumentType);
+ const alphaFreeEligible=false;
  if(override&&preferred==='binance'&&override!=='BTCUSDT')throw Error('BTC ist fest BTC/USDT zugeordnet. Abweichendes Symbol nicht zulässig.');
  if(override&&selected==='auto')log('info',asset==='BTC'?'Eigenes BTCUSDT-Symbol: Binance wird verwendet.':'Automatisch mit eigenem Symbol: Yahoo verwendet exakt '+override+'. Für Stooq, Twelve Data oder Alpha Vantage den Anbieter ausdrücklich wählen; deren Symbolformate können abweichen.');
  let list=[preferred];
@@ -2476,7 +2476,7 @@ function marketRoutes(asset){
   else if(selected==='auto'&&ETF_PRIORITY.includes(asset)){
    list=['yahoo','stooq'];
    if(keyFor('twelve'))log('warn','Twelve Data Basic deckt XETRA/Deutschland nicht ab; internationale Börsen erfordern mindestens Grow. Free-only-Routing überspringt Twelve Data für '+asset+'.');
-   if(keyFor('alpha'))log('warn','Alpha Vantage Free Tier wird für Prioritäts-ETFs übersprungen: outputsize=compact liefert höchstens 100 Tagesbars, benötigt werden mindestens 500. Es wird kein kostenpflichtiger Tarif verwendet.');
+   if(keyFor('alpha'))log('warn','Alpha Vantage Free Tier liefert mit outputsize=compact höchstens 100 Tagesbars. QuantTrend benötigt für jedes Training mindestens 500; der Endpunkt wird deshalb für alle Assets nicht als Kursquelle verwendet. Es wird kein kostenpflichtiger Tarif angefragt.');
   }else list=[...list,...(keyFor('twelve')&&twelveBasicEligible?['twelve']:[]),...(keyFor('alpha')&&alphaFreeEligible?['alpha']:[]),'yahoo','stooq'];
  }
  if(list.includes('twelve')&&!twelveBasicEligible){
@@ -2487,12 +2487,9 @@ function marketRoutes(asset){
  }
  if(list.includes('alpha')&&!alphaFreeEligible){
   list=list.filter(p=>p!=='alpha');
-  if(keyFor('alpha'))log('warn','Alpha Vantage TIME_SERIES_DAILY Free ist ein Aktien-Endpunkt; Futures und andere Assetklassen werden nicht angefragt.');
+  if(keyFor('alpha')||selected==='alpha')log('warn','Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 Bars für jedes Training. Alpha Vantage wird daher unter der Free-only-Vorgabe nicht als Kursquelle angefragt.');
  }
- if(ETF_PRIORITY.includes(asset)&&list.includes('alpha')){
-  list=list.filter(p=>p!=='alpha');
-  if(keyFor('alpha'))log('warn','Alpha Vantage Free Tier wird für Prioritäts-ETFs übersprungen: höchstens 100 Tagesbars, benötigt werden mindestens 500. Bitte kostenlose Alternativen verwenden.');
- }
+ 
  list=[...new Set(list)].filter(p=>asset==='BTC'?p==='binance':p!=='binance');
  return list.flatMap(p=>{
   let sym=marketSymbol(asset,p,override),enc,key=p==='alpha'||p==='twelve'?keyFor(p):'';
@@ -2524,8 +2521,9 @@ function marketAccessHints(){
  const twelveEligible=['etf','stock'].includes(type)&&!germanListing;
  const alphaEligible=['etf','stock'].includes(type)&&!ETF_PRIORITY.includes(state.asset);
  if(germanListing)hints.push('Twelve Data Basic (kostenlos) enthält keine deutschen XETRA-Listings; Deutschland ist erst ab Grow verfügbar. QuantTrend überspringt Twelve Data hier konsequent und verwendet kostenlose Alternativen.');
- for(const p of ['twelve','alpha']){
-  const eligible=p==='twelve'?twelveEligible:alphaEligible;
+ if(selected==='alpha'||keyFor('alpha'))hints.push('Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 für jedes Training. Der Free-Endpunkt wird daher nicht als Kursquelle verwendet; kein Premium-Aufruf.');
+ for(const p of ['twelve']){
+  const eligible=p==='twelve'?twelveEligible:false;
   if(!eligible||keyFor(p))continue;
   if(selected===p||($('fallbacks').checked&&!override)){
    const name=p==='twelve'?'Twelve Data Basic':'Alpha Vantage Free';
