@@ -136,7 +136,8 @@ function qt_request_scheme(): string {
 }
 function qt_request_port(string $scheme): int {
     if (qt_sync_trusts_forwarded_headers()) {
-        $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+        $protoValues = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $forwarded = trim((string)end($protoValues));
         if (in_array(strtolower($forwarded), ['http','https'], true)) {
             $ports = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''));
             $external = trim((string)end($ports));
