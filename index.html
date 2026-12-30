@@ -2597,8 +2597,15 @@ function validateIncrementalOverlap(oldBars,newBars,tolerance=.005,minimumOverla
  if(overlap<minimumOverlap)return {ok:false,overlap,reason:'Zu wenige gemeinsame Bars ('+overlap+'/'+minimumOverlap+').'};
  return {ok:true,overlap,reason:null};
 }
-function incrementalMarketRoute(route,lastDate,basis='unknown'){
- if(route.p==='yahoo'&&basis==='adjusted')return {...route,incremental:false};
+function incrementalMarketRoute(route,lastDate,basis='unknown',firstDate=null){
+ if(route.p==='yahoo'&&basis==='adjusted'){
+  if(typeof firstDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(firstDate))throw Error('Adjusted Yahoo benötigt das älteste gespeicherte Kursdatum für einen vollständigen Backfill.');
+  const from=new Date(Date.parse(firstDate+'T00:00:00Z')-14*864e5).toISOString().slice(0,10),url=new URL(route.url);
+  url.searchParams.delete('range');
+  url.searchParams.set('period1',String(Math.floor(Date.parse(from+'T00:00:00Z')/1000)));
+  url.searchParams.set('period2',String(Math.floor(Date.now()/1000)));
+  return {...route,url:url.toString(),incremental:false,from};
+ }
  const from=new Date(Date.parse(lastDate+'T00:00:00Z')-7*864e5).toISOString().slice(0,10),to=dateNow(),url=new URL(route.url);
  if(route.p==='yahoo'){url.searchParams.delete('range');url.searchParams.set('period1',String(Math.floor(Date.parse(from+'T00:00:00Z')/1000)));url.searchParams.set('period2',String(Math.floor(Date.now()/1000)));}
  else if(route.p==='stooq'){url.searchParams.set('d1',from.replaceAll('-',''));url.searchParams.set('d2',to.replaceAll('-',''));}
@@ -2623,7 +2630,7 @@ async function loadMarket(options={}){
   for(const baseRoute of routes){
    if(epoch!==networkEpoch)throw fault('CANCEL','Abruf abgebrochen.');
    const old=state.sets[asset],sameSeries=sameMarketSeries(old,baseRoute);
-   let route=sameSeries?incrementalMarketRoute(baseRoute,old.bars.at(-1).date,old.basis):baseRoute,forceReplace=false;
+   let route=sameSeries?incrementalMarketRoute(baseRoute,old.bars.at(-1).date,old.basis,old.bars[0].date):baseRoute,forceReplace=false;
    const entry={provider:route.source+' · '+new URL(route.url).host,status:route.incremental?'inkrementell ab '+route.from+' lädt …':'historischer Backfill lädt …'};
    h.attempts.push(entry);renderMarketHealth();
    try{
