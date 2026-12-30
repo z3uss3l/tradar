@@ -1,12 +1,14 @@
 # QuantTrend 12.5.48
 
 ## 12.5.48
+- Tactical-Quote-Mittelpunkte sowie Kosten-, Switch- und Nettovorteilsberechnungen sind gegen numerischen Overflow abgesichert.
+- ING-Handelsplatzkosten werden aus dem offiziellen Gebührenraster abgeleitet; unbekannte Handelsplätze, Gebührenkonflikte und nicht konfigurierte Fremdwährungsumrechnung sperren die Berechnung. München bleibt wegen zusätzlicher Courtage ausgeschlossen, bis diese vollständig modelliert ist.
 - Event API same-origin validation now trusts forwarded scheme/port only from explicitly configured `QT_TRUSTED_PROXY_CIDRS`; untrusted forwarded headers are ignored and malformed proxy configuration fails closed.
 - Free-only production routing uses only display-capable public sources (Yahoo Finance/Stooq and Binance for BTC). Alpha Vantage Free and Twelve Data Basic are not used as market-data sources because of their history and display-license limits; no paid route is enabled.
 - Twelve Data Basic is limited to internal non-display use; because QuantTrend renders market data in charts and tables, it is not used as a market-data source. XETRA is also outside the Basic market coverage.
 - Alpha Vantage Free compact history is capped at 100 daily bars, while every QuantTrend training run requires at least 500. Its route is therefore disabled for all assets; the locally stored key is not used to install an unusable short history or to trigger a paid endpoint.
 - Reverse-proxy origin checks accept an explicit `QT_PUBLIC_ORIGINS` list or Render's documented `RENDER_EXTERNAL_URL`; no undocumented proxy IP range is assumed.
-- Alpha Vantage and Twelve Data Basic routes are restricted to supported equity instruments; free equity endpoints are no longer queried for futures.
+- Alpha Vantage Free and Twelve Data Basic are completely disabled in production routing for every asset. Any future reactivation requires a separately reviewed history-depth, display-license, instrument-coverage and quota gate.
 - npm package and lockfile metadata now match the deployed application release.
 
 ## 12.5.47
@@ -68,8 +70,6 @@ Browserbasierte Research- und Entscheidungsumgebung für ETF- und Marktanalysen.
 
 ## Release 12.5.38
 
-- Tactical-Quote-Mittelpunkte werden über eine überlaufsichere Berechnung bestimmt.
-- ING-Kosten werden anhand des gewählten Handelsplatzes abgeleitet und gegen die Gebührenannahme validiert. Unbekannte Handelsplätze und widersprüchliche Gebühren sperren die Berechnung; München bleibt wegen zusätzlicher Courtage ausgeschlossen, bis diese vollständig modelliert ist. Bei Fremdwährungsquotes verlangt der Tactical-Kern außerdem eine explizite FX-Kostenannahme; ohne diese wird die Berechnung gesperrt.
 - Nicht endliche Spread-/Altersberechnungen werden fail-closed abgelehnt.
 - Regressionstests decken extreme endliche Bid-/Ask-Werte und den Schutz vor einem fälschlich als null ausgewiesenen Spread ab.
 
