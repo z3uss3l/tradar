@@ -1535,7 +1535,8 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
  const old=state.sets[asset];let revisions=0;
  const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(source||''));
- const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
+ const rawVolumeArchive=old?.rawVolumeArchive&&typeof old.rawVolumeArchive==='object'&&!Array.isArray(old.rawVolumeArchive)
+  ?JSON.parse(JSON.stringify(old.rawVolumeArchive)):{};
  if(preserveRawVolume){
   const archiveRows=[
    ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source})):[]),
@@ -1543,8 +1544,10 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
   ];
   for(const bar of archiveRows){
    const archivedValue=bar?.rawVolume??bar?.raw_volume??bar?.volume;
-   const volume=Number(archivedValue);
-   if(typeof bar?.date==='string'&&archivedValue!==null&&archivedValue!==undefined&&Number.isFinite(volume)&&volume>=0){
+   const usableArchiveValue=archivedValue!==null&&archivedValue!==undefined
+    &&typeof archivedValue!=='boolean'&&!(typeof archivedValue==='string'&&archivedValue.trim()==='');
+   const volume=usableArchiveValue?Number(archivedValue):NaN;
+   if(typeof bar?.date==='string'&&usableArchiveValue&&Number.isFinite(volume)&&volume>=0){
     const archivedSource=String(bar._archiveSource||source);
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
