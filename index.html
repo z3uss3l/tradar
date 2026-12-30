@@ -2599,7 +2599,7 @@ function validateIncrementalOverlap(oldBars,newBars,tolerance=.005,minimumOverla
 }
 function incrementalMarketRoute(route,lastDate,basis='unknown',firstDate=null){
  if(route.p==='yahoo'&&basis==='adjusted'){
-  if(typeof firstDate!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(firstDate))throw Error('Adjusted Yahoo benötigt das älteste gespeicherte Kursdatum für einen vollständigen Backfill.');
+  if(typeof firstDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(firstDate))throw Error('Adjusted Yahoo benötigt das älteste gespeicherte Kursdatum für einen vollständigen Backfill.');
   const from=new Date(Date.parse(firstDate+'T00:00:00Z')-14*864e5).toISOString().slice(0,10),url=new URL(route.url);
   url.searchParams.delete('range');
   url.searchParams.set('period1',String(Math.floor(Date.parse(from+'T00:00:00Z')/1000)));
