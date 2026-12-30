@@ -39,6 +39,7 @@ const twelve=routes.filter(r=>r.p==='twelve');
 assert.equal(alpha.length,0,'Alpha Vantage Free compact is not routed for priority ETFs because every training run requires at least 500 bars');
 assert.equal(twelve.length,0,'Twelve Data Basic must not route visible market series because this deployment has no verified commercial display authorization');
 assert.ok(routes.some(r=>r.p==='yahoo')&&routes.some(r=>r.p==='stooq'),'German priority ETFs retain free Yahoo and Stooq routes');
+assert.ok(routes.filter(r=>r.p==='yahoo').every(r=>new URL(r.url).searchParams.get('range')==='max'),'both Yahoo hosts request maximum available history so the strict coverage gate can validate legacy datasets older than five years');
 elements.provider.value='alpha';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
 assert.equal(context.__routes.filter(r=>r.p==='alpha').length,0,'Priority ETFs do not use Alpha compact history even when selected explicitly');
@@ -76,7 +77,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
  const adjustedYahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last,'adjusted');
  assert.equal(adjustedYahoo.incremental,false,'adjusted Yahoo history must be fully backfilled because corporate actions revise older bars');
- assert.equal(new URL(adjustedYahoo.url).searchParams.get('range'),'5y');
+ assert.equal(new URL(adjustedYahoo.url).searchParams.get('range'),'max','adjusted Yahoo full backfills must request all provider-available history, not a rolling five-year window that can truncate stored bars');
  assert.equal(new URL(adjustedYahoo.url).searchParams.has('period1'),false);
 
  assert.equal(yahoo.incremental,true);
