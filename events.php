@@ -216,6 +216,7 @@ function qtEventsAssertSameOrigin(array $server): void {
         || strtolower((string)($requested['host'] ?? '')) !== $requestHost
         || ($requested['scheme'] ?? '') !== $proto
         || $targetPort !== $originPort
+        || $hostPort !== $originPort
         || isset($requested['user']) || isset($requested['pass'])
         || isset($requested['path']) || isset($requested['query']) || isset($requested['fragment'])
         || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
