@@ -235,20 +235,39 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:1000}]}),true);
   assert.equal(guard({source:'Alpha Vantage',basis:'adjusted',bars:[{volume:1000}]}),true);
   assert.equal(guard({source:'Twelve Data Basic',basis:'adjusted',bars:[{volume:1000}]}),true,'legacy Twelve Data adjusted history is excluded until replaced by an eligible source');
-  assert.ok(html.includes("function isDisallowedLegacyProviderSource(set){return !!(set&&/twelve data/i.test(String(set.source||'')));}"),
-    'legacy Twelve Data Basic datasets are source-ineligible even when their volume field is missing');
-  assert.ok(html.includes("return isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set)?null:state.results[state.asset]"),
-    'legacy Twelve Data data cannot expose an old main-panel model result');
-  assert.ok(html.includes("active=()=>isDisallowedLegacyProviderSource(state.sets[state.asset])?null:state.sets[state.asset]"),
-    'legacy Twelve Data data is hidden from the active market-data view');
-  assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null"),
-    'ETF recommendations reject all ineligible adjusted-provider data');
+  assert.ok(html.includes("function isDisallowedLegacyProviderSource(set){return !!(set&&/twelve data/i.test(String(set.source||'')));}"), 'legacy Twelve Data Basic datasets are source-ineligible even when their volume field is missing');
+  assert.ok(html.includes("return isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set)?null:state.results[state.asset]"), 'legacy Twelve Data data cannot expose an old main-panel model result');
+  assert.ok(html.includes("active=()=>isDisallowedLegacyProviderSource(state.sets[state.asset])?null:state.sets[state.asset]"), 'legacy Twelve Data data is hidden from the active market-data view');
+  assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null"), 'ETF recommendations reject all ineligible adjusted-provider data');
+  assert.ok(html.includes("currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null;"), 'ETF recommendations reject stale model results while adjusted Yahoo/Alpha volume basis is unverified');
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
-  assert.ok(html.includes("currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null;"),
-    'ETF recommendations reject stale model results while adjusted Yahoo/Alpha volume basis is unverified');
-});
 
+  assert.ok(html.includes("const rawVolumeArchive=structuredClone(old?.rawVolumeArchive||{})"), 'adjusted raw-volume archive staging deep-clones nested source entries before a write');
+  assert.ok(html.includes("source:itemSource,basis:item.basis==='as-traded'&&!/legacy-unknown|twelve/i.test(itemSource)?'as-traded':'unverified'"), 'legacy volume archive values without trusted source provenance remain explicitly unverified');
+  assert.ok(html.includes("function marketBasisCompatible(current,incoming){return isDisallowedLegacyProviderSource(current)||current?.basis!=='adjusted'||incoming==='adjusted'}"), 'quarantined Twelve Data data cannot block an eligible raw provider replacement');
+  assert.ok(html.includes("if(current&&!isDisallowedLegacyProviderSource(current)&&!compatible&&checked.bars.length<Math.max(500,current.bars.length)"), 'eligible provider backfill is not forced to match the length of a quarantined Twelve Data Basic legacy dataset');
+  assert.ok(html.includes("function hasHistoricalData(asset=state.asset,minimum=51){\n const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars;"), 'legacy Twelve Data data is not treated as an eligible historical dataset');
+  assert.ok(html.includes("if((!state.sets?.[asset]||isDisallowedLegacyProviderSource(state.sets?.[asset]))&&SNAPSHOTS?.[asset]?.bars?.length>=51)"), 'eligible historical snapshots may replace quarantined legacy provider data');
+  assert.ok(html.includes("if((!state.sets[asset]||isDisallowedLegacyProviderSource(state.sets[asset]))&&SNAPSHOTS[asset])"), 'provider refresh may install an eligible real snapshot over quarantined legacy data');
+  assert.ok(html.includes("Twelve-Data-Basic-Altbestand bleibt unverändert archiviert, ist aber für sichtbare App-Nutzung gesperrt."), 'failed refresh never labels a disallowed legacy dataset as usable');
+  assert.ok(html.includes("function contextFactors(){const enabled=$('crossMarket').checked,sets=['SPY','QQQ','BTC'].map(a=>{const live=state.sets[a];return isDisallowedLegacyProviderSource(live)?SNAPSHOTS[a]:live||SNAPSHOTS[a]});"), 'cross-market training factors exclude legacy Twelve Data data');
+  assert.ok(html.includes("p.volumeBasis!=='unverified'&&(p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||''))))"), 'prospective journal/reflection metrics exclude unverified adjusted-volume lineage');
+  assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set))throw Error('Twelve Data Basic Altbestand ist für sichtbare App-Nutzung nicht freigegeben; Event-Studie erst nach zulässigem Provider-Backfill.')"), 'event studies reject unlicensed legacy market data');
+  assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
+  assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
+  assert.ok(html.includes("state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint,priceSource,priceBasis};"), 'event studies store exact source provenance');
+  assert.ok(html.includes("state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint,priceSource,priceBasis,result};"), 'event analogs store exact source provenance');
+  assert.ok(html.includes("benchmarkBasisVerified:asset==='SPY'||!!benchmark&&benchmark.basis==='adjusted'"), 'event studies do not treat a missing or quarantined SPY benchmark as verified');
+  assert.ok(html.includes("p.source===currentSet.source&&p.basis===currentSet.basis"), 'champion training records are grouped by the exact current provider and price basis');
+  assert.ok(html.includes("source:currentSet.source,basis:currentSet.basis,model:best"), 'champion records retain provider and price-basis provenance');
+  assert.ok(html.includes("p.source===set.source&&p.basis===set.basis"), 'adaptive reflection memory uses only predictions from the current provider and price basis');
+  assert.ok(html.includes("if(changed&&state.champions)delete state.champions[asset]"), 'market-data revisions invalidate derived champion state');
+  assert.ok(html.includes("delete nextChampions[asset]"), 'historical backup replacement invalidates source-specific champion state');
+  assert.ok(html.includes("state.sets?.[asset]?.source!==priceSource||state.sets?.[asset]?.basis!==priceBasis||state.sets?.[asset]?.fingerprint!==priceFingerprint"), 'event results are discarded if the underlying market dataset changes while analysis is running');
+  assert.ok(html.includes("[a,set?.source||'',set?.fingerprint||'',set?.bars?.length||0,set?.basis||'',set?.bars?.at(-1)?.date||'']"), 'cross-ETF dependency cache is invalidated when provider provenance changes without a price fingerprint change');
+  assert.ok(html.includes("const set=state.sets?.[state.asset],eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
+});
 test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM arm', () => {
   const assets = ['A', 'B', 'C'];
   const sets = {};

@@ -36,7 +36,20 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  return context;
 };
 (async()=>{
- let c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ let
+ c=makeContext();
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={
+  '2026-12-21':1000,
+  '2026-12-22':[{value:1200,source:'Twelve Data Basic',basis:'as-traded'}]
+ };
+ await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'][0].source,'legacy-unknown');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'][0].basis,'unverified','numeric legacy volume without source provenance must not be labelled as-traded');
+ const legacyTwelve=c.state.sets.SPY.rawVolumeArchive['2026-12-22'].find(item=>item.source==='Twelve Data Basic');
+ assert.equal(legacyTwelve.basis,'unverified','Twelve Data legacy volume provenance remains unverified even if an old archive claimed as-traded');
+
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
  const originalSet=c.state.sets.SPY,originalResult=c.state.results.SPY,originalParent=c.state.parents.SPY,originalHealth=c.state.marketHealth.SPY;
  const rejectedBars=bars();rejectedBars[1].close=102.5;
  await assert.rejects(c.runInstall(rejectedBars,'Stooq','raw',true,'SPY','UTC'),/IndexedDB write failed/);
@@ -73,6 +86,20 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.rawVolumeArchiveBasis,'source-qualified');
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
+
+
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ const archiveOriginalSet=c.state.sets.SPY;
+ archiveOriginalSet.source='Yahoo Finance';archiveOriginalSet.basis='adjusted';
+ archiveOriginalSet.bars=archiveOriginalSet.bars.map(bar=>({...bar,volume:null}));
+ archiveOriginalSet.rawVolumeArchive={'2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}]};
+ const originalArchive=JSON.stringify(archiveOriginalSet.rawVolumeArchive);
+ const originalChampion={source:'Yahoo Finance',basis:'adjusted',model:1};c.state.champions={SPY:originalChampion};
+ const refreshed=bars().map(bar=>({...bar,volume:null,rawVolume:999}));
+ await assert.rejects(c.runInstall(refreshed,'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ assert.equal(c.state.sets.SPY,archiveOriginalSet,'failed archive persistence restores the exact previous dataset object');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),originalArchive,'failed persistence must not mutate nested raw-volume archive arrays through shared references');
+ assert.equal(c.state.champions.SPY,originalChampion,'failed persistence restores the previous derived champion reference');
 
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
