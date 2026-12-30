@@ -245,6 +245,10 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
                     continue
                 for key in ("open", "high", "low", "close"):
                     values[key] = float(values[key]) * factor
+                # Adjusted OHLC includes split/dividend factors. The API does not
+                # expose a separately validated split-adjusted volume series here;
+                # retain no misleading raw-share volume in an adjusted price basis.
+                values["volume"] = None
             rows.append({"date": dt, **values})
         except (ValueError, TypeError, OverflowError):
             continue
