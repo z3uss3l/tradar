@@ -74,10 +74,12 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  vm.runInNewContext(source+'\nthis.__incremental=incrementalMarketRoute;',context);
  const last='2026-12-10';
  const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
- const adjustedYahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last,'adjusted');
+ const adjustedYahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last,'adjusted','2021-10-25');
+ const adjustedUrl=new URL(adjustedYahoo.url);
  assert.equal(adjustedYahoo.incremental,false,'adjusted Yahoo history must be fully backfilled because corporate actions revise older bars');
- assert.equal(new URL(adjustedYahoo.url).searchParams.get('range'),'5y');
- assert.equal(new URL(adjustedYahoo.url).searchParams.has('period1'),false);
+ assert.equal(adjustedUrl.searchParams.has('range'),false,'adjusted Yahoo full backfill must not use a rolling five-year range');
+ assert.ok(Number(adjustedUrl.searchParams.get('period1'))<=Math.floor(Date.parse('2021-10-25T00:00:00Z')/1000)-14*86400,'adjusted Yahoo backfill starts before the oldest stored bar');
+ assert.ok(Number(adjustedUrl.searchParams.get('period2'))>Number(adjustedUrl.searchParams.get('period1')),'adjusted Yahoo backfill has a valid end boundary');
 
  assert.equal(yahoo.incremental,true);
  assert.equal(new URL(yahoo.url).searchParams.has('range'),false);
