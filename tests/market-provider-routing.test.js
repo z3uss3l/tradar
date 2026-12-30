@@ -130,6 +130,15 @@ assert.match(html,/if\(!marketDataFresh\(set\)\)throw Error\('Training gesperrt:
  'manual training fails closed when the latest genuine market bar is stale');
 assert.match(html,/diagnostic:'STALE_PRICE_DATA'/,
  'the ETF portfolio run records a distinct no-signal state for stale market data');
+assert.match(html,/hasUnverifiedAdjustedYahooVolume\(set\)\|\|!marketDataFresh\(set\)\?null:state\.results/,
+ 'the active UI hides previously trained results when the underlying genuine data is stale');
+assert.match(html,/hasUnverifiedAdjustedYahooVolume\(set\)\|\|!marketDataFresh\(set\)\)return null/,
+ 'ETF recommendations cannot reuse stale trained results');
+assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(set\)&&marketDataFresh\(set\)&&res\.fingerprint/,
+ 'multi-asset portfolio backtests exclude stale datasets');
+assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)&&marketDataFresh\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,
+ 'prospective champion metrics exclude stale datasets');
+
 
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
