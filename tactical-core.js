@@ -82,11 +82,11 @@
   function ingVenueFeeEUR(venue){
     if(typeof venue!=="string"||!venue.trim()) return null;
     const value=venue.trim().toLocaleLowerCase("de-DE");
-    if(/direkthandel|\\botc\\b/.test(value)) return 0;
+    if(/direkthandel|\botc\b/.test(value)) return 0;
     if(value.includes("frankfurt zertifikate")) return 1.90;
     if(/xetra|frankfurt|düsseldorf|duesseldorf|hamburg|hannover/.test(value)) return 2.90;
     if(/münchen|munchen|munich|stuttgart|euwax/.test(value)) return 1.90;
-    if(/usa|kanada|canada|\\bnyse\\b|\\bnasdaq\\b|\\btsx\\b/.test(value)) return 14.90;
+    if(/usa|kanada|canada|\bnyse\b|\bnasdaq\b|\btsx\b/.test(value)) return 14.90;
     if(/etf[- ]?sparplan/.test(value)) return 0;
     return null;
   }
