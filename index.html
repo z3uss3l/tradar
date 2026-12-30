@@ -2950,6 +2950,19 @@ function newsSnapshot(asset,now=Date.now()){
 }
 // Das PHP-Modul analysiert ausschließlich bereits von der Anwendung bezogene Meldungen.
 // Keine zusätzlichen Netzwerkquellen, keine externen Abhängigkeiten, keine Phantomkurse.
+function eventBatchIdentity(responses){
+ if(!Array.isArray(responses)||!responses.length)throw Error('Ereignis-Batch enthält keine Serverantworten.');
+ const first=responses[0],catalogVersion=String(first?.catalog_version||''),catalogSha=String(first?.catalog_sha256||''),mode=String(first?.event_guard?.mode||'');
+ if(!catalogVersion||! /^[a-f0-9]{64}$/i.test(catalogSha)||!mode)
+  throw Error('Ereignis-Batch enthält keine vollständige Katalog-/Guard-Identität.');
+ for(const response of responses){
+  if(String(response?.catalog_version||'')!==catalogVersion
+   ||String(response?.catalog_sha256||'')!==catalogSha
+   ||String(response?.event_guard?.mode||'')!==mode)
+   throw Error('Katalogversion, SHA-256 oder Guard-Modus wechselte während des Ereignis-Batches. Gemischte Ergebnisse werden nicht übernommen; bitte erneut auswerten.');
+ }
+ return {catalog_version:catalogVersion,catalog_sha256:catalogSha,mode};
+}
 async function syncEventsServer(asset=state.asset){
     if(!['http:','https:'].includes(location.protocol))return false;
     const epoch=networkEpoch,report=newsSnapshot(asset),items=report.items;
@@ -2976,12 +2989,13 @@ async function syncEventsServer(asset=state.asset){
             }
         }));
         if(epoch!==networkEpoch||asset!==state.asset)return false;
+        const catalogIdentity=eventBatchIdentity(processed);
+        serverEventCatalogVersion=catalogIdentity.catalog_version;
         const fresh=new Map(serverEventResults);
         for(const key of fresh.keys())if(key.startsWith(asset+'\u0000'))fresh.delete(key);
         let filtered=0,abstained=0,recognized=0;
-        const guardReports=processed.map(x=>x.event_guard).filter(Boolean);
+        const guardReports=processed.map(x=>x.event_guard);
         for(let i=0;i<processed.length;i++){
-            serverEventCatalogVersion=processed[i].catalog_version;
             for(const row of processed[i].analyses){
                 if(row.decision==='filtered')filtered++;
                 if(row.decision==='abstain')abstained++;
@@ -3000,8 +3014,8 @@ async function syncEventsServer(asset=state.asset){
         const failedFeedKeys=enabledFeedKeys.filter(k=>{const feed=sourceState(k,asset);const stamp=Date.parse(feed?.lastSuccess||feed?.at||'');const age=Date.now()-stamp;return !feed?.ok||!Number.isFinite(stamp)||age<0||age>24*3600000;});
         const coverageComplete=enabledFeedKeys.length>0&&failedFeedKeys.length===0&&report.items.length>0&&guardReports.length>0;
         state.eventGuards||={};
-        state.eventGuards[asset]={at:new Date().toISOString(),catalog_sha256:processed[0]?.catalog_sha256||null,
-            mode:guardReports[0]?.mode||'paper',status:flags.length?'would_hold':coverageComplete?'no_trigger_in_observed_feed':'incomplete_source_coverage',
+        state.eventGuards[asset]={at:new Date().toISOString(),catalog_sha256:catalogIdentity.catalog_sha256,
+            mode:catalogIdentity.mode,status:flags.length?'would_hold':coverageComplete?'no_trigger_in_observed_feed':'incomplete_source_coverage',
             would_hold:flags.length>0?true:coverageComplete?false:null,detected:flags.length,triggers:flags,
             received:report.items.length,enabled_sources:enabledFeedKeys.length,failed_sources:failedFeedKeys,
             missing_dates:guardReports.reduce((n,r)=>n+(r.missing_dates||0),0),
@@ -3023,7 +3037,7 @@ async function syncEventsServer(asset=state.asset){
                     events:(row.evidence||[]).map(e=>({id:e.id,kind:e.kind,score:e.score,negated:e.negated})),
                     query_direction:row.score>.05?'bullish':row.score<-.05?'bearish':'neutral',
                     source_tier:row.authority?.tier,source_host:row.authority?.host,
-                    catalog_version:serverEventCatalogVersion,catalog_sha256:response.catalog_sha256,first_seen_at:row.temporal?.first_seen_at||new Date().toISOString(),
+                    catalog_version:catalogIdentity.catalog_version,catalog_sha256:catalogIdentity.catalog_sha256,first_seen_at:row.temporal?.first_seen_at||new Date().toISOString(),
                     analyzed_at:response.at});
                 recorded.add(id);newEntries++;
             }
