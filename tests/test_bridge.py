@@ -288,19 +288,23 @@ class BridgeCacheTests(unittest.TestCase):
     def test_adjusted_yahoo_ohlc_does_not_retain_raw_share_volume(self):
         day = datetime.now(ZoneInfo("Europe/Berlin")).date() - timedelta(days=5)
         stamp = int(datetime(day.year, day.month, day.day, tzinfo=ZoneInfo("Europe/Berlin")).timestamp())
+        next_day = day - timedelta(days=1)
+        stamp2 = int(datetime(next_day.year, next_day.month, next_day.day, tzinfo=ZoneInfo("Europe/Berlin")).timestamp())
         payload = {"chart": {"result": [{
             "meta": {"exchangeTimezoneName": "Europe/Berlin"},
-            "timestamp": [stamp],
+            "timestamp": [stamp2, stamp],
             "indicators": {
-                "quote": [{"open": [100], "high": [102], "low": [99], "close": [101], "volume": [1000]}],
-                "adjclose": [{"adjclose": [95]}]
+                "quote": [{"open": [99, 100], "high": [101, 102], "low": [98, 99], "close": [100, 101], "volume": [900, 1000]}],
+                "adjclose": [{"adjclose": [94, 95]}]
             }
         }]}}
         with mock.patch.object(B, "fetch_url", return_value=json.dumps(payload).encode("utf-8")):
             result, basis, _ = B.yahoo_bars("EUNL.DE", True)
         self.assertEqual(basis, "adjusted")
+        self.assertEqual(len(result), 2)
         self.assertIsNone(result[0]["volume"],
                           "adjusted OHLC must not retain volume measured in unadjusted historical shares")
+        self.assertIsNone(result[1]["volume"])
 
     def test_yahoo_daily_bars_use_exchange_local_calendar_dates(self):
         timezone_name = "Europe/Berlin"
