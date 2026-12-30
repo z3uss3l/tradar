@@ -301,6 +301,21 @@ try {
 }
 qtAssert($spoofedOriginRejected, 'Event API ignores spoofed forwarded scheme/port from an untrusted socket peer');
 
+$malformedHostRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '192.168.1.25',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'attacker@trade.example',
+        'HTTPS' => 'on',
+        'SERVER_PORT' => '443'
+    ]);
+} catch (QTEventError $e) {
+    $malformedHostRejected = $e->status === 403;
+}
+qtAssert($malformedHostRejected, 'Event API rejects Host headers containing user-info even when parsed hostname matches the Origin');
+
+
 qtEventsAssertSameOrigin([
     'REMOTE_ADDR' => '192.168.1.25',
     'HTTP_ORIGIN' => 'https://trade.example',
