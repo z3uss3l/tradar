@@ -16,7 +16,7 @@
     orderBaseFeeEUR:4.90,
     orderVariableFeeRate:0.0025,
     orderFeeCapEUR:69.90,
-    venueFeeEUR:0,
+    venueFeeEUR:null,
     maxSpreadBps:80,
     maxQuoteAgeMinutes:30,
     minBarsEquity:120,
@@ -79,20 +79,36 @@
     return {valid:true,bid:q.bid,ask:q.ask,mid,spreadBps,ageMinutes,
       source:q.source,venue:q.venue,currency:q.currency,realQuote:q.realQuote===true};
   }
+  function ingVenueFeeEUR(venue){
+    if(typeof venue!=="string"||!venue.trim()) return null;
+    const value=venue.trim().toLocaleLowerCase("de-DE");
+    if(/direkthandel|\\botc\\b/.test(value)) return 0;
+    if(value.includes("frankfurt zertifikate")) return 1.90;
+    if(/xetra|frankfurt|düsseldorf|duesseldorf|hamburg|hannover/.test(value)) return 2.90;
+    if(/münchen|munchen|munich|stuttgart|euwax/.test(value)) return 1.90;
+    if(/usa|kanada|canada|\\bnyse\\b|\\bnasdaq\\b|\\btsx\\b/.test(value)) return 14.90;
+    if(/etf[- ]?sparplan/.test(value)) return 0;
+    return null;
+  }
   function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=0,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false,instrumentType=null}){
     if(!finite(notionalEUR)||notionalEUR<=0) throw new RangeError("notionalEUR muss positiv sein.");
     if(!["buy","sell"].includes(side)) throw new TypeError("side muss buy oder sell sein.");
-    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||!finite(venueFeeEUR)||venueFeeEUR<0||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
+    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||(venueFeeEUR!==null&&(!finite(venueFeeEUR)||venueFeeEUR<0))||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
       throw new RangeError("Kostenparameter sind ungültig.");
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
     if(!qm.realQuote) return {valid:false,reason:"Kostenberechnung benötigt einen ausdrücklich bestätigten echten Geld-/Briefkurs."};
+    const scheduledVenueFeeEUR=executionType==="etf_savings_plan"?0:ingVenueFeeEUR(qm.venue);
+    if(scheduledVenueFeeEUR===null)
+      return {valid:false,reason:"ING-Handelsplatzgebühr für „"+qm.venue+"“ ist nicht verifiziert; Kostenfreigabe wird fail-closed abgebrochen."};
+    if(executionType==="single_order"&&venueFeeEUR!==null&&Math.abs(venueFeeEUR-scheduledVenueFeeEUR)>1e-9)
+      return {valid:false,reason:"Angegebene Handelsplatzgebühr widerspricht dem hinterlegten ING-Preisverzeichnis für „"+qm.venue+"“."};
     if(!["single_order","etf_savings_plan"].includes(executionType))
       throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
     if(executionType==="etf_savings_plan"&&(side!=="buy"||ingEtfSavingsPlanEligible!==true||!["equity_fund","bond_fund"].includes(instrumentType)))
       return {valid:false,reason:"Gebührenfreie ETF-Sparplanausführung ist nur für ausdrücklich als ING-sparplanfähig bestätigte Käufe zulässig."};
     const orderFeeEUR=executionType==="etf_savings_plan"?0:Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
-    const effectiveVenueFeeEUR=executionType==="etf_savings_plan"?0:venueFeeEUR;
+    const effectiveVenueFeeEUR=scheduledVenueFeeEUR;
     const spreadCost=notionalEUR*(qm.spreadBps/20000);
     const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
     const feeEUR=orderFeeEUR+effectiveVenueFeeEUR;
