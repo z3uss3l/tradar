@@ -177,8 +177,8 @@ test('all checkout actions are pinned to the verified immutable v7 commit',()=>{
 });
 
 test('Event API trusts forwarded scheme and port only from explicitly configured proxy CIDRs',()=>{
- assert.match(events,/function qtEventsTrustsForwardedHeaders\\(array \\$server\\): bool/);
- assert.match(events,/qtEventsTrustsForwardedHeaders\\(\\$server\\)/);
- assert.match(events,/qtEventsAssertSameOrigin\\(\\$_SERVER\\)/);
- assert.doesNotMatch(events,/\\$forwardedProto=trim\\(explode\\(',',\\(string\\)\\(\\$_SERVER\\['HTTP_X_FORWARDED_PROTO'\\]/);
+ assert.ok(events.includes('function qtEventsTrustsForwardedHeaders(array $server): bool'));
+ assert.ok(events.includes('qtEventsTrustsForwardedHeaders($server)'));
+ assert.ok(events.includes('qtEventsAssertSameOrigin($_SERVER)'));
+ assert.ok(!events.includes("$forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']"));
 });
