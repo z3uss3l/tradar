@@ -248,6 +248,16 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
   assert.ok(html.includes("currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null;"),
     'ETF recommendations reject stale model results while adjusted Yahoo/Alpha volume basis is unverified');
+
+  assert.ok(html.includes("function marketBasisCompatible(current,incoming){return isDisallowedLegacyProviderSource(current)||current?.basis!=='adjusted'||incoming==='adjusted'}"), 'quarantined Twelve Data data cannot block an eligible raw provider replacement');
+  assert.ok(html.includes("function hasHistoricalData(asset=state.asset,minimum=51){\\n const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars;"), 'legacy Twelve Data data is not treated as an eligible historical dataset');
+  assert.ok(html.includes("function contextFactors(){const enabled=$('crossMarket').checked,sets=['SPY','QQQ','BTC'].map(a=>{const live=state.sets[a];return isDisallowedLegacyProviderSource(live)?SNAPSHOTS[a]:live||SNAPSHOTS[a]});"), 'cross-market training factors exclude legacy Twelve Data data');
+  assert.ok(html.includes("!isDisallowedLegacyProviderSource(state.sets?.[asset])&&!hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])"), 'prospective champion metrics exclude unlicensed source datasets');
+  assert.ok(html.includes("p.asset===asset&&!isDisallowedLegacyProviderSource({source:p.source})&&p.mode==='prospektiv'"), 'reflection memory excludes historical predictions from unlicensed sources');
+  assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set))throw Error('Twelve Data Basic Altbestand ist für sichtbare App-Nutzung nicht freigegeben; Event-Studie erst nach zulässigem Provider-Backfill.')"), 'event studies reject unlicensed legacy market data');
+  assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
+  assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
+
 });
 
 test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM arm', () => {
