@@ -244,6 +244,7 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
 
   assert.ok(html.includes("const rawVolumeArchive=structuredClone(old?.rawVolumeArchive||{})"), 'adjusted raw-volume archive staging deep-clones nested source entries before a write');
+  assert.ok(html.includes("source:itemSource,basis:item.basis==='as-traded'&&!/legacy-unknown|twelve/i.test(itemSource)?'as-traded':'unverified'"), 'legacy volume archive values without trusted source provenance remain explicitly unverified');
   assert.ok(html.includes("function marketBasisCompatible(current,incoming){return isDisallowedLegacyProviderSource(current)||current?.basis!=='adjusted'||incoming==='adjusted'}"), 'quarantined Twelve Data data cannot block an eligible raw provider replacement');
   assert.ok(html.includes("if(current&&!isDisallowedLegacyProviderSource(current)&&!compatible&&checked.bars.length<Math.max(500,current.bars.length)"), 'eligible provider backfill is not forced to match the length of a quarantined Twelve Data Basic legacy dataset');
   assert.ok(html.includes("function hasHistoricalData(asset=state.asset,minimum=51){\n const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars;"), 'legacy Twelve Data data is not treated as an eligible historical dataset');
