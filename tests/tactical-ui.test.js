@@ -38,7 +38,7 @@ test('Tactical UI discloses portfolio and turnover controls that are not assesse
 });
 
 test('Tactical UI labels venue charges as assumptions rather than live ING data',()=>{
- assert.match(ui,/Hinterlegte Handelsplatzannahmen: Direkthandel 0,00 €, Xetra 2,90 €, Stuttgart \/ Euwax \/ Frankfurt Zertifikate 1,90 € je Seite; nicht live von ING abgerufen/);
+ assert.match(ui,/Hinterlegte Handelsplatzannahmen: Direkthandel 0,00 €, Xetra 2,90 €, Stuttgart 1,90 € je Seite; nicht live von ING abgerufen/);
 });
 
 test('Tactical UI labels the ING order fee schedule as a static assumption',()=>{
@@ -56,5 +56,6 @@ test('Tactical UI discloses the exact supported ING venues and excludes Munich b
  assert.match(ui,/Xetra 2,90 €/);
  assert.match(ui,/Stuttgart \/ Euwax \/ Frankfurt Zertifikate 1,90 € je Seite/);
  assert.match(ui,/München wird wegen zusätzlicher, hier nicht modellierter Courtage nicht angeboten/);
+ assert.match(ui,/Euwax und Frankfurt Zertifikate sind wegen zusätzlicher produktabhängiger Entgelte nicht freigegeben/);
  assert.match(ui,/Tactical-UI akzeptiert nur EUR-Quotes/);
 });
