@@ -44,3 +44,9 @@ test('Tactical UI labels venue charges as assumptions rather than live ING data'
 test('Tactical UI labels the ING order fee schedule as a static assumption',()=>{
  assert.match(ui,/Hinterlegte ING-Standardorder-Annahme: 4,90 € \+ 0,25 % \(max\. 69,90 €\) je Seite; nicht live von ING abgerufen/);
 });
+
+test('Tactical UI rejects unknown ING venues instead of defaulting them to zero fees',()=>{
+ assert.match(ui,/const venueFees=\{direct:0,other:1\.90,xetra:2\.90\}/);
+ assert.match(ui,/Object\.hasOwn\(venueFees,venue\)/);
+ assert.match(ui,/Unbekannter ING-Handelsplatz/);
+});
