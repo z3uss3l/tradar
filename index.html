@@ -2466,7 +2466,6 @@ function marketSymbol(asset,p,override=''){if(override)return override;const map
 function keyFor(p){if(!SECURE_APP_ORIGIN)return '';return $(p==='alpha'?'alphaKey':'twelveKey').value.trim()||($('provider').value===p?$('apiKey').value.trim():'')}
 function marketRoutes(asset){
  let selected=$('provider').value,override=$('symbol').value.trim(),preferred=selected==='auto'?(asset==='BTC'?'binance':'yahoo'):selected;
- const instrumentType=ASSETS[asset]?.[1]||'';
  const twelveBasicEligible=false; // Basic permits internal non-display use only; QuantTrend renders market data, so no Basic route is licensed.
  const alphaFreeEligible=false;
  if(override&&preferred==='binance'&&override!=='BTCUSDT')throw Error('BTC ist fest BTC/USDT zugeordnet. Abweichendes Symbol nicht zulässig.');
@@ -2514,7 +2513,7 @@ function marketLinks(){let asset=state.asset,st=marketSymbol(asset,'stooq'),yh=m
 const sessionMarketFetches=new Map();
 function marketAccessHints(){
  if(state.asset==='BTC')return [];
- const selected=$('provider').value,override=$('symbol').value.trim();
+ const selected=$('provider').value;
  const hints=[];
  if(selected==='twelve'||keyFor('twelve'))hints.push('Twelve Data Basic ist nur für interne Non-Display-Nutzung lizenziert. QuantTrend zeigt Kursreihen in Charts und Tabellen; deshalb wird der kostenlose Basic-Tarif für kein Asset als Kursquelle verwendet. XETRA ist zusätzlich nicht im Basic-Marktumfang enthalten.');
  if(selected==='alpha'||keyFor('alpha'))hints.push('Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 für jedes Training. Der Free-Endpunkt wird daher nicht als Kursquelle verwendet; kein Premium-Aufruf.');
