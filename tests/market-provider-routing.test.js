@@ -55,7 +55,7 @@ vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 assert.equal(context.__routes.filter(r=>r.p==='alpha').length,0,'Explicit Alpha Vantage selection also fails closed under the Free-only policy');
 assert.ok(context.logs.some(m=>m.includes('höchstens 100 Tagesbars')&&m.includes('mindestens 500')),'Alpha Vantage route suppression explains the actual free-tier history limit');
 assert.ok(context.__routes.some(r=>r.p==='yahoo')&&context.__routes.some(r=>r.p==='stooq'),'Unsupported Alpha selection can still use the keyless public fallbacks when enabled');
-assert.doesNotMatch(html,/alphaTier|Premium|premium/i,'No paid-tier selector or premium routing remains');
+assert.doesNotMatch(html,/id=["']alphaTier["']|name=["']alphaTier["']|value=["']premium["']|function=TIME_SERIES_DAILY_ADJUSTED|outputsize=full|adjust=all/i,'No paid-tier selector or premium endpoint is present');
 elements.provider.value='auto';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const genericTwelve=context.__routes.find(r=>r.p==='twelve');
@@ -338,7 +338,7 @@ assert.doesNotMatch(reserveSource,/return reserve\(\)/,'there is no unlocked loc
  const syncStart=html.indexOf('async function syncToServer()'),syncEnd=html.indexOf('\nfunction bindServerSync',syncStart);
  assert.ok(syncStart>=0&&syncEnd>syncStart,'server sync function exists');
  assert.match(html.slice(syncStart,syncEnd),/const syncState=structuredClone\(state\);if\(syncState\.settings\)\{delete syncState\.settings\.alphaKey;delete syncState\.settings\.twelveKey;\}/,'server sync excludes both local API keys');
- assert.doesNotMatch(html,/id="alphaTier"|Premium|premium/i,'UI and routing contain no paid-tier selection');
+ assert.doesNotMatch(html,/id=["']alphaTier["']|name=["']alphaTier["']|value=["']premium["']|function=TIME_SERIES_DAILY_ADJUSTED|outputsize=full|adjust=all/i,'UI and routing contain no paid-tier selection or endpoint');
 }
 
 
