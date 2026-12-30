@@ -109,24 +109,38 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 
 
 {
+
+assert.match(html,/const preserveRawVolume=basis==='adjusted'/,'all adjusted sources, including manual imports, are archived before volume is removed from model inputs');
+assert.match(html,/function hasUnverifiedAdjustedYahooVolume\(set\)\{\s*return !!\(set&&set\.basis==='adjusted'&&Array\.isArray\(set\.bars\)/,'adjusted-volume guard does not depend on source-name strings');
+assert.match(html,/volumeBasis:hasUnverifiedAdjustedYahooVolume\(set\)\?'unverified':set\.volumeBasis/,'new journal records carry the dataset volume-basis provenance');
+assert.match(html,/currentResult\(asset\)\{const r=state\.results\?\.\[asset\],set=state\.sets\?\.\[asset\];if\(isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\)return null/,'QT12 cannot reuse stale model results when adjusted volume is unverified');
+
+assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy adjusted journal records without explicit volume-basis provenance are excluded from champion selection');
+assert.match(html,/p\.volumeBasis!==undefined\|\|p\.basis!=='adjusted'/,'legacy adjusted journal records without explicit volume-basis provenance are excluded from journal accuracy metrics');
+
  const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
  const end=html.indexOf('function validateFullBackfillCoverage(',start);
  assert.ok(start>=0&&end>start,'adjusted Yahoo volume integrity gate exists');
- const context={Date};
+ const context={Date,isDisallowedLegacyProviderSource:()=>false};
  vm.runInNewContext(html.slice(start,end)+'\nthis.fresh=marketDataFresh;this.bad=hasUnverifiedAdjustedYahooVolume;',context);
  const recent=new Date(Date.now()-86400000).toISOString().slice(0,10);
  const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
  assert.equal(context.bad(legacy),true);
+ const imported={source:'Import adjusted-history.csv',basis:'adjusted',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(imported),true,'manual adjusted imports are blocked regardless of filename or source label');
+ const mislabeled={source:'Verified source',basis:'adjusted',volumeBasis:'as-traded',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(mislabeled),true,'backup metadata cannot certify raw volume as adjusted');
+
  assert.equal(context.fresh(legacy),false,'legacy adjusted series with raw volume must force a refresh');
  const corrected={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:null}]};
  assert.equal(context.bad(corrected),false);
  assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
 }
-assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
+assert.match(html,/Training gesperrt: gespeicherte adjustierte Kursreihe/,'manual training rejects legacy mixed-basis adjusted data from every source');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
 assert.match(html,/!isDisallowedLegacyProviderSource\(set\)&&!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude disallowed Twelve Data and mixed-basis adjusted data');
-assert.ok(html.includes("p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||'')))"),
+assert.ok(html.includes("p.volumeBasis!==undefined||p.basis!=='adjusted'"),
 assert.ok(html.includes("!isDisallowedLegacyProviderSource(state.sets?.[asset])&&!isDisallowedLegacyProviderSource({source:p.source})&&p.volumeBasis!=='unverified'"),
  'prospective champion metrics exclude disallowed current and historical Twelve Data records plus mixed-basis adjusted data');
 

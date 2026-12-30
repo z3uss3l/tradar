@@ -131,6 +131,29 @@ class BridgeCacheTests(unittest.TestCase):
             B.get_bars("yahoo", "SPY", True)
         self.assertEqual(fetch.call_args.args, ("SPY", True))
 
+    def test_adjusted_raw_volume_survives_cache_roundtrip_and_is_hash_protected(self):
+        key = "yahoo|EUNL.DE|1"
+        adjusted = bars(date.today() - timedelta(days=10), 3)
+        adjusted[0]["volume"] = None
+        adjusted[0]["raw_volume"] = 1234.0
+        B.cache_store(key, {
+            "fetched_at": time.time(),
+            "basis": "adjusted",
+            "timezone": "Europe/Berlin",
+            "bars": adjusted,
+        })
+        loaded = B.cache_load(key)
+        self.assertIsNotNone(loaded)
+        self.assertIsNone(loaded["bars"][0]["volume"])
+        self.assertEqual(loaded["bars"][0]["raw_volume"], 1234.0,
+                         "as-traded volume must survive the persistent bridge cache")
+        path = B.cache_dir() / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["bars"][0]["raw_volume"] = 9999.0
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        self.assertIsNone(B.cache_load(key),
+                          "raw-volume archive tampering must invalidate the cache SHA-256")
+
     def test_http_429_retry_after_header_is_preserved(self):
         headers = Message()
         headers["Retry-After"] = "90"

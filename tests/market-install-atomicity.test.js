@@ -64,6 +64,20 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.ok(c.effects.some(effect=>effect[0]==='render'),'successful install updates the active UI after persistence');
 
 
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={'2026-12-21':[{value:777,source:'Yahoo Finance',basis:'as-traded'}]};
+ const legacySetBeforeRollback=c.state.sets.SPY;
+ const archiveBeforeRollback=JSON.stringify(legacySetBeforeRollback.rawVolumeArchive);
+ await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ assert.equal(c.state.sets.SPY,legacySetBeforeRollback,'rollback retains the original dataset reference');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),archiveBeforeRollback,
+  'failed persistence cannot mutate nested raw-volume archive entries through a shallow copy');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'][0].value,777,
+  'the previous as-traded volume value survives failed migration');
+ assert.equal(c.sessionMarketFetches.get('SPY'),'confirmed-live-fetch',
+  'failed migration preserves the prior live-fetch marker');
+
  c=makeContext();
  c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';c.state.sets.SPY.fingerprint='legacy-adjusted-fingerprint';
  const migrated=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
@@ -73,6 +87,62 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.rawVolumeArchiveBasis,'source-qualified');
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
+
+
+ c=makeContext();
+ const imported=await c.runInstall(bars(),'Import adjusted-history.csv','adjusted',false,'SPY','UTC');
+ assert.equal(imported,true,'manual adjusted imports receive the same volume-integrity treatment as provider data');
+ assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'manual adjusted imports cannot pass raw volume into model features');
+ assert.equal(c.state.sets.SPY.volumeBasis,'unknown','manual adjusted imports declare volume basis unknown');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-21']),
+  JSON.stringify([{value:1000,source:'Stooq',basis:'as-traded'},{value:1000,source:'Import adjusted-history.csv',basis:'unverified'}]),
+  'manual imports retain raw volume with source provenance');
+
+ c=makeContext();
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={'2026-12-21':null,'2026-12-22':false};
+ await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-21']),
+  JSON.stringify([{value:1000,source:'Yahoo Finance',basis:'as-traded'}]),
+  'null archive values are not coerced into fabricated zero volume');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-22']),
+  JSON.stringify([{value:1200,source:'Yahoo Finance',basis:'as-traded'}]),
+  'boolean archive values are not coerced into fabricated zero volume');
+
+
+ {
+  const start=html.indexOf('function validateRawVolumeArchive(');
+  const end=html.indexOf('\nasync function mergeHistoricalAssetFromBackup(',start);
+  assert.ok(start>=0&&end>start,'raw-volume archive validator has stable source boundaries');
+  const context={};vm.createContext(context);
+  vm.runInContext(html.slice(start,end)+'\nthis.validate=validateRawVolumeArchive;',context);
+  const valid=context.validate({
+   '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'},{value:990,source:'Stooq',basis:'as-traded'}],
+   '2026-12-22':{value:1200,source:'Yahoo Finance',basis:'as-traded'},
+   '2026-12-23':[{value:800,source:'Twelve Data',basis:'unverified'}]
+  });
+  assert.equal(valid['2026-12-21'].length,2,'distinct source provenance is retained');
+  assert.equal(valid['2026-12-22'][0].value,1200);
+  assert.equal(valid['2026-12-23'][0].basis,'unverified','unverified provider volume semantics survive backup validation');
+  const legacy=context.validate({'2026-12-21':1000},'Yahoo Finance');
+  assert.equal(legacy['2026-12-21'][0].source,'legacy-unknown','legacy numeric archive is retained without inventing provenance');
+  assert.equal(context.validate({'2026-12-21':1000},'Twelve Data')['2026-12-21'][0].basis,'unverified');
+  assert.equal(context.validate({'2026-12-21':1000},'Import adjusted-history.csv')['2026-12-21'][0].basis,'unverified',
+   'unknown manual-import volume provenance is not promoted to as-traded');
+  for(const malformed of [
+   {'2026-02-30':[{value:1,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':[{value:-1,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':[{value:1,source:'Yahoo',basis:'adjusted'}]},
+   {'2026-12-21':[{value:1,source:'Yahoo',basis:'as-traded'},{value:2,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':Array.from({length:9},(_,i)=>({value:i,source:'S'+i,basis:'as-traded'}))},
+   {'2026-12-21':false}
+  ])assert.throws(()=>context.validate(malformed),'malformed archive must be rejected');
+  assert.throws(()=>context.validate(Object.fromEntries(Array.from({length:30001},(_,i)=>['2026-'+String(Math.floor(i/31)+1).padStart(2,'0')+'-'+String(i%31+1).padStart(2,'0'),i]))),/30.000/);
+ }
+ assert.match(html,/set\.rawVolumeArchive=validateRawVolumeArchive\\(set\.rawVolumeArchive,set\.source\\)/,
+  'full backup restore validates the archived source-volume data');
+ assert.match(html,/next\.rawVolumeArchive=validateRawVolumeArchive\\(candidate\.rawVolumeArchive,candidate\.source\\)/,
+  'historical backup recovery validates the archived source-volume data');
 
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
