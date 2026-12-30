@@ -2307,7 +2307,7 @@ async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  if(blockers.length){log('info','Backup '+asset+' nicht übernommen: '+blockers.join(', ')+'.');return false;}
  const timezone=candidate.timezone||marketTimezoneForAsset(asset),validated=validateBars(candidate.bars,timezone),current=state.sets?.[asset],existing=current?.bars?.length||0;
  if(validated.bars.length<51){log('info','Backup '+asset+' nicht übernommen: nur '+validated.bars.length+' Bars; mindestens 51 erforderlich.');return false;}
- const candidateLast=validated.bars.at(-1)?.date,currentLast=current?.bars?.at(-1)?.date;
+ const candidateLast=validated.bars.at(-1)?.date,currentLast=isDisallowedLegacyProviderSource(current)?null:current?.bars?.at(-1)?.date;
  // Bar count is not freshness: only accept a backup whose final trading date is strictly newer.
  if(currentLast&&(!candidateLast||candidateLast<=currentLast)){log('info','Backup '+asset+' nicht übernommen: Enddatum '+candidateLast+' ist nicht neuer als der aktuelle Datenstand '+currentLast+' ('+existing+' Bars).');return false;}
  const next={...candidate,bars:validated.bars,timezone,fingerprint:await hashData(validated.bars)};
