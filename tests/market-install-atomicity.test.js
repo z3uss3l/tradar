@@ -47,6 +47,20 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.sessionMarketFetches.get('SPY'),'confirmed-live-fetch','failed persistence does not clear the live-fetch marker');
  assert.deepEqual(c.effects,[],'failed persistence does not publish success UI or worker side effects');
 
+ c=makeContext({save:async()=>{throw new Error('archive rollback write failed');}});
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
+ c.state.sets.SPY.rawVolumeArchive={
+  '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}],
+  '2026-12-22':[{value:1200,source:'Yahoo Finance',basis:'as-traded'}]
+ };
+ const archiveBefore=JSON.stringify(c.state.sets.SPY.rawVolumeArchive);
+ const archiveEntry=c.state.sets.SPY.rawVolumeArchive['2026-12-21'];
+ const archiveSet=c.state.sets.SPY;
+ await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',false,'SPY','UTC'),/archive rollback write failed/);
+ assert.equal(c.state.sets.SPY,archiveSet,'failed adjusted-volume migration restores the original dataset object');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'],archiveEntry,'failed migration does not replace nested archive references');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),archiveBefore,'failed persistence leaves nested raw-volume archive contents unchanged');
+
  c=makeContext();
  const unchanged=await c.runInstall(bars(),'Stooq','raw',true,'SPY','UTC');
  assert.equal(unchanged,false,'same canonical bars do not invalidate a matching result');
