@@ -128,6 +128,46 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   assert.equal(eligible({basis:'raw',source:'Stooq'}),true,'legacy raw-source journal rows remain eligible');
  }
 
+
+ {
+  const validatorStart=html.indexOf('function validateRawVolumeArchive(');
+  const mergeStart=html.indexOf('async function mergeHistoricalAssetFromBackup(',validatorStart);
+  const mergeEnd=html.indexOf('\\nasync function searchRootHistoricalBackup(',mergeStart);
+  assert.ok(validatorStart>=0&&mergeStart>validatorStart&&mergeEnd>mergeStart,'backup archive migration functions have stable source boundaries');
+  const current={
+   bars:[{date:'2026-12-20',open:100,high:102,low:99,close:101,volume:null}],
+   source:'Yahoo Finance',basis:'adjusted',timezone:'UTC',
+   rawVolumeArchive:{'2026-12-19':[{value:800,source:'Yahoo Finance',basis:'as-traded'}]}
+  };
+  const state={sets:{SPY:current},results:{SPY:{fingerprint:'old'}},parents:{SPY:{trainedAt:'old'}},marketHealth:{}};
+  const context={
+   state,busy:false,trainingStarting:false,marketLoading:false,
+   sessionMarketFetches:new Map(),marketTimezoneForAsset:()=> 'UTC',
+   validateBars:rows=>({bars:rows.map(row=>({...row})).sort((a,b)=>a.date.localeCompare(b.date)),excluded:0}),
+   hashData:async rows=>'sha256-'+JSON.stringify(rows).length,
+   save:async()=>{},render:()=>{},log:()=>{}
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(validatorStart,mergeEnd)+'\\nthis.merge=mergeHistoricalAssetFromBackup;',context);
+  const backup={sets:{SPY:{
+   bars:[
+    {date:'2026-12-20',open:100,high:102,low:99,close:101,volume:1200},
+    {date:'2026-12-22',open:101,high:103,low:100,close:102,volume:1300}
+   ],
+   source:'Import adjusted-history.csv',basis:'adjusted',timezone:'UTC',
+   rawVolumeArchive:{'2026-12-20':[{value:900,source:'Twelve Data',basis:'unverified'}]}
+  }}};
+  const merged=await context.merge(backup,'SPY','backup import');
+  assert.equal(merged,true,'a newer validated backup can be merged');
+  assert.ok(context.state.sets.SPY.bars.every(bar=>bar.volume===null),'adjusted backup bars cannot expose raw volume to model features');
+  const archive=context.state.sets.SPY.rawVolumeArchive;
+  assert.equal(archive['2026-12-19'][0].value,800,'historical archive entries from the current dataset survive a newer backup merge');
+  assert.equal(archive['2026-12-20'][0].basis,'unverified','incoming backup provenance is retained');
+  assert.equal(archive['2026-12-22'][0].value,1300,'raw volume from adjusted backup bars is archived');
+  assert.equal(archive['2026-12-22'][0].basis,'unverified','manual-import volume is not falsely certified as as-traded');
+  assert.equal(context.state.sets.SPY.rawVolumeArchiveBasis,'source-qualified');
+ }
+
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
  const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
