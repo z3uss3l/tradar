@@ -1534,7 +1534,7 @@ async function verifyMarketDataFingerprint(bars,fingerprint){
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset,timezone=null){
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
  const old=state.sets[asset];let revisions=0;
- const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(source||''));
+ const preserveRawVolume=basis==='adjusted';
  const rawVolumeArchive=old?.rawVolumeArchive&&typeof old.rawVolumeArchive==='object'&&!Array.isArray(old.rawVolumeArchive)
   ?JSON.parse(JSON.stringify(old.rawVolumeArchive)):{};
  if(preserveRawVolume){
@@ -1551,7 +1551,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     const archivedSource=String(bar._archiveSource||source);
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
-      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
+      entries!==null&&entries!==undefined&&typeof entries!=='boolean'&&!(typeof entries==='string'&&entries.trim()==='')&&Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
     const entry={value:volume,source:archivedSource,basis:/twelve/i.test(archivedSource)?'unverified':'as-traded'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
@@ -1578,7 +1578,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  if(ETF_PRIORITY.includes(asset)&&valid.bars.length<500)throw Error('Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; Installation mit '+valid.bars.length+' Bars wird vor der Zustandsänderung abgewiesen.');
  const fingerprint=await hashData(valid.bars);
  const next={
-  ...valid,source,basis,timezone:effectiveTimezone,fingerprint,
+  ...valid,source,basis,volumeBasis:basis==='adjusted'?'unknown':basis==='raw'?'as-traded':'unknown',timezone:effectiveTimezone,fingerprint,
   ...(preserveRawVolume&&Object.keys(rawVolumeArchive).length?{rawVolumeArchive,rawVolumeArchiveBasis:'source-qualified'}:
     old?.rawVolumeArchive?{rawVolumeArchive:old.rawVolumeArchive,rawVolumeArchiveBasis:old.rawVolumeArchiveBasis||'as-traded'}:{}),
   fetchedAt:new Date().toISOString(),revisions,currency:ASSETS[asset]?.[2]||'',interval:'1d'
@@ -2569,10 +2569,11 @@ function renderMarketHealth(){if(!$('marketStatus'))return;let set=active(),heal
 function sameMarketSeries(set,route){return !!set&&set.source===route.source&&(set.basis===route.basis||(route.p==='yahoo'&&route.basis==='unknown'&&['adjusted','unknown'].includes(set.basis)))}
 function marketBasisCompatible(current,incoming){return current?.basis!=='adjusted'||incoming==='adjusted'}
 function isDisallowedLegacyProviderSource(set){return !!(set&&/twelve data/i.test(String(set.source||'')));}
-function hasUnverifiedAdjustedYahooVolume(set){
- return !!(set&&set.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(set.source||''))&&Array.isArray(set.bars)
+function hasUnverifiedAdjustedVolume(set){
+ return !!(set&&set.basis==='adjusted'&&Array.isArray(set.bars)
   &&set.bars.some(bar=>bar&&bar.volume!==null&&bar.volume!==undefined));
 }
+function hasUnverifiedAdjustedYahooVolume(set){return hasUnverifiedAdjustedVolume(set)}
 function marketDataFresh(set,maxAgeDays=4){
  if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return false;
  const last=set?.bars?.at(-1)?.date;if(!last)return false;
