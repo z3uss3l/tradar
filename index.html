@@ -2527,7 +2527,7 @@ function marketRoutes(asset){
   }
   enc=encodeURIComponent(sym);
   if(p==='alpha'||p==='twelve'){if(!key){if(selected===p)log('warn',p+': API-Schlüssel fehlt; nächste Quelle.');return [];}}
-  if(p==='yahoo')return [1,2].map(n=>({p,sym,source:'Yahoo Finance '+sym,basis:'unknown',url:'https://query'+n+'.finance.yahoo.com/v8/finance/chart/'+enc+'?range=5y&interval=1d',json:true,parse:yahooBars}));
+  if(p==='yahoo')return [1,2].map(n=>({p,sym,source:'Yahoo Finance '+sym,basis:'unknown',url:'https://query'+n+'.finance.yahoo.com/v8/finance/chart/'+enc+'?range=max&interval=1d',json:true,parse:yahooBars}));
   if(p==='stooq')return [{p,sym,source:'Stooq '+sym,basis:'unknown',url:'https://stooq.com/q/d/l/?s='+enc+'&i=d',json:false,parse:csv}];
   if(p==='binance')return ['data-api.binance.vision','api.binance.com'].map(host=>({p,sym,source:'Binance '+sym,basis:'raw',url:'https://'+host+'/api/v3/klines?symbol='+enc+'&interval=1d&limit=1000',json:true,parse:binanceBars}));
   if(p==='alpha')return [{p,sym,source:'Alpha Vantage Daily '+sym+' · Free · compact/raw',basis:'raw',url:'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol='+enc+'&outputsize=compact&apikey='+encodeURIComponent(key),json:true,parse:j=>alphaBars(j,false)}];
@@ -2539,7 +2539,7 @@ function marketRoutes(asset){
   return [];
  });
 }
-function marketLinks(){let asset=state.asset,st=marketSymbol(asset,'stooq'),yh=marketSymbol(asset,'yahoo');const links=asset==='BTC'?[['Binance JSON','https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000']]:[['Stooq CSV','https://stooq.com/q/d/l/?s='+encodeURIComponent(st)+'&i=d'],['Yahoo JSON','https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(yh)+'?range=5y&interval=1d']];$('downloadSources').innerHTML=links.map(([title,url])=>`<a class="button" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${title} öffnen ↗</a>`).join('')}
+function marketLinks(){let asset=state.asset,st=marketSymbol(asset,'stooq'),yh=marketSymbol(asset,'yahoo');const links=asset==='BTC'?[['Binance JSON','https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000']]:[['Stooq CSV','https://stooq.com/q/d/l/?s='+encodeURIComponent(st)+'&i=d'],['Yahoo JSON','https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(yh)+'?range=max&interval=1d']];$('downloadSources').innerHTML=links.map(([title,url])=>`<a class="button" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${title} öffnen ↗</a>`).join('')}
 const sessionMarketFetches=new Map();
 function marketAccessHints(){
  if(state.asset==='BTC')return [];
