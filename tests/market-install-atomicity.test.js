@@ -73,6 +73,18 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.rawVolumeArchiveBasis,'as-traded');
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
+ assert.equal(c.state.sets.SPY.volumeBasis,'unknown','unverified adjusted volume is explicitly labelled unknown');
+
+ c=makeContext();
+ const imported=await c.runInstall(bars(),'Import adjusted-history.csv','adjusted',false,'SPY','UTC');
+ assert.equal(imported,true,'manual adjusted imports receive the same volume-integrity treatment as provider data');
+ assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'manual adjusted imports cannot pass raw volume into model features');
+ assert.equal(c.state.sets.SPY.volumeBasis,'unknown');
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),JSON.stringify({
+  '2026-12-21':[{value:1000,source:'Stooq',basis:'as-traded'},{value:1000,source:'Import adjusted-history.csv',basis:'as-traded'}],
+  '2026-12-22':[{value:1200,source:'Stooq',basis:'as-traded'},{value:1200,source:'Import adjusted-history.csv',basis:'as-traded'}]
+ }),'raw volume from imports is archived with source provenance rather than discarded');
+
 
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
