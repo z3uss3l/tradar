@@ -74,6 +74,11 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  vm.runInNewContext(source+'\nthis.__incremental=incrementalMarketRoute;',context);
  const last='2026-12-10';
  const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
+ const adjustedYahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last,'adjusted');
+ assert.equal(adjustedYahoo.incremental,false,'adjusted Yahoo history must be fully backfilled because corporate actions revise older bars');
+ assert.equal(new URL(adjustedYahoo.url).searchParams.get('range'),'5y');
+ assert.equal(new URL(adjustedYahoo.url).searchParams.has('period1'),false);
+
  assert.equal(yahoo.incremental,true);
  assert.equal(new URL(yahoo.url).searchParams.has('range'),false);
  assert.equal(Number(new URL(yahoo.url).searchParams.get('period1')),Math.floor(Date.parse('2026-12-03T00:00:00Z')/1000));
@@ -101,6 +106,25 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.match(loader,/install\(raw,route\.source,basis,!forceReplace,asset,timezone\)/,
    'the exact validated provider timezone is passed into install rather than reusing a stale stored timezone');
 }
+
+
+{
+ const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
+ const end=html.indexOf('function validateFullBackfillCoverage(',start);
+ assert.ok(start>=0&&end>start,'adjusted Yahoo volume integrity gate exists');
+ const context={Date};
+ vm.runInNewContext(html.slice(start,end)+'\nthis.fresh=marketDataFresh;this.bad=hasUnverifiedAdjustedYahooVolume;',context);
+ const recent=new Date(Date.now()-86400000).toISOString().slice(0,10);
+ const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(legacy),true);
+ assert.equal(context.fresh(legacy),false,'legacy adjusted series with raw volume must force a refresh');
+ const corrected={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:null}]};
+ assert.equal(context.bad(corrected),false);
+ assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
+}
+assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
+assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
+assert.match(html,/const coverage=validateFullBackfillCoverage\(old\.bars,checked\.bars\)/,'adjusted Yahoo refresh verifies full historical coverage before replacement');
 
 console.log('Market provider routing: Alpha/Twelve API-key routes disabled by free-tier history/licensing limits; Yahoo/Stooq and Binance fallbacks preserved');
 
