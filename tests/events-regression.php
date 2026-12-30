@@ -329,6 +329,8 @@ try {
     $invalidProxyOriginRejected = $e->status === 503;
 }
 qtAssert($invalidProxyOriginRejected, 'Invalid trusted-proxy configuration fails closed during Event API origin validation');
+if ($previousProxyConfig === false) putenv('QT_TRUSTED_PROXY_CIDRS');
+else putenv('QT_TRUSTED_PROXY_CIDRS='.$previousProxyConfig);
 
 
 if (function_exists('proc_open')) {
