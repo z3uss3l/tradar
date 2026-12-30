@@ -315,6 +315,15 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.throws(()=>c2.reserve('twelve','twelve-daily-key',now+700*60000),/Tagesbudget/,'Twelve Data stops at 700 daily credits, below the Basic limit of 800');
  assert.match(html,/await reserveProviderRequest\('alpha'/,'Alpha requests reserve quota before network dispatch');
  assert.match(html,/await reserveProviderRequest\('twelve',[\s\S]{0,180}Math\.max\(1,symbolCount\)/,'Twelve Data reserves credits for every requested symbol before network dispatch');
+
+const reserveStart=html.indexOf('async function reserveProviderRequest(');
+const reserveEnd=html.indexOf('function defaultMarketRelayProxy',reserveStart);
+assert.ok(reserveStart>=0&&reserveEnd>reserveStart,'provider quota lock wrapper boundaries exist');
+const reserveSource=html.slice(reserveStart,reserveEnd);
+assert.match(reserveSource,/navigator\.locks\.request/,'API quota reservation is serialized across same-origin tabs');
+assert.match(reserveSource,/QUOTA_LOCK/,'provider requests fail closed when Web Locks are unavailable');
+assert.doesNotMatch(reserveSource,/return reserve\(\)/,'there is no unlocked localStorage read-modify-write fallback');
+
 }
 
 // API keys persist in local settings, survive backup restore, and never enter portable backups.
