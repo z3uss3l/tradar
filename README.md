@@ -182,6 +182,8 @@ Der Token muss als geschützte Environment-Variable im Hosting hinterlegt werden
 
 Archivierte Release-Notizen, Audits und Testberichte dokumentieren historische Stände. Ihre Versionsnummern werden nicht auf die aktuelle Produktversion umgeschrieben.
 
+- [Phase-0-Baseline-Audit 12.5.46 (29.12.2026)](docs/audits/phase-0-baseline-12.5.46.md) – archivierter Infrastruktur- und Sicherheits-Snapshot; ausdrücklich keine aktuelle Produktionsfreigabe.
+
 
 ## QuantTrend Tactical (initialer Kern)
 
