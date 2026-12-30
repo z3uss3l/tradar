@@ -2306,7 +2306,7 @@ function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
  const normalized={};
  const fallback=String(fallbackSource||'legacy-unknown').trim()||'legacy-unknown';
  for(const date of dates){
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
    throw Error('Rohvolumenarchiv enthält ein ungültiges Tagesdatum.');
   const rawEntries=raw[date];
   const entries=Array.isArray(rawEntries)?rawEntries:
