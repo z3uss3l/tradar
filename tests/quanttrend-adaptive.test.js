@@ -252,6 +252,9 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
   assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
   assert.ok(html.includes("priceSource:state.sets[asset]?.source"), 'event results store their source provenance');
+  assert.ok(html.includes("state.sets?.[asset]?.source!==priceSource||state.sets?.[asset]?.fingerprint!==priceFingerprint"), 'event results are discarded if the underlying market dataset changes while analysis is running');
+  assert.ok(html.includes("[a,set?.source||'',set?.fingerprint||'',set?.bars?.length||0,set?.basis||'',set?.bars?.at(-1)?.date||'']"), 'cross-ETF dependency cache is invalidated when provider provenance changes without a price fingerprint change');
+
   assert.ok(html.includes("const set=state.sets?.[state.asset],eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
 
     'ETF recommendations reject all ineligible adjusted-provider data');
