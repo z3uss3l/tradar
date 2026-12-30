@@ -2475,7 +2475,7 @@ function marketRoutes(asset){
   if(asset==='BTC')list=['binance'];
   else if(selected==='auto'&&ETF_PRIORITY.includes(asset)){
    list=['yahoo','stooq'];
-   if(keyFor('twelve'))log('warn','Twelve Data Basic deckt XETRA/Deutschland nicht ab; internationale Börsen erfordern mindestens Grow. Free-only-Routing überspringt Twelve Data für '+asset+'.');
+   if(keyFor('twelve'))log('warn','Twelve Data Basic ist für sichtbare Kursdaten nicht lizenziert; Free-only-Routing überspringt Twelve Data für alle Assets.');
   }else list=[...list,...(keyFor('twelve')&&twelveBasicEligible?['twelve']:[]),...(keyFor('alpha')&&alphaFreeEligible?['alpha']:[]),'yahoo','stooq'];
  }
  if(!twelveBasicEligible){
