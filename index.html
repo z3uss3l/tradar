@@ -1548,7 +1548,12 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     const archivedSource=String(bar._archiveSource||source);
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
-      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
+      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'unverified'}]:[];
+    entries=entries.map(item=>{
+     if(!item||typeof item!=='object')return item;
+     const itemSource=String(item.source||'legacy-unknown');
+     return {...item,source:itemSource,basis:item.basis==='as-traded'&&!/legacy-unknown|twelve/i.test(itemSource)?'as-traded':'unverified'};
+    });
     const entry={value:volume,source:archivedSource,basis:/twelve/i.test(archivedSource)?'unverified':'as-traded'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
