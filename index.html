@@ -1704,7 +1704,7 @@ function validJournalInputs(p) {
 }
 function journalVolumeBasisEligible(p){
  if(!p||isDisallowedLegacyProviderSource({source:p.source}))return false;
- if(p.volumeBasis==='not-provided')return true;
+ if(p.volumeBasis==='not-provided')return p.anchor?.volume===null;
  if(p.volumeBasis==='source-native')return p.basis!=='adjusted';
  if(p.volumeBasis!==undefined)return false;
  return p.basis!=='adjusted';
