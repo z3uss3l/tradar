@@ -1538,8 +1538,8 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
  if(preserveRawVolume){
   const archiveRows=[
-   ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source})):[]),
-   ...(Array.isArray(raw)?raw.map(bar=>({...bar,_archiveSource:source})):[])
+   ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source,_archiveBasis:old.basis})):[]),
+   ...(Array.isArray(raw)?raw.map(bar=>({...bar,_archiveSource:source,_archiveBasis:basis})):[])
   ];
   for(const bar of archiveRows){
    const archivedValue=bar?.rawVolume??bar?.raw_volume??bar?.volume;
@@ -1548,8 +1548,8 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     const archivedSource=String(bar._archiveSource||source);
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
-      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
-    const entry={value:volume,source:archivedSource,basis:/twelve/i.test(archivedSource)?'unverified':'as-traded'};
+      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'unverified'}]:[];
+    const entry={value:volume,source:archivedSource,basis:bar._archiveBasis==='raw'||/(?:yahoo|alpha)/i.test(archivedSource)?'as-traded':'unverified'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
     rawVolumeArchive[bar.date]=entries;
@@ -1692,7 +1692,7 @@ async function verifyJournalSeals(){
  return {checked,missing,invalid};
 }
 
-function recordPrediction(asset){let set=state.sets[asset],r=state.results[asset],bar=set.bars.at(-1),key=JSON.stringify([asset,set.source,set.basis,bar.date,r.cfg.h,r.cfg.k,r.version]);if(state.journal.some(x=>x.key===key||(x.asset===asset&&x.source===set.source&&x.basis===set.basis&&x.asof===bar.date&&x.h===r.cfg.h&&x.k===r.cfg.k&&x.engineVersion===r.version)))return;const entry={key,engineVersion:r.version,asset,source:set.source,basis:set.basis,volumeBasis:hasUnverifiedAdjustedYahooVolume(set)?'unverified':set.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(set.source||''))?'not-provided':'source-native',createdAt:new Date().toISOString(),asof:bar.date,anchor:structuredClone(bar),fingerprint:set.fingerprint,h:r.cfg.h,k:r.cfg.k,atr:r.ind.at(-1).atr,p:r.p,models:r.currentP,params:r.params,mode:'Zeitprüfung offen',outcome:null,status:'offen'};state.journal.push(entry);return entry}
+function recordPrediction(asset){let set=state.sets[asset],r=state.results[asset],bar=set.bars.at(-1),key=JSON.stringify([asset,set.source,set.basis,bar.date,r.cfg.h,r.cfg.k,r.version]);if(state.journal.some(x=>x.key===key||(x.asset===asset&&x.source===set.source&&x.basis===set.basis&&x.asof===bar.date&&x.h===r.cfg.h&&x.k===r.cfg.k&&x.engineVersion===r.version)))return;const entry={key,engineVersion:r.version,asset,source:set.source,basis:set.basis,volumeBasis:hasUnverifiedAdjustedYahooVolume(set)?'unverified':set.basis==='adjusted'?'not-provided':'source-native',createdAt:new Date().toISOString(),asof:bar.date,anchor:structuredClone(bar),fingerprint:set.fingerprint,h:r.cfg.h,k:r.cfg.k,atr:r.ind.at(-1).atr,p:r.p,models:r.currentP,params:r.params,mode:'Zeitprüfung offen',outcome:null,status:'offen'};state.journal.push(entry);return entry}
 const validP=a=>Array.isArray(a)&&a.length===3&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&Math.abs(a.reduce((sum,v)=>sum+v,0)-1)<1e-5;
 function validJournalInputs(p) {
     const a = p?.anchor;
@@ -1701,6 +1701,13 @@ function validJournalInputs(p) {
         && (a.volume === null || (Number.isFinite(a.volume) && a.volume >= 0))
         && Number.isFinite(p.atr) && p.atr > 0 && Number.isSafeInteger(p.h) && p.h > 0 && Number.isFinite(p.k) && p.k > 0
         && validP(p.p) && Array.isArray(p.models) && p.models.length === NAMES.length && p.models.every(validP);
+}
+function journalVolumeBasisEligible(p){
+ if(!p||isDisallowedLegacyProviderSource({source:p.source}))return false;
+ if(p.volumeBasis==='not-provided')return p.anchor?.volume===null;
+ if(p.volumeBasis==='source-native')return p.basis!=='adjusted';
+ if(p.volumeBasis!==undefined)return false;
+ return p.basis!=='adjusted';
 }
 function settle(show=true){let count=0;for(let p of state.journal){if(!validJournalInputs(p)){p.status='ungültig · gesperrt';p.outcome=null;delete p.reason;delete p.settledAt;delete p.endDate;continue}if(p.outcome!==null)continue;let set=state.sets[p.asset];if(!set)continue;if(set.source!==p.source||set.basis!==p.basis){p.status='Quelle/Basis abweichend';continue}let i=set.bars.findIndex(b=>b.date===p.asof);if(i<0){p.status='Anker fehlt';continue}if(!p.anchor||['date','open','high','low','close','volume'].some(field=>set.bars[i][field]!==p.anchor[field])){p.status='Kursrevision · gesperrt';continue}if(i+p.h>=set.bars.length){p.status='offen';continue}let ind=Array(set.bars.length);ind[i]={atr:p.atr};let lab=E.labelAt(set.bars,ind,i,p.h,p.k,true);p.outcome=lab.y;p.reason=lab.reason;p.status=lab.y<0?'mehrdeutig':'bewertet';p.settledAt=new Date().toISOString();p.endDate=set.bars[lab.end].date;let firstOpenTime=Date.parse(set.bars[i+1].date+'T00:00:00Z');if(p.mode==='Zeitprüfung offen'||p.mode==='prospektiv')p.mode=Date.parse(p.createdAt)<firstOpenTime?'prospektiv':'Rückrechnung';count++}updateChampion();renderJournal();if(show){log('info',count+' fällige Prognosen bewertet.');toast(count+' neue Bewertungen.');save()}}
 function integrity(){let s=active();if(!s){$('integrity').innerHTML='<div class="empty">Ohne Datensatz keine bestandenen Prüfungen.</div>';$('provenance').textContent='Keine Daten';return}let b=s.bars,gaps=[],outliers=[];for(let i=1;i<b.length;i++){if(Date.parse(b[i].date)-Date.parse(b[i-1].date)>7*864e5)gaps.push(b[i].date);if(Math.abs(b[i].close/b[i-1].close-1)>.25)outliers.push(b[i].date)}let cards=[['OHLC & Chronologie',b.length+' gültige Bars','green'],['Lücken >7 Kalendertage',gaps.length+' · nicht aufgefüllt',gaps.length?'amber':'green'],['Rendite-Ausreißer >25 %',outliers.length+' · erhalten / Split prüfen',outliers.length?'amber':'green'],['Fehlendes Volumen',b.filter(x=>x.volume===null).length+' Bars',b.some(x=>x.volume===null)?'amber':'green'],['Preisbereinigung',s.basis==='adjusted'?'Als bereinigt deklariert':s.basis==='raw'?'Rohkurse · Splits prüfen':'Nicht verifiziert','amber'],['Makro-Verfügbarkeit',state.factors.length?state.factors.length+' datierte Beobachtungen':'Keine Makrohistorie · nicht geprüft',state.factors.length?'green':'amber']];$('integrity').innerHTML=cards.map(([a,c,k])=>`<div class="model"><small>${a}</small><strong class="${k}">${c}</strong></div>`).join('');$('provenance').textContent=`Quelle: ${s.source} | Abruf/Import: ${s.fetchedAt} | ${b[0].date} bis ${b.at(-1).date} | ${s.basis} | Snapshot-Abruf: ${s.snapshotRetrievedAt||'kein Snapshot'} | Prüfsumme: ${s.fingerprint}`}
@@ -2212,8 +2219,8 @@ if(show){
  state.shadowRuns||=[];
  const identity=JSON.stringify([shadow.asset,shadow.priceFingerprint,shadow.modelVersion,shadow.modelTrainedAt,shadow.config]);
  if(!state.shadowRuns.some(x=>x.identity===identity))state.shadowRuns.push({identity,record:shadow});log('info','Backtest neu berechnet: '+bt.trades.length+' Trades.');settingsSave()}}catch(e){resetDesk(e.message);$('btMetrics').replaceChildren();$('trades').replaceChildren();drawLines('equityChart',[]);$('btNotice').textContent=e.message;if(show)toast(e.message)}}
-function updateChampion(){state.champions=state.champions||{};for(let asset of Object.keys(ASSETS)){let a=state.journal.filter(p=>p.asset===asset&&!isDisallowedLegacyProviderSource(state.sets?.[asset])&&!isDisallowedLegacyProviderSource({source:p.source})&&p.volumeBasis!=='unverified'&&(p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||''))))&&!hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])&&validJournalInputs(p)&&[0,1,2].includes(p.outcome)&&p.engineVersion===(state.results[asset]?.version||E.RESULT_VERSION)&&p.mode==='prospektiv'&&p.outcome!==null&&p.outcome>=0).slice(-100);if(a.length<20){delete state.champions[asset];continue}let losses=NAMES.map((_,k)=>a.reduce((sum,p)=>sum-Math.log(Math.max(1e-8,p.models[k][p.outcome])),0)/a.length),best=losses.indexOf(Math.min(...losses)),old=state.champions[asset];if(!old||old.version!==a[0].engineVersion||losses[best]+.02<losses[old.model]){state.champions[asset]={version:a[0].engineVersion,model:best,n:a.length,loss:losses[best],updatedAt:new Date().toISOString()};log('ok',asset+': prospektiver Champion '+NAMES[best]+' auf '+a.length+' tatsächlich bewerteten Prognosen.')}}}
-function renderJournal(){let rows=state.journal.filter(p=>p.asset===state.asset),rated=rows.filter(p=>validJournalInputs(p)&&p.mode==='prospektiv'&&p.outcome>=0&&p.outcome!==null&&p.volumeBasis!=='unverified'&&(p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||''))))),hits=rated.filter(p=>p.p.indexOf(Math.max(...p.p))===p.outcome).length,ci=E.wilson(hits,rated.length);$('journalStats').textContent=`${rows.length} gespeicherte Prognosen · ${rated.length} prospektiv bewertet · Treffer ${rated.length?pct(hits/rated.length):'—'}${ci?' · Wilson 95 %: '+ci.map(x=>pct(x)).join(' – '):''}. Rückrechnungen und mehrdeutige Ergebnisse zählen nicht. ${state.champions?.[state.asset]?'Prospektiver Champion: '+NAMES[state.champions[state.asset].model]:'Championwechsel erst ab 20 prospektiven Bewertungen.'}`;$('journalRows').innerHTML=rows.slice().reverse().map(p=>`<tr><td>${esc(String(p.createdAt||'').slice(0,16).replace('T',' '))}</td><td>${esc(p.asset)} · ${esc(p.asof)}</td><td>${esc(p.mode)}</td><td>${validP(p.p)?p.p.map(x=>pct(x)).join(' / '):'—'}</td><td>${p.outcome!==null&&p.outcome>=0?['↓ untere','→ Ablauf','↑ obere'][p.outcome]:esc(p.status)}</td><td>${validJournalInputs(p)&&p.outcome!==null&&p.outcome>=0?p.models.map((a,k)=>a.indexOf(Math.max(...a))===p.outcome?k+1:'–').join(' / '):'—'}</td></tr>`).join('')||'<tr><td colspan="6">Noch keine Prognosen für dieses Asset.</td></tr>'}
+function updateChampion(){state.champions=state.champions||{};for(let asset of Object.keys(ASSETS)){let a=state.journal.filter(p=>p.asset===asset&&!isDisallowedLegacyProviderSource(state.sets?.[asset])&&!isDisallowedLegacyProviderSource({source:p.source})&&journalVolumeBasisEligible(p)&&!hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])&&validJournalInputs(p)&&[0,1,2].includes(p.outcome)&&p.engineVersion===(state.results[asset]?.version||E.RESULT_VERSION)&&p.mode==='prospektiv'&&p.outcome!==null&&p.outcome>=0).slice(-100);if(a.length<20){delete state.champions[asset];continue}let losses=NAMES.map((_,k)=>a.reduce((sum,p)=>sum-Math.log(Math.max(1e-8,p.models[k][p.outcome])),0)/a.length),best=losses.indexOf(Math.min(...losses)),old=state.champions[asset];if(!old||old.version!==a[0].engineVersion||losses[best]+.02<losses[old.model]){state.champions[asset]={version:a[0].engineVersion,model:best,n:a.length,loss:losses[best],updatedAt:new Date().toISOString()};log('ok',asset+': prospektiver Champion '+NAMES[best]+' auf '+a.length+' tatsächlich bewerteten Prognosen.')}}}
+function renderJournal(){let rows=state.journal.filter(p=>p.asset===state.asset),rated=rows.filter(p=>validJournalInputs(p)&&p.mode==='prospektiv'&&p.outcome>=0&&p.outcome!==null&&journalVolumeBasisEligible(p)),hits=rated.filter(p=>p.p.indexOf(Math.max(...p.p))===p.outcome).length,ci=E.wilson(hits,rated.length);$('journalStats').textContent=`${rows.length} gespeicherte Prognosen · ${rated.length} prospektiv bewertet · Treffer ${rated.length?pct(hits/rated.length):'—'}${ci?' · Wilson 95 %: '+ci.map(x=>pct(x)).join(' – '):''}. Rückrechnungen und mehrdeutige Ergebnisse zählen nicht. ${state.champions?.[state.asset]?'Prospektiver Champion: '+NAMES[state.champions[state.asset].model]:'Championwechsel erst ab 20 prospektiven Bewertungen.'}`;$('journalRows').innerHTML=rows.slice().reverse().map(p=>`<tr><td>${esc(String(p.createdAt||'').slice(0,16).replace('T',' '))}</td><td>${esc(p.asset)} · ${esc(p.asof)}</td><td>${esc(p.mode)}</td><td>${validP(p.p)?p.p.map(x=>pct(x)).join(' / '):'—'}</td><td>${p.outcome!==null&&p.outcome>=0?['↓ untere','→ Ablauf','↑ obere'][p.outcome]:esc(p.status)}</td><td>${validJournalInputs(p)&&p.outcome!==null&&p.outcome>=0?p.models.map((a,k)=>a.indexOf(Math.max(...a))===p.outcome?k+1:'–').join(' / '):'—'}</td></tr>`).join('')||'<tr><td colspan="6">Noch keine Prognosen für dieses Asset.</td></tr>'}
 function renderFeatures(){let r=result(),s=active(),ind=s?E.indicators(s.bars).at(-1):null;let f=r?r.features:[{name:'RSI14',value:ind?.rsi/100},{name:'ATR %',value:ind&&ind.atr/s.bars.at(-1).close},{name:'MACD %',value:ind&&ind.macd/s.bars.at(-1).close}];$('features').innerHTML=f.map(a=>`<div class="model row between"><small>${esc(a.name)}</small><strong class="mono">${Number.isFinite(a.value)?fmt(a.value,4):'fehlend'}</strong></div>`).join('');if(ind){$('rsiScenario').value=ind.rsi;$('macdScenario').value=ind.macd/s.bars.at(-1).close*100;$('atrScenario').value=ind.atr/s.bars.at(-1).close*100}}
 function renderScenario(){let sum=0,w=0,region=$('region').value,h=$('eventHorizon').value;for(let [k,e] of Object.entries(state.events)){let c=CATS[k];if(e.enabled&&(region==='all'||c[1]===region)&&(h==='all'||c[2]===h)){sum+=e.direction*e.weight;w+=e.weight}}if($('customEnabled').checked){let cw=Math.max(0,Math.min(1,Number($('customWeight').value)||0));sum+=Number($('customSent').value)*cw;w+=cw}$('scenario').textContent='Szenarioscore (Regler verändern keine Modellprognose): '+fmt(w?sum/w:0)+' · subjektiv, keine Wahrscheinlichkeit'}
 function safeURL(url){try{let u=new URL(url);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch{return '#'}}
@@ -2227,7 +2234,14 @@ function mergeFactors(previous,incoming){
     return Array.from(byObservation.values());
 }
 function validateFactors(raw){if(!Array.isArray(raw)||raw.length>100000)throw Error('Faktorhistorie muss ein Array mit höchstens 100.000 Zeilen sein.');let rows=raw.map((f,i)=>{let key=String(f.key||'');if(!/^[A-Za-z][\w.-]{0,47}$/.test(key))throw Error('Ungültiger Faktorschlüssel Zeile '+(i+1));for(let k of ['observed_at','available_at'])if(!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d\d:\d\d)$/.test(f[k]||'')||!Number.isFinite(Date.parse(f[k])))throw Error('Zeitstempel mit Zeitzone nötig: '+k);if(Date.parse(f.available_at)<Date.parse(f.observed_at))throw Error('Verfügbarkeit liegt vor Beobachtung.');if(Date.parse(f.available_at)>Date.now())throw Error('Zukünftige Faktorbeobachtung nicht zugelassen.');const value=numeric(f.value);if(f.asset&&!Object.hasOwn(ASSETS,f.asset))throw Error('Unbekannter Asset-Bezug in Faktorzeile '+(i+1));if(!f.source)throw Error('Faktorquelle fehlt.');return {key,observed_at:new Date(f.observed_at).toISOString(),available_at:new Date(f.available_at).toISOString(),value,source:String(f.source),region:String(f.region||'global'),horizon:String(f.horizon||'mid'),...(f.max_age_days!==undefined?{max_age_days:Math.max(1,Math.min(730,Number(f.max_age_days)||120))}:{}),...(f.asset&&ASSETS[f.asset]?{asset:f.asset}:{}),...(f.origin?{origin:String(f.origin)}:{})}});if(new Set([...state.factors,...rows].map(f=>f.key)).size>24)throw Error('Maximal 24 externe Faktorschlüssel.');return rows}
-async function restore(text,options={}){if(auditTrial?.status==='running')throw Error('Vertiefte Prüfung zuerst abbrechen.');if(marketLoading||sourceLoading)throw Error('Abrufe zuerst abschließen oder abbrechen.');let s=JSON.parse(text);if(s.version!==STORAGE_SCHEMA||!s.sets||!s.results||!Array.isArray(s.journal)||!Array.isArray(s.factors)||!s.events)throw Error('Kein gültiges QuantTrend-Backup (Schema '+STORAGE_SCHEMA+').');for(let [key,set] of Object.entries(s.sets)){if(!Object.hasOwn(ASSETS,key))throw Error('Unbekanntes Asset im Backup.');set.bars=validateBars(set.bars,set.timezone||marketTimezoneForAsset(key)).bars;set.timezone=set.timezone||marketTimezoneForAsset(key);set.fingerprint=await hashData(set.bars);const stored=s.results[key];if(stored&&stored.fingerprint!==set.fingerprint)delete s.results[key];else if(stored&&((stored.source!==undefined&&stored.source!==set.source)||(stored.basis!==undefined&&stored.basis!==set.basis)))throw Error('Modellergebnis passt nicht zu Kursdaten, Quelle oder Kursbasis von '+key+'.')}let old=state.factors;state.factors=[];try{s.factors=validateFactors(s.factors)}finally{state.factors=old}for(let [k,e] of Object.entries(s.events)){if(!Object.hasOwn(CATS,k)||!e||typeof e.enabled!=='boolean'||!Number.isFinite(e.direction)||Math.abs(e.direction)>1||!Number.isFinite(e.weight)||e.weight<0||e.weight>1)throw Error('Ungültiger Szenariozustand.')}if(!Object.hasOwn(s.events,'tagesschau'))s.events.tagesschau={enabled:true,direction:0,weight:.5};for(let k of Object.keys(CATS))if(!s.events[k])throw Error('Unvollständige Faktorgruppen.');if(!Object.hasOwn(ASSETS,s.asset))throw Error('Unbekanntes ausgewähltes Asset.');
+async function restore(text,options={}){if(auditTrial?.status==='running')throw Error('Vertiefte Prüfung zuerst abbrechen.');if(marketLoading||sourceLoading)throw Error('Abrufe zuerst abschließen oder abbrechen.');let s=JSON.parse(text);if(s.version!==STORAGE_SCHEMA||!s.sets||!s.results||!Array.isArray(s.journal)||!Array.isArray(s.factors)||!s.events)throw Error('Kein gültiges QuantTrend-Backup (Schema '+STORAGE_SCHEMA+').');for(let [key,set] of Object.entries(s.sets)){
+ if(!Object.hasOwn(ASSETS,key))throw Error('Unbekanntes Asset im Backup.');
+ set=normalizeRestoredMarketSet(set,key);s.sets[key]=set;
+ set.fingerprint=await hashData(set.bars);
+ const stored=s.results[key];
+ if(stored&&stored.fingerprint!==set.fingerprint){delete s.results[key];delete s.parents?.[key];}
+ else if(stored&&((stored.source!==undefined&&stored.source!==set.source)||(stored.basis!==undefined&&stored.basis!==set.basis)))throw Error('Modellergebnis passt nicht zu Kursdaten, Quelle oder Kursbasis von '+key+'.');
+}let old=state.factors;state.factors=[];try{s.factors=validateFactors(s.factors)}finally{state.factors=old}for(let [k,e] of Object.entries(s.events)){if(!Object.hasOwn(CATS,k)||!e||typeof e.enabled!=='boolean'||!Number.isFinite(e.direction)||Math.abs(e.direction)>1||!Number.isFinite(e.weight)||e.weight<0||e.weight>1)throw Error('Ungültiger Szenariozustand.')}if(!Object.hasOwn(s.events,'tagesschau'))s.events.tagesschau={enabled:true,direction:0,weight:.5};for(let k of Object.keys(CATS))if(!s.events[k])throw Error('Unvollständige Faktorgruppen.');if(!Object.hasOwn(ASSETS,s.asset))throw Error('Unbekanntes ausgewähltes Asset.');
 for(let p of s.journal)if(!p||!Object.hasOwn(ASSETS,p.asset)||typeof p.createdAt!=='string'||!Number.isFinite(Date.parse(p.createdAt))||!/^\d{4}-\d{2}-\d{2}$/.test(p.asof)||!validJournalInputs(p)||![null,-1,0,1,2].includes(p.outcome))throw Error('Beschädigtes Journal.');if(options.confirm!==false&&!confirm('Das Vollbackup ersetzt den lokalen Arbeitsstand. Aktuellen Stand vorher exportieren, falls benötigt. Fortfahren?'))return false;if(!Array.isArray(s.log)||!s.sources||typeof s.sources!=='object')throw Error('Backup enthält keinen gültigen Quellen- oder Protokollstand.');
 const previousState=state;const localApiKeys={alphaKey:state.settings?.alphaKey||'',twelveKey:state.settings?.twelveKey||''};s.settings={...(s.settings||{}),...localApiKeys};cancel();state=s;try{migrateV10();applySettings();settle(false);render();bindAudit()}catch(error){state=previousState;applySettings();render();throw Error('Backup unbrauchbar: '+error.message)}sessionMarketFetches.clear();renderMarketHealth();log('ok','Vollbackup wiederhergestellt. Modelle für neue Szenarien erneut trainieren.');await save();return true}
 function applySettings(){for(const id of ['embargo','fracD','regimeMargin','impactY','maxParticipation','borrowApr','deskKelly','searchStrategy','researchVolTarget'])if(!Object.hasOwn(state.settings||{},id)){const el=$(id);el.value=el.tagName==='SELECT'?Array.from(el.options).find(o=>o.defaultSelected).value:el.defaultValue;}for(const tier of ['official','agency','public','editorial','unknown']){const id='newsWeight_'+tier;if(!Object.hasOwn(state.settings||{},id))$(id).value=$(id).defaultValue;}const asBool=v=>v===true||v==='true'||v===1||v==='1';for(const id of ['newsEnabled','crossMarket','short','customEnabled','fallbacks','trailingStop','forecastSizing','metaSizing','oodEnabled'])if(!Object.hasOwn(state.settings||{},id))$(id).checked=$(id).defaultChecked;for(let [id,v] of Object.entries(state.settings||{}))if(['deskRisk','deskVotes','provider','fallbacks','alphaKey','twelveKey','horizon','barrier','window','folds','candidates','confidence','capital','cost','buy','sell','allocation','factorAge','timeframe','region','eventHorizon','customSent','customWeight','crossMarket','short','customEnabled','newsEnabled','newsWeight_official','newsWeight_agency','newsWeight_public','newsWeight_editorial','newsWeight_unknown','deskKelly','searchStrategy','trailingStop','embargo','fracD','regimeMargin','impactY','maxParticipation','borrowApr','forecastSizing','metaSizing','oodEnabled','eventGuardMode'].includes(id)&&$(id)){if(id==='short'||id==='customEnabled'||id==='fallbacks'||id==='crossMarket'||id==='newsEnabled'||id==='trailingStop'||id==='forecastSizing'||id==='metaSizing'||id==='oodEnabled')$(id).checked=asBool(v);else $(id).value=v}$('auto').checked=asBool(state.auto);$('asset').value=state.asset;}
@@ -2295,6 +2309,87 @@ document.addEventListener('DOMContentLoaded',initViewMode,{once:true});
 function hasHistoricalData(asset=state.asset,minimum=51){
  const bars=state.sets?.[asset]?.bars;return Array.isArray(bars)&&bars.length>=minimum;
 }
+function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
+ if(raw===undefined||raw===null)return {};
+ if(typeof raw!=='object'||Array.isArray(raw))throw Error('Rohvolumenarchiv ist kein gültiges Datumsobjekt.');
+ const dates=Object.keys(raw);
+ if(dates.length>30000)throw Error('Rohvolumenarchiv überschreitet 30.000 Tagesdatensätze.');
+ const normalized={},defaultSource=typeof fallbackSource==='string'&&fallbackSource.trim()?fallbackSource.trim():'legacy-unknown';
+ for(const date of dates){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
+   throw Error('Rohvolumenarchiv enthält ein ungültiges Tagesdatum.');
+  const rawEntries=raw[date];
+  const entries=Array.isArray(rawEntries)?rawEntries:
+   rawEntries&&typeof rawEntries==='object'?[rawEntries]:
+   typeof rawEntries==='number'||(typeof rawEntries==='string'&&rawEntries.trim()!=='')?
+    [{value:Number(rawEntries),source:'legacy-unknown',basis:'unverified'}]:null;
+  if(!entries||entries.length<1||entries.length>8)throw Error('Rohvolumenarchiv enthält eine ungültige Quellenanzahl am '+date+'.');
+  const sources=new Set();
+  normalized[date]=entries.map(entry=>{
+   if(!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Rohvolumenarchiv enthält einen ungültigen Eintrag am '+date+'.');
+   const value=typeof entry.value==='number'?entry.value:
+    typeof entry.value==='string'&&entry.value.trim()!==''?Number(entry.value):NaN;
+   const source=typeof entry.source==='string'&&entry.source.trim()?entry.source.trim():defaultSource;
+   const basis=entry.basis===undefined?'unverified':entry.basis;
+   if(!Number.isFinite(value)||value<0||source.length>160||!['as-traded','unverified'].includes(basis)||sources.has(source))
+    throw Error('Rohvolumenarchiv enthält ungültige Werte oder Quellenherkunft am '+date+'.');
+   sources.add(source);
+   return {value,source,basis};
+  });
+ }
+ return normalized;
+}
+function mergeRawVolumeArchives(existing,incoming,existingSource='legacy-unknown',incomingSource='legacy-unknown'){
+ const left=validateRawVolumeArchive(existing,existingSource),right=validateRawVolumeArchive(incoming,incomingSource);
+ const merged=Object.fromEntries(Object.entries(left).map(([date,entries])=>[date,entries.map(entry=>({...entry}))]));
+ for(const [date,entries] of Object.entries(right)){
+  const target=merged[date]||[];
+  for(const entry of entries){
+   const index=target.findIndex(item=>item.source===entry.source);
+   if(index>=0)target[index]={...entry};
+   else{
+    if(target.length>=8)throw Error('Rohvolumenarchiv überschreitet acht Quellen für '+date+'.');
+    target.push({...entry});
+   }
+  }
+  merged[date]=target;
+ }
+ return merged;
+}
+function normalizeRestoredMarketSet(set,asset){
+ if(!set||typeof set!=='object'||Array.isArray(set))throw Error('Ungültiger Marktdatensatz im Backup.');
+ const source=String(set.source||'legacy-unknown');
+ const basis=['adjusted','raw','unknown'].includes(set.basis)?set.basis:'unknown';
+ const timezone=set.timezone||marketTimezoneForAsset(asset);
+ const rawBars=Array.isArray(set.bars)?set.bars:[];
+ const existingArchive=validateRawVolumeArchive(set.rawVolumeArchive,source);
+ let archive=existingArchive;
+ if(basis==='adjusted'){
+  const incomingArchive={};
+  for(const row of rawBars){
+   const archivedValue=row?.rawVolume??row?.raw_volume??row?.volume;
+   if(archivedValue===null||archivedValue===undefined||(typeof archivedValue==='string'&&archivedValue.trim()===''))continue;
+   if(typeof archivedValue==='boolean')throw Error('Backup enthält boolesches Rohvolumen am '+String(row?.date||'unbekannt')+'.');
+   const value=Number(archivedValue);
+   if(!Number.isFinite(value)||value<0)throw Error('Backup enthält ungültiges Rohvolumen am '+String(row?.date||'unbekannt')+'.');
+   const date=String(row?.date||'');
+   const entry={value,source,basis:/(?:yahoo|alpha)/i.test(source)?'as-traded':'unverified'};
+   if(!Array.isArray(incomingArchive[date]))incomingArchive[date]=[];
+   const index=incomingArchive[date].findIndex(item=>item.source===source);
+   if(index>=0)incomingArchive[date][index]=entry;else incomingArchive[date].push(entry);
+  }
+  archive=mergeRawVolumeArchives(existingArchive,incomingArchive,source,source);
+  set.bars=validateBars(rawBars.map(row=>({...row,volume:null})),timezone).bars;
+  set.volumeBasis='not-provided';
+ }else{
+  set.bars=validateBars(rawBars,timezone).bars;
+  set.volumeBasis=basis==='raw'?(set.bars.some(bar=>bar.volume!==null)?'as-traded':'not-provided'):'unknown';
+ }
+ set.source=source;set.basis=basis;set.timezone=timezone;
+ if(Object.keys(archive).length){set.rawVolumeArchive=archive;set.rawVolumeArchiveBasis='source-qualified';}
+ else{delete set.rawVolumeArchive;delete set.rawVolumeArchiveBasis;}
+ return set;
+}
 async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  const candidate=backup?.sets?.[asset];if(!candidate||!Array.isArray(candidate.bars))return false;
  // Never let a delayed backup/checkpoint overwrite a live dataset or race with training.
@@ -2310,8 +2405,29 @@ async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  const candidateLast=validated.bars.at(-1)?.date,currentLast=current?.bars?.at(-1)?.date;
  // Bar count is not freshness: only accept a backup whose final trading date is strictly newer.
  if(currentLast&&(!candidateLast||candidateLast<=currentLast)){log('info','Backup '+asset+' nicht übernommen: Enddatum '+candidateLast+' ist nicht neuer als der aktuelle Datenstand '+currentLast+' ('+existing+' Bars).');return false;}
- const next={...candidate,bars:validated.bars,timezone,fingerprint:await hashData(validated.bars)};
- next.source=String(candidate.source||sourceLabel||'Wiederhergestellte Sicherung');next.basis=['adjusted','raw','unknown'].includes(candidate.basis)?candidate.basis:'unknown';
+ const nextSource=String(candidate.source||sourceLabel||'Wiederhergestellte Sicherung');
+ const nextBasis=['adjusted','raw','unknown'].includes(candidate.basis)?candidate.basis:'unknown';
+ const incomingArchive=validateRawVolumeArchive(candidate.rawVolumeArchive,candidate.source);
+ let nextBars=validated.bars;
+ if(nextBasis==='adjusted'){
+  for(const row of candidate.bars){
+   const archivedValue=row?.rawVolume??row?.raw_volume??row?.volume;
+   if(archivedValue===null||archivedValue===undefined||(typeof archivedValue==='string'&&archivedValue.trim()===''))continue;
+   if(typeof archivedValue==='boolean')throw Error('Backup enthält boolesches Rohvolumen am '+String(row?.date||'unbekannt')+'.');
+   const value=Number(archivedValue);
+   if(!Number.isFinite(value)||value<0)throw Error('Backup enthält ungültiges Rohvolumen am '+String(row?.date||'unbekannt')+'.');
+   const date=String(row?.date||''),source=nextSource,basis=/(?:yahoo|alpha)/i.test(source)?'as-traded':'unverified';
+   const entries=incomingArchive[date]||[],index=entries.findIndex(item=>item.source===source),entry={value,source,basis};
+   if(index>=0)entries[index]=entry;
+   else{if(entries.length>=8)throw Error('Backup-Rohvolumenarchiv überschreitet acht Quellen am '+date+'.');entries.push(entry);}
+   incomingArchive[date]=entries;
+  }
+  nextBars=validated.bars.map(bar=>({...bar,volume:null}));
+ }
+ const rawVolumeArchive=mergeRawVolumeArchives(current?.rawVolumeArchive,incomingArchive,current?.source,nextSource);
+ const next={...candidate,bars:nextBars,timezone,fingerprint:await hashData(nextBars),source:nextSource,basis:nextBasis};
+ if(Object.keys(rawVolumeArchive).length){next.rawVolumeArchive=rawVolumeArchive;next.rawVolumeArchiveBasis='source-qualified';}
+ else{delete next.rawVolumeArchive;delete next.rawVolumeArchiveBasis;}
  const previous={sets:state.sets,results:state.results,parents:state.parents};
  const nextSets={...(state.sets||{}),[asset]:next},nextResults={...(state.results||{})},nextParents={...(state.parents||{})};
  const old=nextResults[asset];if(old&&(old.fingerprint!==next.fingerprint||(old.source!==undefined&&old.source!==next.source)||(old.basis!==undefined&&old.basis!==next.basis))){delete nextResults[asset];delete nextParents[asset];}
