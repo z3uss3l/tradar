@@ -50,14 +50,12 @@ assert.equal(context.__routes.length,0,'With fallback disabled, unsupported Germ
 elements.provider.value='auto';elements.fallbacks.checked=true;
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const explicitAlpha=context.__routes.filter(r=>r.p==='alpha');
-assert.equal(explicitAlpha.length,1,'Alpha Vantage remains available for non-priority US ETFs on the free tier');
-assert.equal(new URL(explicitAlpha[0].url).searchParams.get('symbol'),'SPY','Explicit Alpha Vantage uses the requested non-priority ticker');
-assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Explicit Alpha Vantage stays within the free-tier compact history limit');
-assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
+assert.equal(explicitAlpha.length,0,'Alpha Vantage Free compact is disabled for every asset because its 100 bars cannot satisfy the 500-bar training minimum');
+assert.ok(context.logs.some(m=>m.includes('höchstens 100 Tagesbars')&&m.includes('mindestens 500')),'Alpha Vantage route suppression explains the actual free-tier history limit');
 elements.provider.value='alpha';
-assert.equal(new URL(explicitAlpha[0].url).searchParams.get('function'),'TIME_SERIES_DAILY','Alpha Vantage only uses the free daily endpoint');
-assert.equal(new URL(explicitAlpha[0].url).searchParams.get('outputsize'),'compact','Alpha Vantage only requests compact free history');
-assert.equal(explicitAlpha[0].basis,'raw','Free Alpha Vantage history is explicitly classified as unadjusted');
+vm.runInNewContext(routeSource+'\\nthis.__routes=marketRoutes("SPY");',context);
+assert.equal(context.__routes.filter(r=>r.p==='alpha').length,0,'Explicit Alpha Vantage selection also fails closed under the Free-only policy');
+assert.ok(context.__routes.some(r=>r.p==='yahoo')&&context.__routes.some(r=>r.p==='stooq'),'Unsupported Alpha selection can still use the keyless public fallbacks when enabled');
 assert.doesNotMatch(html,/alphaTier|Premium|premium/i,'No paid-tier selector or premium routing remains');
 elements.provider.value='auto';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
@@ -259,6 +257,8 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.match(hints,/Twelve Data Basic/,'German ETF explains that the Basic plan cannot access XETRA');
  assert.match(hints,/Grow/,'German ETF identifies the minimum Twelve Data tier for XETRA');
  assert.doesNotMatch(hints,/API-Key fehlt/,'A missing-key warning must not suggest that adding a Basic key enables XETRA');
+ elements.provider.value='alpha';
+ assert.match(context.hints().join(' '),/100 Tagesbars/,'Alpha Vantage selection explains why Free compact history is insufficient for training');
  context.state.asset='GOLD';
  context.ETF_META={};
  assert.deepEqual(Array.from(context.hints()),[],'unsupported futures do not show irrelevant API-key guidance');
