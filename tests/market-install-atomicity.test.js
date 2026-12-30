@@ -109,7 +109,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   const end=html.indexOf('\nfunction settle(',start);
   assert.ok(start>=0&&end>start,'journal volume-basis eligibility helper has stable source boundaries');
   const context={};vm.createContext(context);
-  vm.runInContext(html.slice(start,end)+'\nthis.eligible=journalVolumeBasisEligible;,context);
+  vm.runInContext(html.slice(start,end)+'\nthis.eligible=journalVolumeBasisEligible;',context);
   const eligible=context.eligible;
   assert.equal(eligible({volumeBasis:'source-native'}),true);
   assert.equal(eligible({volumeBasis:'not-provided'}),true);
