@@ -1552,7 +1552,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
       entries!==null&&entries!==undefined&&typeof entries!=='boolean'&&!(typeof entries==='string'&&entries.trim()==='')&&Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
-    const entry={value:volume,source:archivedSource,basis:/(?:yahoo|alpha|stooq|binance|local bridge)/i.test(archivedSource)?'as-traded':'unverified'};
+    const entry={value:volume,source:archivedSource,basis:rawVolumeArchiveBasisForSource(archivedSource)};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
     rawVolumeArchive[bar.date]=entries;
@@ -2298,6 +2298,7 @@ document.addEventListener('DOMContentLoaded',initViewMode,{once:true});
 function hasHistoricalData(asset=state.asset,minimum=51){
  const bars=state.sets?.[asset]?.bars;return Array.isArray(bars)&&bars.length>=minimum;
 }
+function rawVolumeArchiveBasisForSource(source){return /(?:yahoo|alpha|stooq|binance|local bridge)/i.test(String(source||''))?'as-traded':'unverified';}
 function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
  if(raw===undefined||raw===null)return {};
  if(typeof raw!=='object'||Array.isArray(raw))throw Error('Rohvolumenarchiv ist kein gültiges Datumsobjekt.');
@@ -2312,7 +2313,7 @@ function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
   const entries=Array.isArray(rawEntries)?rawEntries:
    rawEntries&&typeof rawEntries==='object'?[rawEntries]:
    typeof rawEntries==='number'||(typeof rawEntries==='string'&&rawEntries.trim()!=='')?
-    [{value:Number(rawEntries),source:'legacy-unknown',basis:/twelve data/i.test(fallback)?'unverified':'as-traded'}]:null;
+    [{value:Number(rawEntries),source:'legacy-unknown',basis:rawVolumeArchiveBasisForSource(fallback)}]:null;
   if(!entries||entries.length<1||entries.length>8)throw Error('Rohvolumenarchiv enthält eine ungültige Quellenanzahl am '+date+'.');
   const sources=new Set();
   normalized[date]=entries.map(entry=>{
@@ -2320,7 +2321,7 @@ function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
    const value=typeof entry.value==='number'?entry.value:
     typeof entry.value==='string'&&entry.value.trim()!==''?Number(entry.value):NaN;
    const source=typeof entry.source==='string'&&entry.source.trim()?entry.source.trim():fallback;
-   const basis=entry.basis===undefined?(/twelve data/i.test(source)?'unverified':'as-traded'):entry.basis;
+   const basis=entry.basis===undefined?rawVolumeArchiveBasisForSource(source):entry.basis;
    if(!Number.isFinite(value)||value<0||source.length>160||!['as-traded','unverified'].includes(basis)||sources.has(source))
     throw Error('Rohvolumenarchiv enthält ungültige Werte oder Quellenherkunft am '+date+'.');
    sources.add(source);
