@@ -1534,7 +1534,7 @@ async function verifyMarketDataFingerprint(bars,fingerprint){
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset,timezone=null){
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
  const old=state.sets[asset];let revisions=0;
- const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
+ const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(source||''));
  const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
  if(preserveRawVolume){
   const archiveRows=[
@@ -2566,7 +2566,7 @@ function renderMarketHealth(){if(!$('marketStatus'))return;let set=active(),heal
 function sameMarketSeries(set,route){return !!set&&set.source===route.source&&(set.basis===route.basis||(route.p==='yahoo'&&route.basis==='unknown'&&['adjusted','unknown'].includes(set.basis)))}
 function marketBasisCompatible(current,incoming){return current?.basis!=='adjusted'||incoming==='adjusted'}
 function hasUnverifiedAdjustedYahooVolume(set){
- return !!(set&&set.basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(set.source||''))&&Array.isArray(set.bars)
+ return !!(set&&set.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(set.source||''))&&Array.isArray(set.bars)
   &&set.bars.some(bar=>bar&&bar.volume!==null&&bar.volume!==undefined));
 }
 function marketDataFresh(set,maxAgeDays=4){
