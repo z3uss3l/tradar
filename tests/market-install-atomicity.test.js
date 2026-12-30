@@ -132,7 +132,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  {
   const validatorStart=html.indexOf('function validateRawVolumeArchive(');
   const mergeStart=html.indexOf('async function mergeHistoricalAssetFromBackup(',validatorStart);
-  const mergeEnd=html.indexOf('\\nasync function searchRootHistoricalBackup(',mergeStart);
+  const mergeEnd=html.indexOf('\nasync function searchRootHistoricalBackup(',mergeStart);
   assert.ok(validatorStart>=0&&mergeStart>validatorStart&&mergeEnd>mergeStart,'backup archive migration functions have stable source boundaries');
   const current={
    bars:[{date:'2026-12-20',open:100,high:102,low:99,close:101,volume:null}],
@@ -148,7 +148,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
    save:async()=>{},render:()=>{},log:()=>{}
   };
   vm.createContext(context);
-  vm.runInContext(html.slice(validatorStart,mergeEnd)+'\\nthis.merge=mergeHistoricalAssetFromBackup;',context);
+  vm.runInContext(html.slice(validatorStart,mergeEnd)+'\nthis.merge=mergeHistoricalAssetFromBackup;',context);
   const backup={sets:{SPY:{
    bars:[
     {date:'2026-12-20',open:100,high:102,low:99,close:101,volume:1200},
