@@ -124,6 +124,11 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 }
 assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
+assert.match(html,/result=\(\)=>hasUnverifiedAdjustedYahooVolume\(active\(\)\)\?null:state\.results\[state\.asset\]/,'stale model results are hidden while adjusted Yahoo/Alpha volume basis is unverified');
+assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude mixed-basis adjusted data');
+assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,'prospective champion metrics exclude mixed-basis adjusted data');
+assert.match(html,/hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)\?'NICHT BESTIMMBAR'/,'portfolio dependency signals do not reuse stale directions');
+
 assert.match(html,/const coverage=validateFullBackfillCoverage\(old\.bars,checked\.bars\)/,'adjusted Yahoo refresh verifies full historical coverage before replacement');
 
 console.log('Market provider routing: Alpha/Twelve API-key routes disabled by free-tier history/licensing limits; Yahoo/Stooq and Binance fallbacks preserved');
