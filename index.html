@@ -1537,12 +1537,15 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
  const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
  if(preserveRawVolume){
-  const archiveRows=[...(Array.isArray(old?.bars)?old.bars:[]),...(Array.isArray(raw)?raw:[])];
+  const archiveRows=[
+   ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source})):[]),
+   ...(Array.isArray(raw)?raw.map(bar=>({...bar,_archiveSource:source})):[])
+  ];
   for(const bar of archiveRows){
    const archivedValue=bar?.rawVolume??bar?.raw_volume??bar?.volume;
    const volume=Number(archivedValue);
    if(typeof bar?.date==='string'&&archivedValue!==null&&archivedValue!==undefined&&Number.isFinite(volume)&&volume>=0)
-    rawVolumeArchive[bar.date]=volume;
+    rawVolumeArchive[bar.date]={value:volume,source:String(bar._archiveSource||source),basis:'as-traded'};
   }
   raw=raw.map(bar=>({...bar,volume:null}));
  }
