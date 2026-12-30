@@ -3414,7 +3414,7 @@ async function eventAnalogRun(){
                 '<tr><td>'+esc(row.title)+'</td><td>'+esc(row.published_at)+' / '+esc(row.exit_at)+'</td><td>'+pct(row.similarity,1)+'</td><td>'+pct(row.net_return,2)+'</td><td>'+(Number.isFinite(row.directional_net_return)?pct(row.directional_net_return,2):'nicht verfügbar')+'</td><td>'+esc(row.event_ids.join(', '))+'</td></tr>').join('')+
             '</tbody></table></div><p class="sub">'+esc(result.interpretation||result.reason||'')+
             ' Anzeigemetriken sind explorativ; kein Out-of-sample-Nachweis. Auswahl und Hyperparameter nicht auf diese Ergebnisse optimieren.</p>';
-        state.eventAnalogs||={};state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint:state.sets[asset]?.fingerprint,result};
+        state.eventAnalogs||={};state.eventAnalogs[asset]={at:new Date().toISOString(),queryId:headline.id,priceFingerprint:state.sets[asset]?.fingerprint,priceSource:state.sets[asset]?.source,result};
         await save();
     }catch(err){output.textContent='Event-kNN: '+cleanError(err);log('warn',output.textContent);}
     finally{$('eventAnalogBtn').disabled=false;}
@@ -3438,7 +3438,7 @@ async function eventStudyRun(){
             return '<tr><td>'+esc(k)+'</td><td>'+ (train.n||0)+'</td><td>'+(test.n||0)+'</td><td>'+ratio(test.mean_after_cost_return)+'</td><td>'+ratio(test.mean_signed_net_return)+'</td><td>'+ratio(test.mean_pre_entry_gap)+'</td><td>'+(Number.isFinite(test.post_execution_spearman_ic)?fmt(test.post_execution_spearman_ic,3):'nicht verfügbar')+'</td><td>'+ratio(test.mean_benchmark_excess_return)+'</td><td>'+ratio(test.signed_hit_rate)+'</td><td>'+(Array.isArray(w)?ratio(w[0])+' – '+ratio(w[1]):'—')+'</td><td>'+(Number.isFinite(test.bonferroni_p_iid_reference)?fmt(test.bonferroni_p_iid_reference,5):'—')+'</td><td>'+(Number.isFinite(test.holm_p_block_reference)?fmt(test.holm_p_block_reference,5):'—')+'</td><td>'+esc(basisVerified&&benchmarkBasisVerified&&r.usable_for_claim?'Mindestschwelle; kein Alpha-Beweis':'Nur deskriptiv / unzureichend')+'</td></tr>';
           }).join('')+'</tbody></table></div>'+
           '<p class="sub">Kein Backtest-Alpha-Beweis: Ereignisse können zeitlich/inhaltlich abhängig sein, ebenso Kursbewegungen. Trainings-/Test-Split 70/30 mit überlappungsfreiem Training, nur abgeschlossene Folgebars. Gleichzeitige Nachrichten derselben Regel am selben Einstiegstag werden zusammengefasst. Gebührenabschlag '+costs+' bps je Seite; Slippage/Steuern/Finanzierung zusätzlich ungeklärt. Die Regelprioren werden nicht rückwirkend auf Testdaten angepasst. Der Spearman-IC wird bei konstanten oder zu wenigen Textwerten nicht geschätzt. Gap und Post-Execution-Rendite sind ausdrücklich getrennt. '+esc(res.interpretation)+'</p>';
-        state.eventStudies ||= {};state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint:state.sets[asset]?.fingerprint};
+        state.eventStudies ||= {};state.eventStudies[asset]={at:new Date().toISOString(),catalogVersion:serverEventCatalogVersion,study:res,priceFingerprint:state.sets[asset]?.fingerprint,priceSource:state.sets[asset]?.source};
         await save();
     }catch(err){el.textContent='Event-Studie: '+cleanError(err);log('warn',el.textContent);}
     finally{$('eventStudyBtn').disabled=false;}
@@ -3450,10 +3450,15 @@ function bindEventIntelligence(){
     $('eventMatrixBtn').onclick=eventMatrixRun;
     $('eventStudyBtn').onclick=eventStudyRun;
     $('eventAnalogBtn').onclick=eventAnalogRun;
-    $('eventArchiveExport').onclick=()=>download('QuantTrend-Eventarchiv-'+state.asset+'-'+dateNow()+'.json',JSON.stringify({
-        format:'quanttrend-eventarchive-11',asset:state.asset,exported_at:new Date().toISOString(),
-        events:state.eventArchive?.[state.asset]||[],study:state.eventStudies?.[state.asset]||null,analogs:state.eventAnalogs?.[state.asset]||null,guard:state.eventGuards?.[state.asset]||null
-    },null,2));
+    $('eventArchiveExport').onclick=()=>{
+        const set=state.sets?.[state.asset],eligible=!isDisallowedLegacyProviderSource(set);
+        const study=eligible&&state.eventStudies?.[state.asset]?.priceSource===set?.source&&state.eventStudies?.[state.asset]?.priceFingerprint===set?.fingerprint?state.eventStudies[state.asset]:null;
+        const analogs=eligible&&state.eventAnalogs?.[state.asset]?.priceSource===set?.source&&state.eventAnalogs?.[state.asset]?.priceFingerprint===set?.fingerprint?state.eventAnalogs[state.asset]:null;
+        download('QuantTrend-Eventarchiv-'+state.asset+'-'+dateNow()+'.json',JSON.stringify({
+            format:'quanttrend-eventarchive-11',asset:state.asset,exported_at:new Date().toISOString(),
+            events:state.eventArchive?.[state.asset]||[],study,analogs,guard:state.eventGuards?.[state.asset]||null
+        },null,2));
+    };
     renderEventInspector();bindV113();
 }
 
