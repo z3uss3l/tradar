@@ -79,9 +79,11 @@ test('IndexedDB refuses market-data records with invalid structure or fingerprin
  assert.match(html,/keine Kursreihe geladen/);
 });
 
-test('Event API same-origin guard honors the reverse proxy public port',()=>{
- assert.match(events,/HTTP_X_FORWARDED_PORT/);
- assert.match(events,/\$targetPort=\$forwardedProto!==''/);
+test('Event API same-origin guard honors the public port only for a trusted reverse proxy',()=>{
+ assert.ok(events.includes('function qtEventsAssertSameOrigin(array $server): void'));
+ assert.ok(events.includes('qtEventsTrustsForwardedHeaders($server)'));
+ assert.ok(events.includes('HTTP_X_FORWARDED_PORT'));
+ assert.ok(events.includes("$targetPort = $trustedProxy && $forwardedProto !== ''"));
 });
 
 test('Event-study API receives benchmark-basis verification independently',()=>{
