@@ -65,10 +65,11 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 
 
  c=makeContext();
+ c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';c.state.sets.SPY.fingerprint='legacy-adjusted-fingerprint';
  const migrated=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
  assert.equal(migrated,true,'legacy adjusted Yahoo volume is migrated into a non-training archive');
  assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'adjusted Yahoo bars no longer expose unadjusted share volume');
- assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),JSON.stringify({'2026-12-21':[{value:1000,source:'Stooq',basis:'as-traded'},{value:1000,source:'Yahoo Finance',basis:'as-traded'}],'2026-12-22':[{value:1200,source:'Stooq',basis:'as-traded'},{value:1200,source:'Yahoo Finance',basis:'as-traded'}]}));
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),JSON.stringify({'2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}],'2026-12-22':[{value:1200,source:'Yahoo Finance',basis:'as-traded'}]}));
  assert.equal(c.state.sets.SPY.rawVolumeArchiveBasis,'as-traded');
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
