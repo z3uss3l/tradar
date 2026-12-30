@@ -119,7 +119,7 @@ function qt_sync_trusts_forwarded_headers(): bool {
         }
         [$network, $prefix] = explode('/', $cidr, 2);
         $packed = @inet_pton($network);
-        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix < 1 || (int)$prefix > strlen($packed) * 8) {
             qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-CIDR ungültig.']);
         }
         if (qt_sync_ip_in_cidr($remote, $cidr)) $trusted = true;
@@ -128,7 +128,8 @@ function qt_sync_trusts_forwarded_headers(): bool {
 }
 function qt_request_scheme(): string {
     if (qt_sync_trusts_forwarded_headers()) {
-        $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+        $values = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $forwarded = trim((string)end($values));
         if (in_array(strtolower($forwarded), ['http','https'], true)) return strtolower($forwarded);
     }
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -137,7 +138,8 @@ function qt_request_port(string $scheme): int {
     if (qt_sync_trusts_forwarded_headers()) {
         $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
         if (in_array(strtolower($forwarded), ['http','https'], true)) {
-            $external = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))[0]);
+            $ports = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''));
+            $external = trim((string)end($ports));
             if (ctype_digit($external) && (int)$external >= 1 && (int)$external <= 65535) return (int)$external;
             return $scheme === 'https' ? 443 : 80;
         }
