@@ -429,3 +429,7 @@ assert.doesNotMatch(reserveSource,/return reserve\(\)/,'there is no unlocked loc
  assert.match(html,/for\(const id of \['syncToken','syncPull','syncPush'\]\)/,
    'private sync controls are disabled unless HTTPS or loopback is used');
 }
+
+test('Adjusted Yahoo OHLC explicitly discloses unavailable volume basis in the local bridge UI',()=>{
+ assert.match(html,/Yahoo adjusted OHLC \(Adj-Close-Faktor; Volumen bleibt unbekannt; historisch revidierbar\)/);
+});
