@@ -1534,7 +1534,8 @@ async function verifyMarketDataFingerprint(bars,fingerprint){
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset,timezone=null){
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
  const old=state.sets[asset];let revisions=0;
- const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
+ const hasExplicitRawVolume=Array.isArray(raw)&&raw.some(bar=>bar&&((Object.hasOwn(bar,'rawVolume')&&bar.rawVolume!==null&&bar.rawVolume!==undefined)||(Object.hasOwn(bar,'raw_volume')&&bar.raw_volume!==null&&bar.raw_volume!==undefined)));
+ const preserveRawVolume=basis==='adjusted'&&(/(?:yahoo|alpha)/i.test(String(source||''))||hasExplicitRawVolume);
  const rawVolumeArchive=Object.fromEntries(Object.entries(old?.rawVolumeArchive||{}).map(([date,entries])=>[
   date,Array.isArray(entries)?entries.map(entry=>entry&&typeof entry==='object'?{...entry}:entry):
    entries&&typeof entries==='object'?{...entries}:entries
