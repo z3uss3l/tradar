@@ -13,7 +13,7 @@ const E = new Function(engine + ';return {RESULT_VERSION,run,dataset,metrics,bac
 const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
 const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
-const adjustedVolumeGuardMatch = html.match(/function hasUnverifiedAdjustedYahooVolume\\(set\\)\\{[\\s\\S]*?\\n\\}/);
+const adjustedVolumeGuardMatch = html.match(/function hasUnverifiedAdjustedYahooVolume\(set\)\{[\s\S]*?\n\}/);
 assert.ok(adjustedVolumeGuardMatch, 'adjusted Yahoo/Alpha volume integrity guard must exist');
 
 function fixture() {
