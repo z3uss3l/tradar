@@ -42,6 +42,8 @@ test('ING-ETF-Sparplankäufe sind nur bei bestätigter Sparplanfähigkeit provis
  assert.equal(plan.valid,true);
  assert.equal(plan.orderFeeEUR,0);
  assert.equal(plan.venueFeeEUR,0);
+ const inconsistent=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),venueFeeEUR:2.90,executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity_fund'});
+ assert.equal(inconsistent.valid,false,'a savings-plan order must not carry a conflicting venue fee');
  assert.ok(Math.abs(plan.totalEUR-.3)<1e-10);
  const unknown=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',instrumentType:'equity_fund'});
  assert.equal(unknown.valid,false);
