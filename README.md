@@ -8,7 +8,7 @@
 - Twelve Data Basic is restricted to personal/internal use; external display to users of an app requires separate commercial rights. Because this deployment's access restriction and display authorization have not been verified, its route remains conservatively disabled.
 - Alpha Vantage Free compact history is capped at 100 daily bars, while every QuantTrend training run requires at least 500. Its route is therefore disabled for all assets; the locally stored key is not used to install an unusable short history or to trigger a paid endpoint.
 - Reverse-proxy origin checks accept an explicit `QT_PUBLIC_ORIGINS` list or Render's documented `RENDER_EXTERNAL_URL`; no undocumented proxy IP range is assumed.
-- Alpha Vantage Free and Twelve Data Basic are completely disabled in production routing for every asset. Any future reactivation requires a separately reviewed history-depth, display-license, instrument-coverage and quota gate.
+- Alpha Vantage Free and Twelve Data Basic are completely disabled in production routing for every asset. Any future reactivation requires a separately reviewed history-depth, display-license, instrument-coverage and quota gate. Adjusted Yahoo/Alpha OHLC is stored without raw-share volume; volume remains unknown until a separately verified split-adjusted volume series is available.
 - npm package and lockfile metadata now match the deployed application release.
 
 ## 12.5.47
