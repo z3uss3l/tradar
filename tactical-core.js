@@ -17,6 +17,7 @@
     orderVariableFeeRate:0.0025,
     orderFeeCapEUR:69.90,
     venueFeeEUR:null,
+    fxBps:null,
     maxSpreadBps:80,
     maxQuoteAgeMinutes:30,
     minBarsEquity:120,
@@ -116,7 +117,7 @@
     const orderFeeEUR=executionType==="etf_savings_plan"?0:Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
     const effectiveVenueFeeEUR=scheduledVenueFeeEUR;
     const spreadCost=notionalEUR*(qm.spreadBps/20000);
-    const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
+    const fxCost=notionalEUR*effectiveFxBps/10000,otherCost=notionalEUR*otherBps/10000;
     const feeEUR=orderFeeEUR+effectiveVenueFeeEUR;
     const totalEUR=feeEUR+spreadCost+fxCost+otherCost;
     const executionReference=side==="buy"?qm.ask:qm.bid;
@@ -125,7 +126,7 @@
     return {valid:true,executionType,orderFeeEUR,venueFeeEUR:effectiveVenueFeeEUR,feeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
       otherCostEUR:otherCost,totalEUR,spreadBps:qm.spreadBps,mid:qm.mid,executionReference};
   }
-  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0,buyExecutionType="single_order",ingEtfSavingsPlanEligible=false,buyInstrumentType=null}){
+  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=DEFAULTS.fxBps,toFxBps=DEFAULTS.fxBps,otherBps=0,buyExecutionType="single_order",ingEtfSavingsPlanEligible=false,buyInstrumentType=null}){
     const common={baseFeeEUR,variableFeeRate,feeCapEUR,otherBps};
     const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,venueFeeEUR:fromVenueFeeEUR,fxBps:fromFxBps,...common});
     const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,venueFeeEUR:toVenueFeeEUR,fxBps:toFxBps,executionType:buyExecutionType,ingEtfSavingsPlanEligible,instrumentType:buyInstrumentType,...common});
