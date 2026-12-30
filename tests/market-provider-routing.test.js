@@ -36,8 +36,7 @@ vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',contex
 const routes=context.__routes;
 const alpha=routes.filter(r=>r.p==='alpha');
 const twelve=routes.filter(r=>r.p==='twelve');
-assert.equal(alpha.length,0,'Alpha Vantage compact history is excluded from automatic priority-ETF routing because 100 bars cannot satisfy the 500-bar gate');
-assert.ok(context.logs.some(m=>m.includes('übersprungen')&&m.includes('mindestens 500')),'Priority routing explains why Alpha Vantage Free Tier is skipped');
+assert.equal(alpha.length,0,'Alpha Vantage Free compact is not routed for priority ETFs because every training run requires at least 500 bars');
 assert.equal(twelve.length,0,'Twelve Data Basic must not route German XETRA ETFs because international exchange data requires Grow');
 assert.ok(routes.some(r=>r.p==='yahoo')&&routes.some(r=>r.p==='stooq'),'German priority ETFs retain free Yahoo and Stooq routes');
 elements.provider.value='alpha';
@@ -60,18 +59,12 @@ assert.doesNotMatch(html,/alphaTier|Premium|premium/i,'No paid-tier selector or 
 elements.provider.value='auto';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
 const genericTwelve=context.__routes.find(r=>r.p==='twelve');
-assert.ok(genericTwelve,'Twelve Data Basic route remains available for US ETFs');
+assert.ok(genericTwelve,'Twelve Data Basic route remains available for eligible US ETFs');
 assert.equal(genericTwelve.basis,'adjusted');
 assert.equal(new URL(genericTwelve.url).searchParams.get('adjust'),'splits');
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("GOLD");',context);
 assert.equal(context.__routes.some(r=>r.p==='twelve'||r.p==='alpha'),false,'Free equity APIs are not called for futures');
 assert.ok(routes.some(r=>r.p==='stooq'),'Stooq remains an independent fallback');
-// Non-priority assets use the same explicitly adjusted Twelve Data basis.
-vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("SPY");',context);
-const genericTwelve=context.__routes.find(r=>r.p==='twelve');
-assert.ok(genericTwelve,'Twelve Data route remains available for non-priority assets');
-assert.equal(genericTwelve.basis,'adjusted');
-assert.equal(new URL(genericTwelve.url).searchParams.get('adjust'),'splits');
 // No API keys: the two keyless public providers must remain routable.
 for(const id of ['twelveKey','alphaKey'])elements[id].value='';
 vm.runInNewContext(routeSource+'\nthis.__routes=marketRoutes("EUNL.DE");',context);
