@@ -26,12 +26,14 @@ test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halb
  const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:xetraQuote});
  assert.equal(xetra.venueFeeEUR,2.90);
  assert.ok(Math.abs(xetra.totalEUR-9.55)<1e-10);
- const other=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'München / Stuttgart / Euwax'}});
+ const other=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Stuttgart / Euwax / Frankfurt Zertifikate'}});
  assert.equal(other.venueFeeEUR,1.90);
  const foreign=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada'}});
  assert.equal(foreign.venueFeeEUR,14.90);
  const unknownVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Unbekannter Handelsplatz'}});
  assert.equal(unknownVenue.valid,false);
+ const munich=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'München'}});
+ assert.equal(munich.valid,false,'Munich brokerage cannot be approximated with the flat 1.90 EUR venue fee');
  assert.match(unknownVenue.reason,/nicht verifiziert/);
  const mismatchedFee=T.orderCost({notionalEUR:500,side:'buy',quote:xetraQuote,venueFeeEUR:0});
  assert.equal(mismatchedFee.valid,false);
