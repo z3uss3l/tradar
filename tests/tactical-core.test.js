@@ -5,7 +5,7 @@ const T=require('../tactical-core.js');
 const now=Date.parse('2026-12-25T10:00:00Z');
 const quote=(bid=99.9,ask=100.1)=>({bid,ask,timestamp:now,source:'test-feed',venue:'ING-Direkthandel',currency:'EUR',realQuote:true});
 const bars=(n=140)=>Array.from({length:n},(_,i)=>({timestamp:now-(n-i)*86400000,close:100+i*.01}));
-const instrument={id:'US0378331005',name:'Test AG',isin:'US0378331005',type:'equity',currency:'EUR',venue:'LSX'};
+const instrument={id:'US0378331005',name:'Test AG',isin:'US0378331005',type:'equity',currency:'EUR',venue:'ING-Direkthandel'};
 test('Instrumentenregister validiert ISIN, Typ und Anleihe-Metadaten',()=>{
  assert.equal(T.validateInstrument(instrument).valid,true);
  assert.equal(T.validateInstrument({...instrument,isin:'broken'}).valid,false);
@@ -141,7 +141,7 @@ test('ISIN-Prüfziffer und vollständige Quote-Metadaten werden validiert',()=>{
 });
 test('Instrumentenwährung und Handelsplatz müssen exakt zur Quote passen',()=>{
  const q=quote();
- const good=T.assessDataQuality({bars:bars(),quote:q,now,instrument:{...instrument,isin:'US0378331005',currency:'EUR',venue:'LSX'},instrumentType:'equity'});
+ const good=T.assessDataQuality({bars:bars(),quote:q,now,instrument:{...instrument,isin:'US0378331005',currency:'EUR',venue:'ING-Direkthandel'},instrumentType:'equity'});
  assert.equal(good.eligible,true);
  const wrongCurrency=T.assessDataQuality({bars:bars(),quote:{...q,currency:'USD'},now,instrument:{...instrument,isin:'US0378331005',currency:'EUR',venue:'LSX'},instrumentType:'equity'});
  assert.ok(wrongCurrency.reasons.some(x=>x.includes('Quote-Währung')));
