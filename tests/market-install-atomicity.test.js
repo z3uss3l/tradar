@@ -76,14 +76,14 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 
 
  c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
- const originalSet=c.state.sets.SPY;
- originalSet.source='Yahoo Finance';originalSet.basis='adjusted';
- originalSet.bars=originalSet.bars.map(bar=>({...bar,volume:null}));
- originalSet.rawVolumeArchive={'2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}]};
- const originalArchive=JSON.stringify(originalSet.rawVolumeArchive);
+ const archiveOriginalSet=c.state.sets.SPY;
+ archiveOriginalSet.source='Yahoo Finance';archiveOriginalSet.basis='adjusted';
+ archiveOriginalSet.bars=archiveOriginalSet.bars.map(bar=>({...bar,volume:null}));
+ archiveOriginalSet.rawVolumeArchive={'2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}]};
+ const originalArchive=JSON.stringify(archiveOriginalSet.rawVolumeArchive);
  const refreshed=bars().map(bar=>({...bar,volume:null,rawVolume:999}));
  await assert.rejects(c.runInstall(refreshed,'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
- assert.equal(c.state.sets.SPY,originalSet,'failed archive persistence restores the exact previous dataset object');
+ assert.equal(c.state.sets.SPY,archiveOriginalSet,'failed archive persistence restores the exact previous dataset object');
  assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),originalArchive,'failed persistence must not mutate nested raw-volume archive arrays through shared references');
 
  let saves=0;
