@@ -222,3 +222,12 @@ test('Event API and State Sync reject malformed Host authority components',()=>{
  assert.match(events,/!is_array\(\$hostParts\) \|\| isset\(\$hostParts\['user'\]\)/);
  assert.match(sync,/!is_array\(\$hostParts\) \|\| isset\(\$hostParts\['user'\]\)/);
 });
+
+test('Event API and State Sync select the rightmost trusted proxy scheme and port and reject trust-all CIDRs',()=>{
+ assert.match(events,/end\(\$protoValues\)/);
+ assert.match(events,/end\(\$portValues\)/);
+ assert.match(sync,/end\(\$values\)/);
+ assert.match(sync,/end\(\$ports\)/);
+ assert.match(events,/\(int\)\$prefix < 1/);
+ assert.match(sync,/\(int\)\$prefix < 1/);
+});
