@@ -240,7 +240,11 @@ try {
 qtAssert($invalidIpRejected, 'Event API rate limiter rejects invalid client address data');
 
 $previousProxyConfig = getenv('QT_TRUSTED_PROXY_CIDRS');
+$previousPublicOrigins = getenv('QT_PUBLIC_ORIGINS');
+$previousRenderExternalUrl = getenv('RENDER_EXTERNAL_URL');
 putenv('QT_TRUSTED_PROXY_CIDRS');
+putenv('QT_PUBLIC_ORIGINS');
+putenv('RENDER_EXTERNAL_URL');
 qtAssert(qtEventsClientIp([
     'REMOTE_ADDR' => '192.168.1.25'
 ]) === '192.168.1.25',
@@ -273,6 +277,10 @@ try {
 qtAssert($invalidForwardedRejected, 'Event API fails closed on malformed forwarded client address data');
 if ($previousProxyConfig === false) putenv('QT_TRUSTED_PROXY_CIDRS');
 else putenv('QT_TRUSTED_PROXY_CIDRS='.$previousProxyConfig);
+if ($previousPublicOrigins === false) putenv('QT_PUBLIC_ORIGINS');
+else putenv('QT_PUBLIC_ORIGINS='.$previousPublicOrigins);
+if ($previousRenderExternalUrl === false) putenv('RENDER_EXTERNAL_URL');
+else putenv('RENDER_EXTERNAL_URL='.$previousRenderExternalUrl);
 qtAssert(qtEventsIpInCidr('2001:db8::1', '2001:db8::/32')
     && !qtEventsIpInCidr('2001:db9::1', '2001:db8::/32'),
     'Event API trusted-proxy CIDR matching supports IPv6 prefixes');
@@ -330,6 +338,61 @@ try {
     $invalidProxyOriginRejected = $e->status === 503;
 }
 qtAssert($invalidProxyOriginRejected, 'Invalid trusted-proxy configuration fails closed during Event API origin validation');
+
+putenv('QT_PUBLIC_ORIGINS=https://trade.example');
+$explicitPublicOriginAllowed = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '192.168.1.25',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'trade.example',
+        'HTTP_X_FORWARDED_PROTO' => 'http',
+        'HTTP_X_FORWARDED_PORT' => '80',
+        'SERVER_PORT' => '10000'
+    ]);
+    $explicitPublicOriginAllowed = true;
+} catch (QTEventError) {}
+qtAssert($explicitPublicOriginAllowed, 'Explicit public-origin allowlist supports TLS-terminating proxies without trusting guessed proxy CIDRs');
+
+$wrongPublicOriginRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '192.168.1.25',
+        'HTTP_ORIGIN' => 'https://attacker.example',
+        'HTTP_HOST' => 'trade.example',
+        'SERVER_PORT' => '10000'
+    ]);
+} catch (QTEventError $e) {
+    $wrongPublicOriginRejected = $e->status === 403;
+}
+qtAssert($wrongPublicOriginRejected, 'Explicit public-origin allowlist rejects unrelated origins');
+
+putenv('QT_PUBLIC_ORIGINS=https://trade.example/path');
+$invalidPublicOriginRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '192.168.1.25',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'trade.example',
+        'SERVER_PORT' => '10000'
+    ]);
+} catch (QTEventError $e) {
+    $invalidPublicOriginRejected = $e->status === 503;
+}
+qtAssert($invalidPublicOriginRejected, 'Malformed public-origin allowlist fails closed');
+
+putenv('QT_PUBLIC_ORIGINS');
+putenv('RENDER_EXTERNAL_URL=https://trade.example');
+qtEventsAssertSameOrigin([
+    'REMOTE_ADDR' => '192.168.1.25',
+    'HTTP_ORIGIN' => 'https://trade.example',
+    'HTTP_HOST' => 'trade.example',
+    'HTTP_X_FORWARDED_PROTO' => 'http',
+    'HTTP_X_FORWARDED_PORT' => '80',
+    'SERVER_PORT' => '10000'
+]);
+qtAssert(true, 'Render RENDER_EXTERNAL_URL is automatically honored as the public HTTPS origin');
+
 if ($previousProxyConfig === false) putenv('QT_TRUSTED_PROXY_CIDRS');
 else putenv('QT_TRUSTED_PROXY_CIDRS='.$previousProxyConfig);
 
