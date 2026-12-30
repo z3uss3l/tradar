@@ -1534,7 +1534,8 @@ async function verifyMarketDataFingerprint(bars,fingerprint){
 async function install(raw,source,basis='unknown',merge=false,asset=state.asset,timezone=null){
  const effectiveTimezone=timezone||raw?.__quanttrendTimezone||state.sets?.[asset]?.timezone||marketTimezoneForAsset(asset);
  const old=state.sets[asset];let revisions=0;
- const preserveRawVolume=basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(source||''));
+ const verifiedAdjustedVolume=raw?.__quanttrendVolumeBasis==='adjusted';
+ const preserveRawVolume=basis==='adjusted'&&!verifiedAdjustedVolume;
  const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
  if(preserveRawVolume){
   const archiveRows=[
@@ -1575,7 +1576,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  if(ETF_PRIORITY.includes(asset)&&valid.bars.length<500)throw Error('Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; Installation mit '+valid.bars.length+' Bars wird vor der Zustandsänderung abgewiesen.');
  const fingerprint=await hashData(valid.bars);
  const next={
-  ...valid,source,basis,timezone:effectiveTimezone,fingerprint,
+  ...valid,source,basis,volumeBasis:basis==='adjusted'?(verifiedAdjustedVolume?'adjusted':'unknown'):'as-traded',timezone:effectiveTimezone,fingerprint,
   ...(preserveRawVolume&&Object.keys(rawVolumeArchive).length?{rawVolumeArchive,rawVolumeArchiveBasis:'as-traded'}:
     old?.rawVolumeArchive?{rawVolumeArchive:old.rawVolumeArchive,rawVolumeArchiveBasis:old.rawVolumeArchiveBasis||'as-traded'}:{}),
   fetchedAt:new Date().toISOString(),revisions,currency:ASSETS[asset]?.[2]||'',interval:'1d'
@@ -2566,7 +2567,7 @@ function renderMarketHealth(){if(!$('marketStatus'))return;let set=active(),heal
 function sameMarketSeries(set,route){return !!set&&set.source===route.source&&(set.basis===route.basis||(route.p==='yahoo'&&route.basis==='unknown'&&['adjusted','unknown'].includes(set.basis)))}
 function marketBasisCompatible(current,incoming){return current?.basis!=='adjusted'||incoming==='adjusted'}
 function hasUnverifiedAdjustedYahooVolume(set){
- return !!(set&&set.basis==='adjusted'&&/(?:yahoo|alpha)/i.test(String(set.source||''))&&Array.isArray(set.bars)
+ return !!(set&&set.basis==='adjusted'&&set.volumeBasis!=='adjusted'&&Array.isArray(set.bars)
   &&set.bars.some(bar=>bar&&bar.volume!==null&&bar.volume!==undefined));
 }
 function marketDataFresh(set,maxAgeDays=4){
