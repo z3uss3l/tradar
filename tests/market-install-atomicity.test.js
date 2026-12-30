@@ -95,7 +95,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'manual adjusted imports cannot pass raw volume into model features');
  assert.equal(c.state.sets.SPY.volumeBasis,'unknown','manual adjusted imports declare volume basis unknown');
  assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive['2026-12-21']),
-  JSON.stringify([{value:1000,source:'Stooq',basis:'as-traded'},{value:1000,source:'Import adjusted-history.csv',basis:'as-traded'}]),
+  JSON.stringify([{value:1000,source:'Stooq',basis:'as-traded'},{value:1000,source:'Import adjusted-history.csv',basis:'unverified'}]),
   'manual imports retain raw volume with source provenance');
 
  c=makeContext();
