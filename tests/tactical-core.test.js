@@ -162,3 +162,25 @@ test('Opportunity-Scoring ohne Instrumentenidentität wird fail-closed gesperrt'
  assert.equal(result.eligible,false);
  assert.ok(result.vetoReasons.some(reason=>reason.includes('Instrumentenidentität fehlt')));
 });
+
+test('Abgeleitete Kosten und Nettovorteile sperren numerischen Overflow fail-closed',()=>{
+ const huge=T.orderCost({notionalEUR:1e308,side:'buy',quote:quote(),fxBps:1e308});
+ assert.equal(huge.valid,false);
+ assert.match(huge.reason,/nicht-endliche Werte/);
+ const advantage=T.calculateNetAdvantage({grossExpectedReturnPct:1e308,capitalEUR:300});
+ assert.equal(advantage.valid,false);
+ assert.match(advantage.reason,/nicht-endliche Werte/);
+ const comparison=T.compareHoldVsSwitch({
+  currentExpectedReturnPct:-1e308,candidateExpectedReturnPct:1e308,
+  capitalEUR:300,switchCostEUR:0
+ });
+ assert.equal(comparison.valid,false);
+ assert.match(comparison.reason,/nicht-endliche Werte/);
+ const extremeQuote=quote(Number.MIN_VALUE,1e308);
+ const switching=T.switchCost({
+  sellNotionalEUR:1e308,buyNotionalEUR:1e308,
+  fromQuote:extremeQuote,toQuote:extremeQuote
+ });
+ assert.equal(switching.valid,false);
+ assert.match(switching.reason,/numerisch nicht endlich/);
+});
