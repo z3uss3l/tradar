@@ -3318,9 +3318,10 @@ async function readBoundedResponseText(response,maxBytes=20*1024*1024){
         parts.push(decoder.decode());return parts.join('');
     }finally{try{reader.releaseLock()}catch{}}
 }
-async function eventApi(action,payload,epoch=networkEpoch){
+async function eventApi(action,payload,epoch=networkEpoch,timeoutMs=30000){
     if(!['https:','http:'].includes(location.protocol))throw Error('Die Event-API benötigt PHP-Hosting. Offline bleibt das gespeicherte Archiv verfügbar.');
-    const tracked=trackNetworkController(30000),abort=tracked.controller;
+    if(!Number.isFinite(timeoutMs)||timeoutMs<1000||timeoutMs>120000)throw Error('Ungültiges Event-API-Zeitlimit.');
+    const tracked=trackNetworkController(timeoutMs),abort=tracked.controller;
     try{
         if(epoch!==networkEpoch)throw Object.assign(Error('Event-API-Abruf abgebrochen.'),{code:'CANCEL'});
         const res=await fetch(new URL('events.php?action='+encodeURIComponent(action),location.href),{
@@ -3357,10 +3358,14 @@ async function eventMatrixRun(){
             const key=JSON.stringify([r.title,r.date,r.url]);if(!unique.has(key))unique.set(key,r);
         }
         const items=Array.from(unique.values(),r=>({title:r.title,date:r.date,url:r.url,key:r.category,first_seen_at:r.first_seen_at||null,revised_at:r.revised_at||null}));
-        // Matrices are deliberately bounded per request by the PHP API; process every row in chunks.
+        // Keep each PHP matrix request bounded: classification cost scales with assets × headlines.
+        // 40 headlines × 8 assets caps one request at 320 classifications, below the browser timeout
+        // in normal hosting while keeping a 395-headline run below the server's 30-POST/minute limit.
+        const matrixChunkSize=40,matrixChunks=Math.ceil(items.length/matrixChunkSize);
         const counts=Object.fromEntries(symbols.map(a=>[a,{relevant:0,abstain:0,filtered:0,duplicate:0,examples:[]}]));
-        for(let i=0;i<items.length;i+=100){
-            const data=await eventApi('matrix',{assets:symbols,items:items.slice(i,i+100),as_of_publication:true},epoch);
+        for(let i=0;i<items.length;i+=matrixChunkSize){
+            output.textContent='Matrix: Abschnitt '+(Math.floor(i/matrixChunkSize)+1)+'/'+matrixChunks+' · '+items.length+' Meldungen · '+symbols.length+' Assets …';
+            const data=await eventApi('matrix',{assets:symbols,items:items.slice(i,i+matrixChunkSize),as_of_publication:true},epoch,60000);
             if(epoch!==networkEpoch||asset!==state.asset)throw Error('Asset oder Netzwerkstand geändert. Matrix erneut auswerten.');
             for(const [symbol,result] of Object.entries(data.assets)){
                 for(const row of result.decisions){
