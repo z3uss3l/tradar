@@ -165,9 +165,33 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  assert.equal(adjusted.__quanttrendBasis,'adjusted');
  assert.equal(adjusted[0].volume,null,'adjusted Yahoo OHLC must not expose unadjusted share volume');
  assert.equal(adjusted[0].rawVolume,1000,'as-traded volume remains available for lossless archival');
+ // Yahoo may omit Adj-Close on today's still-forming bar. Completed adjusted history remains valid.
+ const now=Date.now(),berlinToday=context.__yahooBars({chart:{result:[{meta:{exchangeTimezoneName:'Europe/Berlin'},timestamp:[Math.floor((now-86400000)/1000),Math.floor(now/1000)],indicators:{quote:[{open:[100,101],high:[102,103],low:[99,100],close:[101,102],volume:[1000,1100]}],adjclose:[{adjclose:[95]}]}}]}});
+ assert.equal(berlinToday.__quanttrendBasis,'adjusted','missing Adj-Close on the current session does not invalidate completed adjusted bars');
+ assert.equal(berlinToday[0].close,95,'completed historical OHLC uses the actual adjusted close factor');
+ assert.equal(berlinToday[0].volume,null,'adjusted historical volume remains explicitly unknown');
 
 }
 
+// Failed adjusted Yahoo backfills are persisted with bounded exponential cooldowns per asset/provider.
+{
+ const start=html.indexOf("const MARKET_BACKFILL_RETRY_STORAGE=");
+ const end=html.indexOf("function marketDataFresh(",start);
+ assert.ok(start>=0&&end>start,'persistent Yahoo backfill retry helpers exist');
+ const values=new Map();
+ const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
+ const context={localStorage,Map,Date,JSON,Math,Number,String};
+ vm.runInNewContext(html.slice(start,end)+'\\nthis.remaining=marketBackfillRetryRemaining;this.defer=deferMarketBackfill;this.clear=clearMarketBackfillRetry;',context);
+ const now=Date.parse('2026-12-30T20:00:00Z');
+ const first=context.defer('XMAW.DE','yahoo','Adj-Close fehlt',now);
+ assert.equal(first.retryAfter-now,15*60*1000,'first failed full backfill receives a 15-minute cooldown');
+ assert.equal(context.remaining('XMAW.DE','yahoo',now+60*1000),14*60*1000,'cooldown persists in localStorage');
+ assert.equal(context.remaining('EUNL.DE','yahoo',now+60*1000),0,'cooldown is isolated per asset');
+ const second=context.defer('XMAW.DE','yahoo','Backfill coverage mismatch',now+16*60*1000);
+ assert.equal(second.retryAfter-(now+16*60*1000),30*60*1000,'repeated failures use bounded exponential backoff');
+ context.clear('XMAW.DE','yahoo');
+ assert.equal(context.remaining('XMAW.DE','yahoo',now+17*60*1000),0,'successful full backfill clears its retry cooldown');
+}
 // Incremental OHLC updates must have at least two matching bars and stay within the 0.5% revision tolerance.
 {
  const start=html.indexOf('function validateIncrementalOverlap(');
