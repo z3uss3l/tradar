@@ -242,7 +242,7 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.ok(html.includes("active=()=>isDisallowedLegacyProviderSource(state.sets[state.asset])?null:state.sets[state.asset]"),
     'legacy Twelve Data data is hidden from the active market-data view');
   assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null"),
-
+    'ETF recommendations reject all ineligible adjusted-provider data');
   assert.ok(html.includes("const rawVolumeArchive=structuredClone(old?.rawVolumeArchive||{})"), 'adjusted raw-volume archive staging deep-clones nested source entries before a write');
   assert.ok(html.includes("function marketBasisCompatible(current,incoming){return isDisallowedLegacyProviderSource(current)||current?.basis!=='adjusted'||incoming==='adjusted'}"), 'quarantined Twelve Data data cannot block an eligible raw provider replacement');
   assert.ok(html.includes("function hasHistoricalData(asset=state.asset,minimum=51){\\n const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars;"), 'legacy Twelve Data data is not treated as an eligible historical dataset');
@@ -257,7 +257,7 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
 
   assert.ok(html.includes("const set=state.sets?.[state.asset],eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
 
-    'ETF recommendations reject all ineligible adjusted-provider data');
+
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
   assert.ok(html.includes("currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null;"),
