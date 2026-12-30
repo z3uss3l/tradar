@@ -208,3 +208,12 @@ test('Operational sync, event, relay and local-bridge requests share the abort r
  assert.ok(bridge.includes('trackNetworkController('));
  assert.ok(bridge.includes('tracked?.release()'));
 });
+
+test('Event API and State Sync support explicit public origins for TLS-terminating hosts',()=>{
+ assert.ok(events.includes('function qtEventsConfiguredPublicOrigins()'));
+ assert.ok(events.includes("getenv('RENDER_EXTERNAL_URL')"));
+ assert.ok(sync.includes('function qt_public_origins()'));
+ assert.ok(sync.includes("getenv('RENDER_EXTERNAL_URL')"));
+ assert.ok(events.includes('const publicOrigins = qtEventsConfiguredPublicOrigins()'));
+ assert.ok(sync.includes('$publicOrigins = qt_public_origins()'));
+});
