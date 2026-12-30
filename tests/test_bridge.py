@@ -367,6 +367,10 @@ class BridgeCacheTests(unittest.TestCase):
         self.assertFalse(B.allowed_origin("null"))
 
 
+    def test_oversized_numeric_values_fail_with_bridge_error(self):
+        with self.assertRaisesRegex(B.BridgeError, "Ungültiger Zahlenwert in open"):
+            B.finite_number(10 ** 400, "open")
+
     def test_invalid_present_volume_fails_closed_but_missing_volume_remains_unknown(self):
         day = (date.today() - timedelta(days=5)).isoformat()
         base = {"date": day, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5}
