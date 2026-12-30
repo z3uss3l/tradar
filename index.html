@@ -1552,7 +1552,7 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
       entries!==null&&entries!==undefined&&typeof entries!=='boolean'&&!(typeof entries==='string'&&entries.trim()==='')&&Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
-    const entry={value:volume,source:archivedSource,basis:/twelve/i.test(archivedSource)?'unverified':'as-traded'};
+    const entry={value:volume,source:archivedSource,basis:/(?:yahoo|alpha|stooq|binance|local bridge)/i.test(archivedSource)?'as-traded':'unverified'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
     rawVolumeArchive[bar.date]=entries;
