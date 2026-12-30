@@ -64,6 +64,21 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.ok(c.effects.some(effect=>effect[0]==='render'),'successful install updates the active UI after persistence');
 
 
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
+ const rollbackSet=c.state.sets.SPY;
+ rollbackSet.source='Yahoo Finance';rollbackSet.basis='adjusted';
+ rollbackSet.rawVolumeArchive={
+  '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'}],
+  '2026-12-22':[{value:1200,source:'Yahoo Finance',basis:'as-traded'}]
+ };
+ const archiveBefore=JSON.stringify(rollbackSet.rawVolumeArchive);
+ const archiveEntriesBefore=rollbackSet.rawVolumeArchive['2026-12-21'];
+ const replacement=bars();replacement[0].volume=1500;replacement[1].volume=1600;
+ await assert.rejects(c.runInstall(replacement,'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ assert.equal(c.state.sets.SPY,rollbackSet,'failed adjusted-volume migration restores the prior dataset object');
+ assert.equal(JSON.stringify(rollbackSet.rawVolumeArchive),archiveBefore,'failed persistence must not mutate the prior nested volume archive');
+ assert.equal(rollbackSet.rawVolumeArchive['2026-12-21'],archiveEntriesBefore,'archive entry arrays are not mutated by a failed staged write');
+
  c=makeContext();
  c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';c.state.sets.SPY.fingerprint='legacy-adjusted-fingerprint';
  const migrated=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
