@@ -64,6 +64,19 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.ok(c.effects.some(effect=>effect[0]==='render'),'successful install updates the active UI after persistence');
 
 
+ c=makeContext({save:async()=>{throw new Error('IndexedDB write failed after archive update');}});
+ const rollbackSet=c.state.sets.SPY;
+ rollbackSet.source='Yahoo Finance';rollbackSet.basis='adjusted';
+ rollbackSet.rawVolumeArchive={'2026-12-21':[{value:777,source:'Yahoo Finance',basis:'as-traded'}]};
+ const originalArchive=rollbackSet.rawVolumeArchive;
+ const originalEntries=originalArchive['2026-12-21'];
+ await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed after archive update/);
+ assert.equal(c.state.sets.SPY,rollbackSet,'failed adjusted install restores the original dataset reference');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive,originalArchive,'failed adjusted install preserves the original archive object');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'],originalEntries,'failed adjusted install preserves the original per-date array reference');
+ assert.deepEqual(JSON.parse(JSON.stringify(originalEntries)),[{value:777,source:'Yahoo Finance',basis:'as-traded'}],'failed adjusted install cannot mutate an existing archived source value');
+ assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-22'],undefined,'failed adjusted install cannot leak newly archived dates');
+ 
  c=makeContext();
  c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';c.state.sets.SPY.fingerprint='legacy-adjusted-fingerprint';
  const migrated=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
