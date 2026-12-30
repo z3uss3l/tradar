@@ -124,10 +124,10 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 }
 assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
-assert.match(html,/result=\(\)=>hasUnverifiedAdjustedYahooVolume\(active\(\)\)\?null:state\.results\[state\.asset\]/,'stale model results are hidden while adjusted Yahoo/Alpha volume basis is unverified');
-assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude mixed-basis adjusted data');
-assert.match(html,/!hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,'prospective champion metrics exclude mixed-basis adjusted data');
-assert.match(html,/hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)\?'NICHT BESTIMMBAR'/,'portfolio dependency signals do not reuse stale directions');
+assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
+assert.match(html,/!isDisallowedLegacyProviderSource\(set\)&&!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude disallowed Twelve Data and mixed-basis adjusted data');
+assert.match(html,/!isDisallowedLegacyProviderSource\(state\.sets\?\.\[asset\]\)&&!hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)&&validJournalInputs/,'prospective champion metrics exclude disallowed Twelve Data and mixed-basis adjusted data');
+assert.match(html,/isDisallowedLegacyProviderSource\(state\.sets\?\.\[asset\]\)\|\|hasUnverifiedAdjustedYahooVolume\(state\.sets\?\.\[asset\]\)\?'NICHT BESTIMMBAR'/,'portfolio dependency signals do not reuse stale directions from ineligible data');
 
 assert.match(html,/const coverage=validateFullBackfillCoverage\(old\.bars,checked\.bars\)/,'adjusted Yahoo refresh verifies full historical coverage before replacement');
 
