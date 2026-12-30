@@ -67,9 +67,10 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
  c.state.sets.SPY.source='Yahoo Finance';c.state.sets.SPY.basis='adjusted';
  c.state.sets.SPY.rawVolumeArchive={'2026-12-21':[{value:777,source:'Yahoo Finance',basis:'as-traded'}]};
- const archiveBeforeRollback=JSON.stringify(c.state.sets.SPY.rawVolumeArchive);
+ const legacySetBeforeRollback=c.state.sets.SPY;
+ const archiveBeforeRollback=JSON.stringify(legacySetBeforeRollback.rawVolumeArchive);
  await assert.rejects(c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
- assert.equal(c.state.sets.SPY, c.state.sets.SPY,'rollback retains the original dataset reference');
+ assert.equal(c.state.sets.SPY,legacySetBeforeRollback,'rollback retains the original dataset reference');
  assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),archiveBeforeRollback,
   'failed persistence cannot mutate nested raw-volume archive entries through a shallow copy');
  assert.equal(c.state.sets.SPY.rawVolumeArchive['2026-12-21'][0].value,777,
