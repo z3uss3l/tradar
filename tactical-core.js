@@ -91,14 +91,17 @@
     if(/etf[- ]?sparplan/.test(value)) return 0;
     return null;
   }
-  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=0,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false,instrumentType=null}){
+  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=DEFAULTS.fxBps,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false,instrumentType=null}){
     if(!finite(notionalEUR)||notionalEUR<=0) throw new RangeError("notionalEUR muss positiv sein.");
     if(!["buy","sell"].includes(side)) throw new TypeError("side muss buy oder sell sein.");
-    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||(venueFeeEUR!==null&&(!finite(venueFeeEUR)||venueFeeEUR<0))||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
+    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||(venueFeeEUR!==null&&(!finite(venueFeeEUR)||venueFeeEUR<0))||(fxBps!==null&&(!finite(fxBps)||fxBps<0))||!finite(otherBps)||otherBps<0)
       throw new RangeError("Kostenparameter sind ungültig.");
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
     if(!qm.realQuote) return {valid:false,reason:"Kostenberechnung benötigt einen ausdrücklich bestätigten echten Geld-/Briefkurs."};
+    if(qm.currency!=="EUR"&&fxBps===null)
+      return {valid:false,reason:"ING-Fremdwährungsumrechnung ist für "+qm.currency+" nicht konfiguriert; die Kostenberechnung wird fail-closed abgebrochen."};
+    const effectiveFxBps=fxBps===null?0:fxBps;
     if(!["single_order","etf_savings_plan"].includes(executionType))
       throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
     if(executionType==="etf_savings_plan"&&venueFeeEUR!==null&&venueFeeEUR!==0)
