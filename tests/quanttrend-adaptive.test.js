@@ -234,6 +234,7 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   const guard = new Function(adjustedVolumeGuardMatch[0] + ';return hasUnverifiedAdjustedYahooVolume;')();
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:1000}]}),true);
   assert.equal(guard({source:'Alpha Vantage',basis:'adjusted',bars:[{volume:1000}]}),true);
+  assert.equal(guard({source:'Twelve Data Basic',basis:'adjusted',bars:[{volume:1000}]}),true,'legacy Twelve Data adjusted history is excluded until replaced by an eligible source');
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
   assert.ok(html.includes("currentResult(asset){const r=state.results?.[asset],set=state.sets?.[asset];if(hasUnverifiedAdjustedYahooVolume(set))return null;"),
