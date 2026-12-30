@@ -2023,7 +2023,7 @@ function caseStudy(){
 }
 function initQuantAddons(){
  $('bridgeFetch').addEventListener('click',async()=>{
-  const output=$('bridgeStatus');let controller=null;
+  const output=$('bridgeStatus'),epoch=networkEpoch;let controller=null,tracked=null;
   try{
    if(busy||marketLoading||sourceLoading)throw Error('Laufende Berechnungen zuerst abschließen.');
    const port=Number($('bridgePort').value);
@@ -2032,18 +2032,20 @@ function initQuantAddons(){
    const url=new URL('http://127.0.0.1:'+port+'/bars');url.searchParams.set('provider',provider);url.searchParams.set('asset',state.asset);
    const symbol=$('symbol').value.trim();if(symbol)url.searchParams.set('symbol',symbol);
    url.searchParams.set('adjusted',$('bridgeAdjusted').checked?'1':'0');
-   controller=new AbortController();output.textContent='Echte Kursdaten werden über die lokale Bridge abgefragt …';$('bridgeFetch').disabled=true;
+   tracked=trackNetworkController(30000);controller=tracked.controller;output.textContent='Echte Kursdaten werden über die lokale Bridge abgefragt …';$('bridgeFetch').disabled=true;
    const response=await fetch(url,{signal:controller.signal,cache:'no-store',mode:'cors'});
+   if(epoch!==networkEpoch)throw Error('Bridge-Abruf abgebrochen.');
    const raw=await response.text();if(raw.length>18000000)throw Error('Bridge-Antwort zu groß.');
    let payload;try{payload=JSON.parse(raw);}catch{throw Error('Keine gültige JSON-Antwort der Bridge.');}
    if(!response.ok||payload.error)throw Error(payload.error||'HTTP '+response.status);if(payload.cache?.status==='stale')throw Error('Bridge-Cache ist veraltet ('+Math.round(Number(payload.cache.age_seconds||0)/60)+' Minuten): '+(payload.cache.stale_reason||'Anbieter nicht verfügbar')+'. Veraltete Daten werden nicht übernommen.');
+   if(epoch!==networkEpoch)throw Error('Bridge-Abruf abgebrochen.');
    if(!Array.isArray(payload.bars)||!payload.bars.length||payload.asset!==state.asset||!['raw','unknown','adjusted'].includes(payload.basis))throw Error('Ungültige oder unpassende Bridge-Daten.');
    const asset=state.asset;await install(payload.bars,'Local Bridge '+payload.source,payload.basis,false,asset,payload.timezone||marketTimezoneForAsset(asset));
    const flags=Array.isArray(payload.flags)?payload.flags:[];
    output.textContent=`Erfolg: ${payload.bars.length} echte Bars · ${payload.source} · ${payload.basis} · Cache ${payload.cache?.status||'unbekannt'}. Anbieter-Warnungen: ${flags.length}. SHA-256 aus der Bridge: ${payload.sha256||'nicht angegeben'}. Auffälligkeiten: ${flags.slice(0,10).map(x=>x.date+' '+x.type).join('; ')||'keine gemeldet'}. Neue Prognose erfordert Training.`;
    caseStudy();
   }catch(e){output.textContent='Bridge-Abruf nicht erfolgreich. Daten unverändert: '+e.message;log('warn','Bridge: '+e.message);}
-  finally{$('bridgeFetch').disabled=false;}
+  finally{tracked?.release();$('bridgeFetch').disabled=false;}
  });
  $('portfolioRefresh').onclick=renderPortfolio;
  $('portfolioExport').onclick=()=>{if(portfolioReport)download('QuantTrend-MultiAsset-Portfolio-12.5.48.json',JSON.stringify(portfolioReport,null,2));};
@@ -3131,7 +3133,7 @@ async function rssCategoryFallback(key,asset,attempts){
  Object.assign(state.sources[sourceSlot(key,asset)],{lastSuccess,at:lastSuccess,attempts,error:attempts.join(' | ')});log('warn',CATS[key][0]+': datierte RSS-Meldungen als Ausweichquelle.');await save();return true;
 }
 async function diagnoseEventRelay(){
- const output=$('relayReport'),button=$('relayProbeBtn');output.classList.remove('hidden');
+ const output=$('relayReport'),button=$('relayProbeBtn'),epoch=networkEpoch;output.classList.remove('hidden');
  if(!['https:','http:'].includes(location.protocol)){output.textContent='Kein HTTP-Hosting: Relay-Diagnose nur auf der bereitgestellten Domain möglich.';return;}
  const relay=new URL('relay.php',location.href);const tests=[
  {name:'ARD RSS',url:'https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml',xml:true},
@@ -3140,14 +3142,16 @@ async function diagnoseEventRelay(){
  button.disabled=true;const lines=[];output.textContent='Relay wird mit zwei echten RSS-Anfragen geprüft …';
  try{
  for(const test of tests){
+   if(epoch!==networkEpoch)break;
    const url=new URL(relay.href);url.searchParams.set('url',test.url);
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000),started=performance.now();
+   const tracked=trackNetworkController(30000),controller=tracked.controller,started=performance.now();
    try{const response=await fetch(url.href,{cache:'no-store',credentials:'omit',signal:controller.signal});
+    if(epoch!==networkEpoch)break;
     const body=(await response.text()).slice(0,220000);const elapsed=Math.round(performance.now()-started);
     const isXml=/^\s*(?:<\?xml[^>]*>\s*)?<(rss|feed)\b/i.test(body);
     let details='';if(!response.ok){try{const j=JSON.parse(body);details=String(j.error||j.message||'').slice(0,160)}catch{details=body.replace(/<[^>]*>/g,' ').slice(0,100)}}
     lines.push(test.name+': HTTP '+response.status+' · '+elapsed+' ms · '+(response.ok&&isXml?'gültiges RSS/Atom':response.ok?'unerwartetes Antwortformat':'Fehler')+(details?' · '+details:''));
-   }catch(e){lines.push(test.name+': '+(e.name==='AbortError'?'Zeitlimit 30 s':cleanError(e)))}finally{clearTimeout(timer)}
+   }catch(e){if(epoch!==networkEpoch)break;lines.push(test.name+': '+(e.name==='AbortError'?'Zeitlimit 30 s':cleanError(e)))}finally{tracked.release()}
  }
  const until=Math.max(circuit.get('api.gdeltproject.org')?.until||0,gdeltStored('until'));
  lines.push('GDELT: '+(until>Date.now()?'Abrufsperre bis '+new Date(until).toLocaleTimeString('de-DE'):'keine lokale Sperre')+'. Keine neue GDELT-Anfrage durch die Diagnose.');
@@ -3234,9 +3238,9 @@ async function readBoundedResponseText(response,maxBytes=20*1024*1024){
         parts.push(decoder.decode());return parts.join('');
     }finally{try{reader.releaseLock()}catch{}}
 }
-async function eventApi(action,payload){
+async function eventApi(action,payload,epoch=networkEpoch){
     if(!['https:','http:'].includes(location.protocol))throw Error('Die Event-API benötigt PHP-Hosting. Offline bleibt das gespeicherte Archiv verfügbar.');
-    const epoch=networkEpoch,tracked=trackNetworkController(30000),abort=tracked.controller;
+    const tracked=trackNetworkController(30000),abort=tracked.controller;
     try{
         if(epoch!==networkEpoch)throw Object.assign(Error('Event-API-Abruf abgebrochen.'),{code:'CANCEL'});
         const res=await fetch(new URL('events.php?action='+encodeURIComponent(action),location.href),{
@@ -3276,7 +3280,7 @@ async function eventMatrixRun(){
         // Matrices are deliberately bounded per request by the PHP API; process every row in chunks.
         const counts=Object.fromEntries(symbols.map(a=>[a,{relevant:0,abstain:0,filtered:0,duplicate:0,examples:[]}]));
         for(let i=0;i<items.length;i+=100){
-            const data=await eventApi('matrix',{assets:symbols,items:items.slice(i,i+100),as_of_publication:true});
+            const data=await eventApi('matrix',{assets:symbols,items:items.slice(i,i+100),as_of_publication:true},epoch);
             if(epoch!==networkEpoch||asset!==state.asset)throw Error('Asset oder Netzwerkstand geändert. Matrix erneut auswerten.');
             for(const [symbol,result] of Object.entries(data.assets)){
                 for(const row of result.decisions){
