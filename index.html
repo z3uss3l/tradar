@@ -2332,6 +2332,23 @@ function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
  }
  return normalized;
 }
+function mergeRawVolumeArchives(existing,incoming,existingSource='legacy-unknown',incomingSource='legacy-unknown'){
+ const left=validateRawVolumeArchive(existing,existingSource),right=validateRawVolumeArchive(incoming,incomingSource);
+ const merged=Object.fromEntries(Object.entries(left).map(([date,entries])=>[date,entries.map(entry=>({...entry}))]));
+ for(const [date,entries] of Object.entries(right)){
+  const target=merged[date]||[];
+  for(const entry of entries){
+   const index=target.findIndex(item=>item.source===entry.source);
+   if(index>=0)target[index]={...entry};
+   else{
+    if(target.length>=8)throw Error('Rohvolumenarchiv überschreitet acht Quellen für '+date+'.');
+    target.push({...entry});
+   }
+  }
+  merged[date]=target;
+ }
+ return merged;
+}
 async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  const candidate=backup?.sets?.[asset];if(!candidate||!Array.isArray(candidate.bars))return false;
  // Never let a delayed backup/checkpoint overwrite a live dataset or race with training.
@@ -2347,9 +2364,29 @@ async function mergeHistoricalAssetFromBackup(backup,asset,sourceLabel){
  const candidateLast=validated.bars.at(-1)?.date,currentLast=current?.bars?.at(-1)?.date;
  // Bar count is not freshness: only accept a backup whose final trading date is strictly newer.
  if(currentLast&&(!candidateLast||candidateLast<=currentLast)){log('info','Backup '+asset+' nicht übernommen: Enddatum '+candidateLast+' ist nicht neuer als der aktuelle Datenstand '+currentLast+' ('+existing+' Bars).');return false;}
- const next={...candidate,bars:validated.bars,timezone,fingerprint:await hashData(validated.bars)};
- if(candidate.rawVolumeArchive!==undefined){next.rawVolumeArchive=validateRawVolumeArchive(candidate.rawVolumeArchive,candidate.source);next.rawVolumeArchiveBasis='source-qualified';}
- next.source=String(candidate.source||sourceLabel||'Wiederhergestellte Sicherung');next.basis=['adjusted','raw','unknown'].includes(candidate.basis)?candidate.basis:'unknown';
+ const nextSource=String(candidate.source||sourceLabel||'Wiederhergestellte Sicherung');
+ const nextBasis=['adjusted','raw','unknown'].includes(candidate.basis)?candidate.basis:'unknown';
+ const incomingArchive=validateRawVolumeArchive(candidate.rawVolumeArchive,candidate.source);
+ let nextBars=validated.bars;
+ if(nextBasis==='adjusted'){
+  for(const row of candidate.bars){
+   const archivedValue=row?.rawVolume??row?.raw_volume??row?.volume;
+   if(archivedValue===null||archivedValue===undefined||(typeof archivedValue==='string'&&archivedValue.trim()===''))continue;
+   if(typeof archivedValue==='boolean')throw Error('Backup enthält boolesches Rohvolumen am '+String(row?.date||'unbekannt')+'.');
+   const value=Number(archivedValue);
+   if(!Number.isFinite(value)||value<0)throw Error('Backup enthält ungültiges Rohvolumen am '+String(row?.date||'unbekannt')+'.');
+   const date=String(row?.date||''),source=nextSource,basis=/(?:yahoo|alpha)/i.test(source)?'as-traded':'unverified';
+   const entries=incomingArchive[date]||[],index=entries.findIndex(item=>item.source===source),entry={value,source,basis};
+   if(index>=0)entries[index]=entry;
+   else{if(entries.length>=8)throw Error('Backup-Rohvolumenarchiv überschreitet acht Quellen am '+date+'.');entries.push(entry);}
+   incomingArchive[date]=entries;
+  }
+  nextBars=validated.bars.map(bar=>({...bar,volume:null}));
+ }
+ const rawVolumeArchive=mergeRawVolumeArchives(current?.rawVolumeArchive,incomingArchive,current?.source,nextSource);
+ const next={...candidate,bars:nextBars,timezone,fingerprint:await hashData(nextBars),source:nextSource,basis:nextBasis};
+ if(Object.keys(rawVolumeArchive).length){next.rawVolumeArchive=rawVolumeArchive;next.rawVolumeArchiveBasis='source-qualified';}
+ else{delete next.rawVolumeArchive;delete next.rawVolumeArchiveBasis;}
  const previous={sets:state.sets,results:state.results,parents:state.parents};
  const nextSets={...(state.sets||{}),[asset]:next},nextResults={...(state.results||{})},nextParents={...(state.parents||{})};
  const old=nextResults[asset];if(old&&(old.fingerprint!==next.fingerprint||(old.source!==undefined&&old.source!==next.source)||(old.basis!==undefined&&old.basis!==next.basis))){delete nextResults[asset];delete nextParents[asset];}
