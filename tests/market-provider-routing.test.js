@@ -249,6 +249,9 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  assert.match(hints,/Non-Display-Nutzung/,'German ETF explains the Basic license restriction');
  assert.match(hints,/XETRA/,'German ETF also identifies the exchange coverage restriction');
  assert.doesNotMatch(hints,/API-Key fehlt/,'A missing-key warning must not suggest that adding a Basic key enables XETRA');
+ elements.fallbacks.checked=false;
+ assert.match(context.hints().join(' '),/Aktivieren Sie Alternativen/,'Explicit Alpha/Twelve selection explains that keyless fallbacks require the alternatives toggle');
+ elements.fallbacks.checked=true;
  elements.provider.value='alpha';
  assert.match(context.hints().join(' '),/100 Tagesbars/,'Alpha Vantage selection explains why Free compact history is insufficient for training');
  elements.provider.value='auto';
