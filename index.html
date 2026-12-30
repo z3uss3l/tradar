@@ -1703,7 +1703,7 @@ function validJournalInputs(p) {
         && validP(p.p) && Array.isArray(p.models) && p.models.length === NAMES.length && p.models.every(validP);
 }
 function journalVolumeBasisEligible(p){
- if(!p)return false;
+ if(!p||isDisallowedLegacyProviderSource({source:p.source}))return false;
  if(p.volumeBasis==='source-native'||p.volumeBasis==='not-provided')return true;
  if(p.volumeBasis==='unverified'||p.volumeBasis!==undefined)return false;
  return !(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||'')));
