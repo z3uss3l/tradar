@@ -1413,18 +1413,25 @@ function syncCredentials(){
  if(token.length<32)throw Error('Sync-Token muss mindestens 32 Zeichen enthalten.');
  return {username,token};
 }
-async function syncServerRequest(method,body){
- const {username,token}=syncCredentials();
- const response=await fetch('state-sync.php',{method,cache:'no-store',credentials:'omit',headers:{'Authorization':'Bearer '+token,'X-QuantTrend-User':username,'Accept':'application/json','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
- let data;try{data=await response.json();}catch{throw Error('Serverantwort ist kein gültiges JSON.');}
- if(!response.ok)throw Object.assign(new Error(data.error||('Server-Sync fehlgeschlagen (HTTP '+response.status+').')),{status:response.status,data});
- return data;
+async function syncServerRequest(method,body,epoch=networkEpoch){
+ if(epoch!==networkEpoch)throw Object.assign(Error('Server-Sync abgebrochen.'),{code:'CANCEL'});
+ const {username,token}=syncCredentials(),tracked=trackNetworkController(30000);
+ try{
+  const response=await fetch('state-sync.php',{method,cache:'no-store',credentials:'omit',signal:tracked.controller.signal,headers:{'Authorization':'Bearer '+token,'X-QuantTrend-User':username,'Accept':'application/json','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+  if(epoch!==networkEpoch)throw Object.assign(Error('Server-Sync abgebrochen.'),{code:'CANCEL'});
+  let data;try{data=await response.json();}catch{throw Error('Serverantwort ist kein gültiges JSON.');}
+  if(epoch!==networkEpoch)throw Object.assign(Error('Server-Sync abgebrochen.'),{code:'CANCEL'});
+  if(!response.ok)throw Object.assign(new Error(data.error||('Server-Sync fehlgeschlagen (HTTP '+response.status+').')),{status:response.status,data});
+  return data;
+ }finally{tracked.release();}
 }
 async function syncFromServer(){
  if(syncBusy)throw Error('Ein Sync-Vorgang läuft bereits.');
+ const epoch=networkEpoch;
  syncBusy=true;$('syncStatus').textContent='Serverstand wird gelesen …';
  try{
-  const data=await syncServerRequest('GET');
+  const data=await syncServerRequest('GET',undefined,epoch);
+  if(epoch!==networkEpoch)return false;
   if(!data.ok)throw Error(data.error||'Server-Sync fehlgeschlagen.');
   syncServerRevision=Number(data.revision)||0;
   if(!data.exists){$('syncStatus').textContent='Serverkonto ist erreichbar, enthält aber noch keinen gespeicherten Stand (Revision 0).';return false;}
@@ -1442,13 +1449,15 @@ async function syncFromServer(){
 async function syncToServer(){
  if(!SECURE_SYNC_ORIGIN)throw Error('Private Server-Synchronisierung ist nur über HTTPS oder Loopback erlaubt.');
  if(syncBusy)throw Error('Ein Sync-Vorgang läuft bereits.');
+ const epoch=networkEpoch;
  syncBusy=true;$('syncStatus').textContent='Lokaler Stand wird gesichert …';
  try{
   await save();
+  if(epoch!==networkEpoch)throw Object.assign(Error('Server-Sync abgebrochen.'),{code:'CANCEL'});
   const syncState=structuredClone(state);if(syncState.settings){delete syncState.settings.alphaKey;delete syncState.settings.twelveKey;}const payload=JSON.stringify(syncState),bytes=new TextEncoder().encode(payload).byteLength;
   if(bytes>32*1024*1024)throw Error('Lokaler Zustand überschreitet das Server-Sync-Limit von 32 MiB.');
   const digest=await checkpointDigest(payload);
-  const data=await syncServerRequest('PUT',{schema:STORAGE_SCHEMA,expectedRevision:syncServerRevision,payload,digest});
+  const data=await syncServerRequest('PUT',{schema:STORAGE_SCHEMA,expectedRevision:syncServerRevision,payload,digest},epoch);
   if(!data.ok)throw Error(data.error||'Server-Sync fehlgeschlagen.');
   syncServerRevision=Number(data.revision)||syncServerRevision+1;
   $('syncStatus').textContent='Serverrevision '+syncServerRevision+' · JSON-Datei atomar gespeichert und SHA-256-verifiziert.';
@@ -2365,6 +2374,13 @@ async function boot(){await storageInit();migrateV10();for(const [asset,r] of Ob
 // QuantTrend 9.1: transport, validated provider adapters, retained source snapshots.
 let marketLoading=false,sourceLoading=false,networkEpoch=0,gdeltQueue=Promise.resolve();
 const networkControllers=new Set(),circuit=new Map();
+function trackNetworkController(timeoutMs=30000){
+ const controller=new AbortController();
+ networkControllers.add(controller);
+ const timer=Number.isFinite(timeoutMs)&&timeoutMs>0?setTimeout(()=>controller.abort('timeout'),timeoutMs):null;
+ let released=false;
+ return {controller,release(){if(released)return;released=true;if(timer!==null)clearTimeout(timer);networkControllers.delete(controller);}};
+}
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function cleanError(e){let m=String(e?.message||e||'Unbekannter Fehler');for(const id of ['apiKey','alphaKey','twelveKey','finnKey']){let v=$(id)?.value.trim();if(v)m=m.split(v).join('[Schlüssel entfernt]')}return m.replace(/([?&](?:apikey|api_key|token)=)[^&\s]+/gi,'$1[entfernt]').slice(0,400)}
 function fault(code,msg){return Object.assign(new Error(msg),{code})}
@@ -2946,13 +2962,15 @@ async function syncEventsServer(asset=state.asset){
     try{
         await Promise.all(Array.from({length:Math.min(3,chunks.length)},async()=>{
             while(next<chunks.length){
-                const index=next++,part=chunks[index],abort=new AbortController(),timer=setTimeout(()=>abort.abort(),25000);
+                const index=next++,part=chunks[index],tracked=trackNetworkController(25000),abort=tracked.controller;
                 try{
+                    if(epoch!==networkEpoch)throw Error('Ereignisabruf abgebrochen.');
                     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:abort.signal,body:JSON.stringify({asset,items:part.map(x=>({title:x.title,date:x.date,url:x.url,key:x.key,first_seen_at:firstSeenByStory.get(JSON.stringify([x.title,x.url]))||new Date().toISOString()}))})});
                     const data=JSON.parse(await readBoundedResponseText(response));
+                    if(epoch!==networkEpoch)throw Error('Ereignisabruf abgebrochen.');
                     if(!response.ok||!data.ok||!Array.isArray(data.analyses)||data.analyses.length!==part.length)throw Error(data.error||'Ungültige Ereignisantwort (HTTP '+response.status+').');
                     processed[index]=data;
-                }finally{clearTimeout(timer)}
+                }finally{tracked.release()}
             }
         }));
         if(epoch!==networkEpoch||asset!==state.asset)return false;
@@ -3218,16 +3236,19 @@ async function readBoundedResponseText(response,maxBytes=20*1024*1024){
 }
 async function eventApi(action,payload){
     if(!['https:','http:'].includes(location.protocol))throw Error('Die Event-API benötigt PHP-Hosting. Offline bleibt das gespeicherte Archiv verfügbar.');
-    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
+    const epoch=networkEpoch,tracked=trackNetworkController(30000),abort=tracked.controller;
     try{
+        if(epoch!==networkEpoch)throw Object.assign(Error('Event-API-Abruf abgebrochen.'),{code:'CANCEL'});
         const res=await fetch(new URL('events.php?action='+encodeURIComponent(action),location.href),{
             method:payload===undefined?'GET':'POST',headers:payload===undefined?{}:{'Content-Type':'application/json'},
             body:payload===undefined?undefined:JSON.stringify(payload),signal:abort.signal,
             credentials:'same-origin',cache:'no-store'});
+        if(epoch!==networkEpoch)throw Object.assign(Error('Event-API-Abruf abgebrochen.'),{code:'CANCEL'});
         let data;try{data=JSON.parse(await readBoundedResponseText(res))}catch(error){throw Error('events.php liefert keine gültige bzw. vollständig begrenzte JSON-Antwort (HTTP '+res.status+'): '+cleanError(error));}
+        if(epoch!==networkEpoch)throw Object.assign(Error('Event-API-Abruf abgebrochen.'),{code:'CANCEL'});
         if(!res.ok||!data.ok)throw Error(data.error||'Event-API HTTP '+res.status);
         return data;
-    }finally{clearTimeout(timer)}
+    }finally{tracked.release()}
 }
 async function eventCatalogProbe(){
     const target=$('eventEngineHealth');target.textContent='Katalog und Serververbindung werden geprüft …';
