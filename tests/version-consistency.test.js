@@ -5,6 +5,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const version=read('VERSION').trim();
+test('npm package and lockfile versions match the application release',()=>{
+ const packageJson=JSON.parse(read('package.json'));
+ const packageLock=JSON.parse(read('package-lock.json'));
+ assert.equal(packageJson.version,version,'test runtime package version follows the current app release');
+ assert.equal(packageLock.version,version,'npm lockfile root version follows the current app release');
+ assert.equal(packageLock.packages[''].version,version,'npm lockfile root package metadata matches package.json');
+});
 
 test('VERSION matches app and documentation',()=>{
  assert.match(version,/^\d+\.\d+\.\d+$/);

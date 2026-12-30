@@ -3,9 +3,9 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const T=require('../tactical-core.js');
 const now=Date.parse('2026-12-25T10:00:00Z');
-const quote=(bid=99.9,ask=100.1)=>({bid,ask,timestamp:now,source:'test-feed',venue:'LSX',currency:'EUR',realQuote:true});
+const quote=(bid=99.9,ask=100.1)=>({bid,ask,timestamp:now,source:'test-feed',venue:'ING-Direkthandel',currency:'EUR',realQuote:true});
 const bars=(n=140)=>Array.from({length:n},(_,i)=>({timestamp:now-(n-i)*86400000,close:100+i*.01}));
-const instrument={id:'US0378331005',name:'Test AG',isin:'US0378331005',type:'equity',currency:'EUR',venue:'LSX'};
+const instrument={id:'US0378331005',name:'Test AG',isin:'US0378331005',type:'equity',currency:'EUR',venue:'ING-Direkthandel'};
 test('Instrumentenregister validiert ISIN, Typ und Anleihe-Metadaten',()=>{
  assert.equal(T.validateInstrument(instrument).valid,true);
  assert.equal(T.validateInstrument({...instrument,isin:'broken'}).valid,false);
@@ -22,14 +22,42 @@ test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halb
  assert.ok(Math.abs(c.totalEUR-6.65)<1e-10);
  const capped=T.orderCost({notionalEUR:50000,side:'sell',quote:quote()});
  assert.equal(capped.orderFeeEUR,69.90);
- const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:quote(),venueFeeEUR:2.90});
+ const xetraQuote={...quote(),venue:'Xetra'};
+ const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:xetraQuote});
+ assert.equal(xetra.venueFeeEUR,2.90);
  assert.ok(Math.abs(xetra.totalEUR-9.55)<1e-10);
+ const other=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Stuttgart'}});
+ assert.equal(other.venueFeeEUR,1.90);
+ const foreign=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada'}});
+ assert.equal(foreign.venueFeeEUR,14.90);
+ const foreignNoFx=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada',currency:'USD'}});
+ assert.equal(foreignNoFx.valid,false,'foreign-currency orders require an explicit FX conversion assumption');
+ const foreignZeroFx=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada',currency:'USD'},fxBps:0});
+ assert.equal(foreignZeroFx.valid,false,'ING foreign exchange markup must not be silently omitted');
+ assert.match(foreignZeroFx.reason,/mindestens 25 bp/);
+ assert.match(foreignNoFx.reason,/Fremdwährungsumrechnung/);
+ const foreignWithFx=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada',currency:'USD'},fxBps:25});
+ assert.equal(foreignWithFx.fxCostEUR,1.25);
+ const foreignAboveMinimum=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada',currency:'USD'},fxBps:30});
+ assert.equal(foreignAboveMinimum.fxCostEUR,1.50);
+ const fakeSavingsVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'ETF-Sparplan'}});
+ assert.equal(fakeSavingsVenue.valid,false,'a savings-plan label must not make a normal single order free of venue charges');
+ const unknownVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Unbekannter Handelsplatz'}});
+ assert.equal(unknownVenue.valid,false);
+ const munich=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'München'}});
+ assert.equal(munich.valid,false,'Munich brokerage cannot be approximated with the flat 1.90 EUR venue fee');
+ assert.match(unknownVenue.reason,/nicht verifiziert/);
+ const mismatchedFee=T.orderCost({notionalEUR:500,side:'buy',quote:xetraQuote,venueFeeEUR:0});
+ assert.equal(mismatchedFee.valid,false);
+ assert.match(mismatchedFee.reason,/widerspricht/);
 });
 test('ING-ETF-Sparplankäufe sind nur bei bestätigter Sparplanfähigkeit provisionsfrei',()=>{
  const plan=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity_fund'});
  assert.equal(plan.valid,true);
  assert.equal(plan.orderFeeEUR,0);
  assert.equal(plan.venueFeeEUR,0);
+ const inconsistent=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),venueFeeEUR:2.90,executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity_fund'});
+ assert.equal(inconsistent.valid,false,'a savings-plan order must not carry a conflicting venue fee');
  assert.ok(Math.abs(plan.totalEUR-.3)<1e-10);
  const unknown=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',instrumentType:'equity_fund'});
  assert.equal(unknown.valid,false);
@@ -120,7 +148,7 @@ test('ISIN-Prüfziffer und vollständige Quote-Metadaten werden validiert',()=>{
 });
 test('Instrumentenwährung und Handelsplatz müssen exakt zur Quote passen',()=>{
  const q=quote();
- const good=T.assessDataQuality({bars:bars(),quote:q,now,instrument:{...instrument,isin:'US0378331005',currency:'EUR',venue:'LSX'},instrumentType:'equity'});
+ const good=T.assessDataQuality({bars:bars(),quote:q,now,instrument:{...instrument,isin:'US0378331005',currency:'EUR',venue:'ING-Direkthandel'},instrumentType:'equity'});
  assert.equal(good.eligible,true);
  const wrongCurrency=T.assessDataQuality({bars:bars(),quote:{...q,currency:'USD'},now,instrument:{...instrument,isin:'US0378331005',currency:'EUR',venue:'LSX'},instrumentType:'equity'});
  assert.ok(wrongCurrency.reasons.some(x=>x.includes('Quote-Währung')));
@@ -161,4 +189,26 @@ test('Opportunity-Scoring ohne Instrumentenidentität wird fail-closed gesperrt'
  const result=T.scoreOpportunity(input);
  assert.equal(result.eligible,false);
  assert.ok(result.vetoReasons.some(reason=>reason.includes('Instrumentenidentität fehlt')));
+});
+
+test('Abgeleitete Kosten und Nettovorteile sperren numerischen Overflow fail-closed',()=>{
+ const huge=T.orderCost({notionalEUR:1e308,side:'buy',quote:quote(),fxBps:1e308});
+ assert.equal(huge.valid,false);
+ assert.match(huge.reason,/nicht-endliche Werte/);
+ const advantage=T.calculateNetAdvantage({grossExpectedReturnPct:1e308,capitalEUR:300});
+ assert.equal(advantage.valid,false);
+ assert.match(advantage.reason,/nicht-endliche Werte/);
+ const comparison=T.compareHoldVsSwitch({
+  currentExpectedReturnPct:-1e308,candidateExpectedReturnPct:1e308,
+  capitalEUR:300,switchCostEUR:0
+ });
+ assert.equal(comparison.valid,false);
+ assert.match(comparison.reason,/nicht-endliche Werte/);
+ const extremeQuote=quote(Number.MIN_VALUE,1e308);
+ const switching=T.switchCost({
+  sellNotionalEUR:1e308,buyNotionalEUR:1e308,
+  fromQuote:extremeQuote,toQuote:extremeQuote
+ });
+ assert.equal(switching.valid,false);
+ assert.match(switching.reason,/numerisch nicht endlich/);
 });

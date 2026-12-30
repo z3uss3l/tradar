@@ -9,7 +9,7 @@ $otherToken = str_repeat('U',48);
 putenv('QUANTTREND_SYNC_USERS='.json_encode(['default'=>hash('sha256',$token),'other'=>hash('sha256',$otherToken)]));
 putenv('QUANTTREND_SYNC_DIR='.$private.'/private');
 $log = $private.'/server.log';
-function start_test_server(string $root,string $log): array {
+function start_test_server(string $root,string $log,bool $useRenderExternalUrl=false): array {
     $socket = stream_socket_server('tcp://127.0.0.1:0',$errno,$errstr);
     if (!$socket) throw new RuntimeException('Cannot allocate test port: '.$errstr);
     $address = stream_socket_get_name($socket,false);
@@ -17,7 +17,13 @@ function start_test_server(string $root,string $log): array {
     fclose($socket);
     $command = escapeshellarg(PHP_BINARY).' -S 127.0.0.1:'.$port.' -t '.escapeshellarg($root);
     $descriptors = [0=>['pipe','r'],1=>['file',$log,'a'],2=>['file',$log,'a']];
+    $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
+    if ($useRenderExternalUrl) putenv('RENDER_EXTERNAL_URL=https://127.0.0.1:'.$port);
     $process = proc_open($command,$descriptors,$pipes,$root);
+    if ($useRenderExternalUrl) {
+        if ($previousRenderUrl === false) putenv('RENDER_EXTERNAL_URL');
+        else putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
+    }
     if (!is_resource($process)) throw new RuntimeException('Could not start PHP test server.');
     $url = 'http://127.0.0.1:'.$port.'/state-sync.php';
     $ready=false;
@@ -29,7 +35,9 @@ function stop_test_server(&$process): void {
     if (is_resource($process)) { proc_terminate($process); proc_close($process); }
     $process = null;
 }
-putenv('QT_TRUSTED_PROXY_CIDRS');
+$previousPublicOrigins=getenv('QT_PUBLIC_ORIGINS');
+$previousRenderExternalUrl=getenv('RENDER_EXTERNAL_URL');
+putenv('QT_TRUSTED_PROXY_CIDRS');putenv('QT_PUBLIC_ORIGINS');putenv('RENDER_EXTERNAL_URL');
 [$process,$url] = start_test_server($root,$log);
 function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null,?string $forwardedProto=null,?string $forwardedPort=null): array {
     $headers = ['Authorization: Bearer '.$token,'X-QuantTrend-User: '.$user,'Accept: application/json','Content-Type: application/json'];
@@ -75,6 +83,20 @@ try {
     $port=(string)parse_url($url,PHP_URL_PORT);
     [$status,$proxied]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$port,'https',$port);
     check($status===200 && ($proxied['exists']??null)===true,'explicitly trusted reverse-proxy HTTPS scheme and external port are honored for same-origin sync');
+    [$status,$multiHop]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:443','http,https','8080,443');
+    check($status===200 && ($multiHop['exists']??null)===true,
+        'trusted proxy chains use the rightmost appended scheme and matching rightmost external port');
+    stop_test_server($process);
+    putenv('QT_TRUSTED_PROXY_CIDRS');
+    putenv('QT_PUBLIC_ORIGINS');
+    [$process,$url]=start_test_server($root,$log,true);
+    $publicPort=(string)parse_url($url,PHP_URL_PORT);
+    [$status,$renderAllowed]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$publicPort,'http','80');
+    check($status===200 && ($renderAllowed['exists']??null)===true,
+        'Render external URL allowlist validates the public HTTPS origin without trusting unverified proxy IPs');
+    [$status]=request_api($url,'GET','default',$token,null,'https://attacker.example');
+    check($status===403,'Render public-origin allowlist rejects unrelated browser origins');
+
 
     [$status]=request_api($url,'PUT','default',$token,['schema'=>9,'expectedRevision'=>1,'payload'=>$payload,'digest'=>str_repeat('0',64)]);
     check($status===400,'tampered payload digest is rejected');
@@ -107,4 +129,7 @@ try {
     foreach($iterator as $item){$item->isDir()?rmdir($item->getPathname()):unlink($item->getPathname());}
     rmdir($private);
     putenv('QUANTTREND_SYNC_USERS');putenv('QUANTTREND_SYNC_DIR');
+    if($previousPublicOrigins===false)putenv('QT_PUBLIC_ORIGINS');else putenv('QT_PUBLIC_ORIGINS='.$previousPublicOrigins);
+    if($previousRenderExternalUrl===false)putenv('RENDER_EXTERNAL_URL');else putenv('RENDER_EXTERNAL_URL='.$previousRenderExternalUrl);
+    putenv('QT_TRUSTED_PROXY_CIDRS');
 }

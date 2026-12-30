@@ -13,6 +13,8 @@ const E = new Function(engine + ';return {RESULT_VERSION,run,dataset,metrics,bac
 const portfolioMatch = html.match(/function renderPortfolio\(\)\{([\s\S]*?)\n\}\nfunction renderContinuousSignal/);
 assert.ok(portfolioMatch, 'portfolio renderer must exist');
 const portfolioRenderer = portfolioMatch[0].replace(/\nfunction renderContinuousSignal[\s\S]*$/, '');
+const adjustedVolumeGuardMatch = html.match(/function hasUnverifiedAdjustedYahooVolume\(set\)\{[\s\S]*?\n\}/);
+assert.ok(adjustedVolumeGuardMatch, 'adjusted Yahoo/Alpha volume integrity guard must exist');
 
 function fixture() {
   const count = 320;
@@ -228,6 +230,14 @@ test('equal-risk-contribution converges for 2, 8 and 12 assets', () => {
   }
 });
 
+test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bars', () => {
+  const guard = new Function(adjustedVolumeGuardMatch[0] + ';return hasUnverifiedAdjustedYahooVolume;')();
+  assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:1000}]}),true);
+  assert.equal(guard({source:'Alpha Vantage',basis:'adjusted',bars:[{volume:1000}]}),true);
+  assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
+  assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
+});
+
 test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM arm', () => {
   const assets = ['A', 'B', 'C'];
   const sets = {};
@@ -272,7 +282,7 @@ test('multi-asset portfolio renderer reports shrinkage ERC beside the legacy IDM
   const esc = value => String(value);
   const pct = value => Number.isFinite(value) ? (value * 100).toFixed(2) + ' %' : '—';
   const fmt = value => Number.isFinite(value) ? value.toFixed(5) : '—';
-  const code = 'let portfolioReport=null;\n' + portfolioRenderer +
+  const code = 'let portfolioReport=null;\n' + adjustedVolumeGuardMatch[0] + '\n' + portfolioRenderer +
     '\nrenderPortfolio();return {portfolioReport,summary:elements.portfolioSummary.textContent,rows:elements.portfolioRows.innerHTML};';
   const output = new Function('state', '$', 'ASSETS', 'backtestSettings', 'result', 'E', 'esc', 'pct', 'fmt', 'elements', code)(
     state, $, ASSETS, backtestSettings, result, portfolioEngine, esc, pct, fmt, elements

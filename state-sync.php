@@ -119,7 +119,7 @@ function qt_sync_trusts_forwarded_headers(): bool {
         }
         [$network, $prefix] = explode('/', $cidr, 2);
         $packed = @inet_pton($network);
-        if ($packed === false || !ctype_digit($prefix) || (int)$prefix > strlen($packed) * 8) {
+        if ($packed === false || !ctype_digit($prefix) || (int)$prefix < 1 || (int)$prefix > strlen($packed) * 8) {
             qt_reply(503, ['ok'=>false,'error'=>'Trusted-Proxy-CIDR ungültig.']);
         }
         if (qt_sync_ip_in_cidr($remote, $cidr)) $trusted = true;
@@ -128,16 +128,19 @@ function qt_sync_trusts_forwarded_headers(): bool {
 }
 function qt_request_scheme(): string {
     if (qt_sync_trusts_forwarded_headers()) {
-        $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+        $values = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $forwarded = trim((string)end($values));
         if (in_array(strtolower($forwarded), ['http','https'], true)) return strtolower($forwarded);
     }
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 }
 function qt_request_port(string $scheme): int {
     if (qt_sync_trusts_forwarded_headers()) {
-        $forwarded = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]);
+        $protoValues = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $forwarded = trim((string)end($protoValues));
         if (in_array(strtolower($forwarded), ['http','https'], true)) {
-            $external = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''))[0]);
+            $ports = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PORT'] ?? ''));
+            $external = trim((string)end($ports));
             if (ctype_digit($external) && (int)$external >= 1 && (int)$external <= 65535) return (int)$external;
             return $scheme === 'https' ? 443 : 80;
         }
@@ -145,19 +148,73 @@ function qt_request_port(string $scheme): int {
     $host = parse_url('http://'.(string)($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_PORT);
     return is_int($host) ? $host : (int)($_SERVER['SERVER_PORT'] ?? ($scheme === 'https' ? 443 : 80));
 }
+/**
+ * Explicit public origins avoid trusting proxy headers when TLS terminates
+ * before the PHP container. Render's documented external URL is auto-allowed.
+ */
+function qt_public_origins(): array {
+    $values = [];
+    $configured = getenv('QT_PUBLIC_ORIGINS');
+    if ($configured !== false && trim($configured) !== '') {
+        $parts = preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($parts) || !$parts) qt_reply(503, ['ok'=>false,'error'=>'Öffentliche Origin-Allowlist ungültig.']);
+        $values = array_merge($values, $parts);
+    }
+    $renderUrl = getenv('RENDER_EXTERNAL_URL');
+    if ($renderUrl !== false && trim($renderUrl) !== '') $values[] = trim($renderUrl);
+    $origins = [];
+    foreach ($values as $value) {
+        $parts = parse_url(trim((string)$value));
+        $scheme = strtolower((string)($parts['scheme'] ?? ''));
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+        if (!is_array($parts) || !in_array($scheme, ['http','https'], true) || $host === ''
+            || $port < 1 || $port > 65535
+            || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['path']) || isset($parts['query']) || isset($parts['fragment'])) {
+            qt_reply(503, ['ok'=>false,'error'=>'Öffentliche Origin-Allowlist enthält einen ungültigen Origin.']);
+        }
+        $origins[] = ['scheme'=>$scheme,'host'=>$host,'port'=>$port];
+    }
+    return $origins;
+}
 function qt_origin_guard(): void {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     if ($origin === '') return;
-    $scheme = qt_request_scheme();
-    $hostHeader = (string)($_SERVER['HTTP_HOST'] ?? '');
-    $requestHost = strtolower((string)(parse_url('http://'.$hostHeader, PHP_URL_HOST) ?: ''));
     $parts = parse_url($origin);
     $originScheme = strtolower((string)($parts['scheme'] ?? ''));
     $originHost = strtolower((string)($parts['host'] ?? ''));
-    $originPort = isset($parts['port']) ? (int)$parts['port'] : ($originScheme === 'https' ? 443 : 80);
-    if (!$parts || !in_array($originScheme, ['http','https'], true)
+    $originPort = is_array($parts) ? (int)($parts['port'] ?? ($originScheme === 'https' ? 443 : 80)) : 0;
+    $hostHeader = (string)($_SERVER['HTTP_HOST'] ?? '');
+    $hostParts = parse_url('https://'.$hostHeader);
+    $requestHost = strtolower((string)($hostParts['host'] ?? ''));
+    $hostPort = is_array($hostParts) ? (int)($hostParts['port'] ?? ($originScheme === 'https' ? 443 : 80)) : 0;
+    $publicOrigins = qt_public_origins();
+    if ($publicOrigins) {
+        $allowed = false;
+        foreach ($publicOrigins as $expected) {
+            if ($expected['scheme'] === $originScheme && $expected['host'] === $originHost && $expected['port'] === $originPort) {
+                $allowed = true;
+                break;
+            }
+        }
+        if (!$allowed || $requestHost !== $originHost || $hostPort !== $originPort
+            || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['path']) || isset($parts['query']) || isset($parts['fragment'])
+            || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
+            || isset($hostParts['path']) || isset($hostParts['query']) || isset($hostParts['fragment'])) {
+            qt_reply(403, ['ok'=>false,'error'=>'Origin ist nicht in der expliziten öffentlichen Allowlist enthalten.']);
+        }
+        return;
+    }
+    $scheme = qt_request_scheme();
+    if (!is_array($parts) || !in_array($originScheme, ['http','https'], true)
         || $originScheme !== $scheme || $originHost === '' || $originHost !== $requestHost
-        || $originPort !== qt_request_port($scheme)) {
+        || $originPort !== qt_request_port($scheme)
+        || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
+        || isset($hostParts['path']) || isset($hostParts['query']) || isset($hostParts['fragment'])
+        || isset($parts['user']) || isset($parts['pass'])
+        || isset($parts['path']) || isset($parts['query']) || isset($parts['fragment'])) {
         qt_reply(403, ['ok'=>false,'error'=>'Cross-Origin-Sync ist nicht erlaubt.']);
     }
 }

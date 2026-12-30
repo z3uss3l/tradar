@@ -79,9 +79,11 @@ test('IndexedDB refuses market-data records with invalid structure or fingerprin
  assert.match(html,/keine Kursreihe geladen/);
 });
 
-test('Event API same-origin guard honors the reverse proxy public port',()=>{
- assert.match(events,/HTTP_X_FORWARDED_PORT/);
- assert.match(events,/\$targetPort=\$forwardedProto!==''/);
+test('Event API same-origin guard honors the public port only for a trusted reverse proxy',()=>{
+ assert.ok(events.includes('function qtEventsAssertSameOrigin(array $server): void'));
+ assert.ok(events.includes('qtEventsTrustsForwardedHeaders($server)'));
+ assert.ok(events.includes('HTTP_X_FORWARDED_PORT'));
+ assert.ok(events.includes("$targetPort = $trustedProxy && $forwardedProto !== ''"));
 });
 
 test('Event-study API receives benchmark-basis verification independently',()=>{
@@ -174,4 +176,58 @@ test('all checkout actions are pinned to the verified immutable v7 commit',()=>{
  assert.ok(refs.length>=2,'checkout action is used in each relevant job');
  assert.ok(refs.every(ref=>ref==='3d3c42e5aac5ba805825da76410c181273ba90b1'),
    'every checkout action resolves to the same immutable commit verified for upstream v7');
+});
+
+test('Event API trusts forwarded scheme and port only from explicitly configured proxy CIDRs',()=>{
+ assert.ok(events.includes('function qtEventsTrustsForwardedHeaders(array $server): bool'));
+ assert.ok(events.includes('qtEventsTrustsForwardedHeaders($server)'));
+ assert.ok(events.includes('qtEventsAssertSameOrigin($_SERVER)'));
+ assert.ok(!events.includes("$forwardedProto=trim(explode(',',(string)($_SERVER['HTTP_X_FORWARDED_PROTO']"));
+});
+
+test('Operational sync, event, relay and local-bridge requests share the abort registry',()=>{
+ assert.ok(html.includes('function trackNetworkController(timeoutMs=30000)'));
+ assert.ok(html.includes('networkControllers.add(controller)'));
+ assert.ok(html.includes('networkControllers.delete(controller)'));
+ for(const [name,next] of [
+  ['async function syncServerRequest(','async function syncFromServer('],
+  ['async function syncEventsServer(','function captureNews('],
+  ['async function eventApi(','async function eventCatalogProbe('],
+  ['async function diagnoseEventRelay(','async function sourceFetch(']
+ ]){
+  const start=html.indexOf(name),end=html.indexOf(next,start);
+  assert.ok(start>=0&&end>start,name+' boundaries exist');
+  const body=html.slice(start,end);
+  assert.ok(body.includes('trackNetworkController('),name+' registers its AbortController');
+  assert.ok(body.includes('tracked.release()'),name+' releases its controller');
+ }
+ const bridgeStart=html.indexOf("$('bridgeFetch').addEventListener('click'");
+ const bridgeEnd=html.indexOf(" $('portfolioRefresh')",bridgeStart);
+ assert.ok(bridgeStart>=0&&bridgeEnd>bridgeStart,'local bridge handler boundaries exist');
+ const bridge=html.slice(bridgeStart,bridgeEnd);
+ assert.ok(bridge.includes('trackNetworkController('));
+ assert.ok(bridge.includes('tracked?.release()'));
+});
+
+test('Event API and State Sync support explicit public origins for TLS-terminating hosts',()=>{
+ assert.ok(events.includes('function qtEventsConfiguredPublicOrigins()'));
+ assert.ok(events.includes("getenv('RENDER_EXTERNAL_URL')"));
+ assert.ok(sync.includes('function qt_public_origins()'));
+ assert.ok(sync.includes("getenv('RENDER_EXTERNAL_URL')"));
+ assert.ok(events.includes('$publicOrigins = qtEventsConfiguredPublicOrigins()'));
+ assert.ok(sync.includes('$publicOrigins = qt_public_origins()'));
+});
+
+test('Event API and State Sync reject malformed Host authority components',()=>{
+ assert.match(events,/!is_array\(\$hostParts\) \|\| isset\(\$hostParts\['user'\]\)/);
+ assert.match(sync,/!is_array\(\$hostParts\) \|\| isset\(\$hostParts\['user'\]\)/);
+});
+
+test('Event API and State Sync select the rightmost trusted proxy scheme and port and reject trust-all CIDRs',()=>{
+ assert.match(events,/end\(\$protoValues\)/);
+ assert.match(events,/end\(\$portValues\)/);
+ assert.match(sync,/end\(\$values\)/);
+ assert.match(sync,/end\(\$ports\)/);
+ assert.match(events,/\(int\)\$prefix < 1/);
+ assert.match(sync,/\(int\)\$prefix < 1/);
 });

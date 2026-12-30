@@ -16,7 +16,9 @@
     orderBaseFeeEUR:4.90,
     orderVariableFeeRate:0.0025,
     orderFeeCapEUR:69.90,
-    venueFeeEUR:0,
+    venueFeeEUR:null,
+    fxBps:null,
+    fxMinimumBps:25,
     maxSpreadBps:80,
     maxQuoteAgeMinutes:30,
     minBarsEquity:120,
@@ -30,6 +32,7 @@
   });
   const TYPES=new Set(["equity","government_bond","corporate_bond","money_market_fund","bond_fund","equity_fund"]);
   const finite=n=>typeof n==="number"&&Number.isFinite(n);
+  const allFinite=(...values)=>values.every(finite);
   function validIsin(isin){
     if(typeof isin!=="string"||!/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin)) return false;
     let expanded="";
@@ -78,35 +81,68 @@
     return {valid:true,bid:q.bid,ask:q.ask,mid,spreadBps,ageMinutes,
       source:q.source,venue:q.venue,currency:q.currency,realQuote:q.realQuote===true};
   }
-  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=0,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false,instrumentType=null}){
+  function ingVenueFeeEUR(venue){
+    if(typeof venue!=="string"||!venue.trim()) return null;
+    const value=venue.trim().toLocaleLowerCase("de-DE");
+    if(/euwax|frankfurt zertifikate/.test(value)) return null; // Derivative venues carry product-specific transaction charges and are outside the ETF-only UI.
+    if(/direkthandel|\botc\b/.test(value)) return 0;
+    if(/münchen|munchen|munich/.test(value)) return null; // ING adds brokerage (Courtage), which is not modeled here.
+    if(/stuttgart/.test(value)) return 1.90;
+    if(/xetra|frankfurt|düsseldorf|duesseldorf|hamburg|hannover/.test(value)) return 2.90;
+    if(/usa|kanada|canada|\bnyse\b|\bnasdaq\b|\btsx\b/.test(value)) return 14.90;
+    return null;
+  }
+  function orderCost({notionalEUR,side,quote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,venueFeeEUR=DEFAULTS.venueFeeEUR,fxBps=DEFAULTS.fxBps,otherBps=0,executionType="single_order",ingEtfSavingsPlanEligible=false,instrumentType=null}){
     if(!finite(notionalEUR)||notionalEUR<=0) throw new RangeError("notionalEUR muss positiv sein.");
     if(!["buy","sell"].includes(side)) throw new TypeError("side muss buy oder sell sein.");
-    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||!finite(venueFeeEUR)||venueFeeEUR<0||!finite(fxBps)||fxBps<0||!finite(otherBps)||otherBps<0)
+    if(!finite(baseFeeEUR)||baseFeeEUR<0||!finite(variableFeeRate)||variableFeeRate<0||!finite(feeCapEUR)||feeCapEUR<baseFeeEUR||(venueFeeEUR!==null&&(!finite(venueFeeEUR)||venueFeeEUR<0))||(fxBps!==null&&(!finite(fxBps)||fxBps<0))||!finite(otherBps)||otherBps<0)
       throw new RangeError("Kostenparameter sind ungültig.");
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
     if(!qm.realQuote) return {valid:false,reason:"Kostenberechnung benötigt einen ausdrücklich bestätigten echten Geld-/Briefkurs."};
+    if(qm.currency!=="EUR"&&(fxBps===null||fxBps<DEFAULTS.fxMinimumBps))
+      return {valid:false,reason:"ING-Fremdwährungsumrechnung für "+qm.currency+" muss mindestens "+DEFAULTS.fxMinimumBps+" bp (0,25 %) betragen; geringere oder fehlende Annahmen werden fail-closed abgelehnt."};
+    const effectiveFxBps=fxBps===null?0:fxBps;
     if(!["single_order","etf_savings_plan"].includes(executionType))
       throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
+    if(executionType==="etf_savings_plan"&&venueFeeEUR!==null&&venueFeeEUR!==0)
+      return {valid:false,reason:"ING-ETF-Sparpläne werden ohne Handelsplatzgebühr ausgeführt; eine abweichende Gebühreneingabe wird abgelehnt."};
+    const scheduledVenueFeeEUR=executionType==="etf_savings_plan"?0:ingVenueFeeEUR(qm.venue);
+    if(scheduledVenueFeeEUR===null)
+      return {valid:false,reason:"ING-Handelsplatzgebühr für „"+qm.venue+"“ ist nicht verifiziert; Kostenfreigabe wird fail-closed abgebrochen."};
+    if(executionType==="single_order"&&venueFeeEUR!==null&&Math.abs(venueFeeEUR-scheduledVenueFeeEUR)>1e-9)
+      return {valid:false,reason:"Angegebene Handelsplatzgebühr widerspricht dem hinterlegten ING-Preisverzeichnis für „"+qm.venue+"“."};
     if(executionType==="etf_savings_plan"&&(side!=="buy"||ingEtfSavingsPlanEligible!==true||!["equity_fund","bond_fund"].includes(instrumentType)))
       return {valid:false,reason:"Gebührenfreie ETF-Sparplanausführung ist nur für ausdrücklich als ING-sparplanfähig bestätigte Käufe zulässig."};
     const orderFeeEUR=executionType==="etf_savings_plan"?0:Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
-    const effectiveVenueFeeEUR=executionType==="etf_savings_plan"?0:venueFeeEUR;
+    const effectiveVenueFeeEUR=scheduledVenueFeeEUR;
     const spreadCost=notionalEUR*(qm.spreadBps/20000);
-    const fxCost=notionalEUR*fxBps/10000,otherCost=notionalEUR*otherBps/10000;
-    return {valid:true,executionType,orderFeeEUR,venueFeeEUR:effectiveVenueFeeEUR,feeEUR:orderFeeEUR+effectiveVenueFeeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
-      otherCostEUR:otherCost,totalEUR:orderFeeEUR+effectiveVenueFeeEUR+spreadCost+fxCost+otherCost,
-      spreadBps:qm.spreadBps,mid:qm.mid,executionReference:side==="buy"?qm.ask:qm.bid};
+    const fxCost=notionalEUR*effectiveFxBps/10000,otherCost=notionalEUR*otherBps/10000;
+    const feeEUR=orderFeeEUR+effectiveVenueFeeEUR;
+    const totalEUR=feeEUR+spreadCost+fxCost+otherCost;
+    const executionReference=side==="buy"?qm.ask:qm.bid;
+    if(!allFinite(orderFeeEUR,effectiveVenueFeeEUR,feeEUR,spreadCost,fxCost,otherCost,totalEUR,executionReference))
+      return {valid:false,reason:"Kostenberechnung erzeugt nicht-endliche Werte; Eingaben oder Kostenannahmen sind außerhalb des numerisch sicheren Bereichs."};
+    return {valid:true,executionType,orderFeeEUR,venueFeeEUR:effectiveVenueFeeEUR,feeEUR,spreadCostEUR:spreadCost,fxCostEUR:fxCost,
+      otherCostEUR:otherCost,totalEUR,spreadBps:qm.spreadBps,mid:qm.mid,executionReference};
   }
-  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=0,toFxBps=0,otherBps=0,buyExecutionType="single_order",ingEtfSavingsPlanEligible=false,buyInstrumentType=null}){
+  function switchCost({sellNotionalEUR,buyNotionalEUR,fromQuote,toQuote,baseFeeEUR=DEFAULTS.orderBaseFeeEUR,variableFeeRate=DEFAULTS.orderVariableFeeRate,feeCapEUR=DEFAULTS.orderFeeCapEUR,fromVenueFeeEUR=DEFAULTS.venueFeeEUR,toVenueFeeEUR=DEFAULTS.venueFeeEUR,fromFxBps=DEFAULTS.fxBps,toFxBps=DEFAULTS.fxBps,otherBps=0,buyExecutionType="single_order",ingEtfSavingsPlanEligible=false,buyInstrumentType=null}){
     const common={baseFeeEUR,variableFeeRate,feeCapEUR,otherBps};
     const sell=orderCost({notionalEUR:sellNotionalEUR,side:"sell",quote:fromQuote,venueFeeEUR:fromVenueFeeEUR,fxBps:fromFxBps,...common});
     const buy=orderCost({notionalEUR:buyNotionalEUR,side:"buy",quote:toQuote,venueFeeEUR:toVenueFeeEUR,fxBps:toFxBps,executionType:buyExecutionType,ingEtfSavingsPlanEligible,instrumentType:buyInstrumentType,...common});
     if(!sell.valid||!buy.valid) return {valid:false,reason:sell.reason||buy.reason};
-    return {valid:true,sell,buy,feesEUR:sell.feeEUR+buy.feeEUR,orderFeesEUR:sell.orderFeeEUR+buy.orderFeeEUR,venueFeesEUR:sell.venueFeeEUR+buy.venueFeeEUR,
-      spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,fxEUR:sell.fxCostEUR+buy.fxCostEUR,
-      otherEUR:sell.otherCostEUR+buy.otherCostEUR,totalEUR:sell.totalEUR+buy.totalEUR,
-      taxEUR:null,taxStatus:"not-estimated",
+    const totals={
+      feesEUR:sell.feeEUR+buy.feeEUR,
+      orderFeesEUR:sell.orderFeeEUR+buy.orderFeeEUR,
+      venueFeesEUR:sell.venueFeeEUR+buy.venueFeeEUR,
+      spreadEUR:sell.spreadCostEUR+buy.spreadCostEUR,
+      fxEUR:sell.fxCostEUR+buy.fxCostEUR,
+      otherEUR:sell.otherCostEUR+buy.otherCostEUR,
+      totalEUR:sell.totalEUR+buy.totalEUR
+    };
+    if(!allFinite(...Object.values(totals)))
+      return {valid:false,reason:"Kombinierte Wechselkosten sind numerisch nicht endlich; Vergleich wird fail-closed abgebrochen."};
+    return {valid:true,sell,buy,...totals,taxEUR:null,taxStatus:"not-estimated",
       note:"Steuerwirkung ist individuell und wird nicht als pauschale Gebühr erfunden."};
   }
   function assessDataQuality({bars,quote,now=Date.now(),instrumentType="equity",instrument=null,config={}}){
@@ -160,8 +196,11 @@
     const uncertaintyEUR=capitalEUR*uncertaintyPct/100;
     const netEUR=grossEUR-costsEUR-uncertaintyEUR;
     const hurdleEUR=costsEUR*cfg.switchCostMultiplier;
+    const netReturnPct=netEUR/capitalEUR*100;
+    if(!allFinite(grossEUR,costsEUR,uncertaintyEUR,netEUR,hurdleEUR,netReturnPct))
+      return {valid:false,eligible:false,reason:"Nettovorteil-Berechnung erzeugt nicht-endliche Werte; Entscheidung bleibt gesperrt."};
     return {valid:true,eligible:netEUR>0&&netEUR>=hurdleEUR,grossEUR,costsEUR,
-      uncertaintyEUR,netEUR,hurdleEUR,netReturnPct:netEUR/capitalEUR*100,
+      uncertaintyEUR,netEUR,hurdleEUR,netReturnPct,
       reason:netEUR<=0?"Erwarteter Vorteil wird durch Kosten und Unsicherheit aufgezehrt.":
         netEUR<hurdleEUR?"Nettovorteil unterschreitet die Wechselhürde.":"Wechselhürde erfüllt; weitere Risiko- und Datenprüfungen bleiben erforderlich."};
   }
@@ -199,6 +238,8 @@
     const uncertaintyEUR=capitalEUR*Math.max(0,uncertaintyPct)/100;
     const netIncrementalEUR=grossIncrementalEUR-switchCostEUR-uncertaintyEUR;
     const hurdleEUR=switchCostEUR*cfg.switchCostMultiplier;
+    if(!allFinite(grossIncrementalEUR,uncertaintyEUR,netIncrementalEUR,hurdleEUR))
+      return {valid:false,eligible:false,reason:"Hold-vs-Switch-Berechnung erzeugt nicht-endliche Werte; Entscheidung bleibt gesperrt."};
     return {valid:true,eligible:netIncrementalEUR>0&&netIncrementalEUR>=hurdleEUR,
       grossIncrementalEUR,uncertaintyEUR,switchCostEUR,netIncrementalEUR,hurdleEUR,
       reason:netIncrementalEUR>=hurdleEUR&&netIncrementalEUR>0?"Wechselhürde gegenüber Halten erfüllt.":"Halten ist nach Kosten und Unsicherheit vorzuziehen."};

@@ -68,22 +68,30 @@ for (const [asset, isin] of [
 ]) {
   assert.ok(html.includes(`isin:'${isin}'`), `${asset} has an ISIN for provider resolution`);
 }
-assert.ok(html.includes("url:base+'&symbol='+enc"), 'Twelve Data keeps normal ticker lookup for non-priority assets');
-assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.exchangeSymbol)+'&mic_code='+encodeURIComponent(mic)"), 'German priority ETFs use the Twelve Data Basic exchange-symbol route with XETRA MIC');
+
+
 assert.ok(!html.includes("url:base+'&symbol='+encodeURIComponent(meta.isin)"), 'paid ISIN/add-on fallback is not attempted on the Basic plan');
-assert.ok(html.includes("outputsize=5000"), 'Twelve Data requests up to 5000 daily bars for priority ETF history');
+
 assert.match(html, /if\(ETF_PRIORITY\.includes\(asset\)&&mergedCount<500\)/, 'all priority ETF refresh modes reject histories shorter than the training minimum before installation');
-assert.doesNotMatch(html, /alphaPremium|alphaTier|TIME_SERIES_DAILY_ADJUSTED|outputsize=full|Premium|premium/, 'all Alpha Vantage requests stay on the free tier');
-assert.match(html, /return \[\{p,sym,source:'Alpha Vantage Daily '[\s\S]*?TIME_SERIES_DAILY&symbol=[\s\S]*?outputsize=compact/, 'Alpha Vantage Free route remains limited to compact raw history');
-assert.match(html, /Prioritäts-ETF benötigt mindestens 500 abgeschlossene Bars; nach Zusammenführung wären es nur/, 'short Alpha Vantage history is rejected before installation and the next provider is tried');
+assert.doesNotMatch(html, /(?:[?&])function=TIME_SERIES_DAILY_ADJUSTED|(?:[?&])outputsize=full|alphaPremium|alphaTier/, 'no paid Alpha Vantage endpoint or premium-tier configuration is present');
+
+
 assert.match(html, /await loadMarket\(\{force:true\}\);const currentSet=state\.sets\?\.\[asset\]/, 'manual priority refresh evaluates the returned data after the shared validation gate');
 assert.match(html, /currentSet\?\.bars\?\.length>=500&&sessionMarketFetches\.get\(asset\)===currentSet\.fingerprint/, 'priority refresh success requires at least 500 current live bars');
 assert.match(html, /Live aktualisiert · trainingsfähig/, 'priority status distinguishes model-eligible live data from short cached history');
 
-assert.match(html, /selected==='auto'&&ETF_PRIORITY\.includes\(asset\)\)\s*\{\s*list=\[\.\.\.\(keyFor\('twelve'\)\?\['twelve'\]:\[\]\),'yahoo','stooq'\]/, 'automatic priority ETF refresh tries Twelve Data before rate-limited Yahoo and Stooq without paid providers');
-assert.ok(html.includes("url:base+'&symbol='+encodeURIComponent(meta.exchangeSymbol)+'&mic_code='+encodeURIComponent(mic)"), 'Basic-plan exchange-symbol route is constrained to its XETRA MIC');
+
+
 assert.match(html, /diagnostic:'INSUFFICIENT_HISTORY'/, 'portfolio run explicitly marks retained short histories as insufficient');
 assert.match(html, /if\(set\.bars\.length<minimumBars\)[\s\S]*?continue;/, 'portfolio run skips training when retained history is below the exact training requirement');
 assert.ok(html.includes('Unzureichende Historie: '), 'short-history diagnostic reports the actual bar count and required minimum');
+
+assert.match(html, /const alphaFreeEligible=false;/, 'Alpha Vantage Free is disabled because its history cannot meet the 500-bar training minimum');
+assert.match(html, /const twelveBasicEligible=false;/, 'Twelve Data Basic is disabled because visible chart/table display is not licensed');
+assert.match(html, /if\(list\.includes\('alpha'\)&&!alphaFreeEligible\)/, 'Alpha Vantage is removed from every selected/fallback provider list');
+assert.match(html, /if\(!twelveBasicEligible\)[\s\S]*?list=list\.filter\(p=>p!=='twelve'\)/, 'Twelve Data is removed from every selected/fallback provider list');
+assert.match(html, /list=\['yahoo','stooq'\]/, 'priority ETFs use only public keyless fallbacks');
+
+
 
 console.log('PASS: all 16 ETFs, deterministic priority order, per-ETF refresh/training/assessment, diagnostics and CSV ordering');

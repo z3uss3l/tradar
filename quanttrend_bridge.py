@@ -191,6 +191,20 @@ def validate_bars(rows: list[dict[str, Any]], as_of_date: date | None = None) ->
             if not math.isfinite(volume) or volume < 0:
                 raise BridgeError(f"Ungültiges Volumen am {bar['date']}: Wert muss endlich und nicht negativ sein.")
             bar["volume"] = volume
+        if "raw_volume" in row:
+            raw_value = row.get("raw_volume")
+            if raw_value is None or raw_value == "":
+                bar["raw_volume"] = None
+            else:
+                if isinstance(raw_value, bool):
+                    raise BridgeError(f"Ungültiges Rohvolumen am {bar['date']}: boolescher Wert.")
+                try:
+                    raw_number = float(raw_value)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise BridgeError(f"Ungültiges Rohvolumen am {bar['date']}: kein numerischer Wert.") from exc
+                if not math.isfinite(raw_number) or raw_number < 0:
+                    raise BridgeError(f"Ungültiges Rohvolumen am {bar['date']}: Wert muss endlich und nicht negativ sein.")
+                bar["raw_volume"] = raw_number
         if bar["high"] < max(bar["open"], bar["close"], bar["low"]):
             raise BridgeError(f"OHLC-Inkonsistenz am {bar['date']}: High zu niedrig.")
         if bar["low"] > min(bar["open"], bar["close"], bar["high"]):
@@ -245,6 +259,10 @@ def yahoo_bars(symbol: str, adjusted: bool, span: str = "5y") -> tuple[list[dict
                     continue
                 for key in ("open", "high", "low", "close"):
                     values[key] = float(values[key]) * factor
+                # Keep the as-traded volume for audit/export, but do not expose it
+                # as model-ready volume beside split/dividend-adjusted OHLC.
+                values["raw_volume"] = values["volume"]
+                values["volume"] = None
             rows.append({"date": dt, **values})
         except (ValueError, TypeError, OverflowError):
             continue

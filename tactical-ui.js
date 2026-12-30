@@ -29,8 +29,11 @@ function calculate(){
   if(!Number.isFinite(timestamp)||timestamp>Date.now())throw Error('Zeitstempel fehlt oder liegt in der Zukunft.');
   if(!source)throw Error('Kursquelle fehlt.');
   if(!$('qtTacticalRealQuote').checked)throw Error('Quote nicht als tatsächlich abgelesener Geld-/Briefkurs bestätigt.');
-  const venue=$('qtTacticalVenue').value,venueFeeEUR=venue==='xetra'?2.90:venue==='other'?1.90:0;
-  const venueName=venue==='xetra'?'Xetra':venue==='other'?'München / Stuttgart / Euwax':'ING-Direkthandel';
+  const venue=$('qtTacticalVenue').value;
+  const venueFees={direct:0,other:1.90,xetra:2.90};
+  const venueNames={direct:'ING-Direkthandel',other:'Stuttgart',xetra:'Xetra'};
+  if(!Object.hasOwn(venueFees,venue))throw Error('Unbekannter ING-Handelsplatz; Gebührenberechnung wird fail-closed abgebrochen.');
+  const venueFeeEUR=venueFees[venue],venueName=venueNames[venue];
   const instrument={id:asset,name:assetMeta[0],isin:meta.isin,type:instrumentType,currency:assetMeta[2],venue:venueName};
   const validation=T.validateInstrument(instrument);if(!validation.valid)throw Error(validation.errors.join(' '));
   const quote={bid,ask,timestamp,source,venue:venueName,currency:instrument.currency,realQuote:true};
@@ -50,7 +53,7 @@ function calculate(){
     '<div class="qt12-stat"><small>Round-trip / Break-even</small><b>'+money(total)+'</b><span class="sub">Mindestens '+pct(breakEven)+' Kursbewegung, vor Produkt-/Steuerkosten</span></div></div>'+
    '<div class="notice '+(quality.eligible?'ok':'warn')+'"><b>'+ (quality.eligible?'Daten-Gate erfüllt':'Keine Handelsfreigabe') +'</b><br>'+esc(quality.eligible?'Quote und Historie erfüllen die technischen Mindestprüfungen. Das ist keine Kauf-/Verkaufsempfehlung.':blockers.join(' · '))+'</div>'+
    '<div class="sub">'+esc(asset+' · '+instrument.isin+' · '+venueName+' · Quelle: '+source)+'<br>Bid '+money(bid)+' · Ask '+money(ask)+' · Spread '+qm.spreadBps.toFixed(2)+' bp · Quotealter '+qm.ageMinutes.toFixed(1)+' min · Historie '+quality.barCount+'/'+quality.minBars+' Bars.</div>'+
-   '<p class="sub">Hinterlegte ING-Standardorder-Annahme: 4,90 € + 0,25 % (max. 69,90 €) je Seite; nicht live von ING abgerufen. Hinterlegte Handelsplatzannahmen: Xetra 2,90 € / sonstige Börsenplätze 1,90 € je Seite; nicht live von ING abgerufen. Spread ist aus dem eingegebenen Bid/Ask abgeleitet. Annahme: Kauf- und Verkaufs-Kurswert bleiben gleich hoch wie der eingegebene Anlagebetrag. Produktkosten, FX, Steuern, Marktimpact und individuelle ING-Aktionen sind nicht enthalten. Portfolio-Positionslimit, Drawdown-Grenze und Mindest-Tagesumsatz werden mangels Portfolio-/ADV-Eingaben nicht geprüft. Modellwahrscheinlichkeiten werden nicht in erwartete Renditen umgerechnet. Keine Orderausführung; jede Entscheidung bleibt manuell.</p>';
+   '<p class="sub">Hinterlegte ING-Standardorder-Annahme: 4,90 € + 0,25 % (max. 69,90 €) je Seite; nicht live von ING abgerufen. Hinterlegte Handelsplatzannahmen: Direkthandel 0,00 €, Xetra 2,90 €, Stuttgart 1,90 € je Seite; nicht live von ING abgerufen. Nur Stuttgart wird mit 1,90 € angesetzt; Euwax und Frankfurt Zertifikate sind wegen zusätzlicher produktabhängiger Entgelte nicht freigegeben. München wird wegen zusätzlicher, hier nicht modellierter Courtage nicht angeboten. Spread ist aus dem eingegebenen Bid/Ask abgeleitet. Annahme: Kauf- und Verkaufs-Kurswert bleiben gleich hoch wie der eingegebene Anlagebetrag. Das Tactical-UI akzeptiert nur EUR-Quotes; Fremdwährungsumrechnung, Produktkosten, Steuern, Marktimpact und individuelle ING-Aktionen sind nicht enthalten. Portfolio-Positionslimit, Drawdown-Grenze und Mindest-Tagesumsatz werden mangels Portfolio-/ADV-Eingaben nicht geprüft. Modellwahrscheinlichkeiten werden nicht in erwartete Renditen umgerechnet. Keine Orderausführung; jede Entscheidung bleibt manuell.</p>';
  }catch(error){status(error.message,'warn');}
 }
 function init(){
