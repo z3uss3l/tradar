@@ -214,6 +214,6 @@ test('Event API and State Sync support explicit public origins for TLS-terminati
  assert.ok(events.includes("getenv('RENDER_EXTERNAL_URL')"));
  assert.ok(sync.includes('function qt_public_origins()'));
  assert.ok(sync.includes("getenv('RENDER_EXTERNAL_URL')"));
- assert.ok(events.includes('const publicOrigins = qtEventsConfiguredPublicOrigins()'));
+ assert.ok(events.includes('$publicOrigins = qtEventsConfiguredPublicOrigins()'));
  assert.ok(sync.includes('$publicOrigins = qt_public_origins()'));
 });
