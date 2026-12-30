@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const T=require('../tactical-core.js');
 const now=Date.parse('2026-12-25T10:00:00Z');
-const quote=(bid=99.9,ask=100.1)=>({bid,ask,timestamp:now,source:'test-feed',venue:'LSX',currency:'EUR',realQuote:true});
+const quote=(bid=99.9,ask=100.1)=>({bid,ask,timestamp:now,source:'test-feed',venue:'ING-Direkthandel',currency:'EUR',realQuote:true});
 const bars=(n=140)=>Array.from({length:n},(_,i)=>({timestamp:now-(n-i)*86400000,close:100+i*.01}));
 const instrument={id:'US0378331005',name:'Test AG',isin:'US0378331005',type:'equity',currency:'EUR',venue:'LSX'};
 test('Instrumentenregister validiert ISIN, Typ und Anleihe-Metadaten',()=>{
@@ -22,8 +22,20 @@ test('ING-Direkt-Depot-Orderkosten enthalten 4,90 EUR plus 0,25 Prozent und halb
  assert.ok(Math.abs(c.totalEUR-6.65)<1e-10);
  const capped=T.orderCost({notionalEUR:50000,side:'sell',quote:quote()});
  assert.equal(capped.orderFeeEUR,69.90);
- const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:quote(),venueFeeEUR:2.90});
+ const xetraQuote={...quote(),venue:'Xetra'};
+ const xetra=T.orderCost({notionalEUR:500,side:'buy',quote:xetraQuote});
+ assert.equal(xetra.venueFeeEUR,2.90);
  assert.ok(Math.abs(xetra.totalEUR-9.55)<1e-10);
+ const other=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'München / Stuttgart / Euwax'}});
+ assert.equal(other.venueFeeEUR,1.90);
+ const foreign=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'USA / Kanada'}});
+ assert.equal(foreign.venueFeeEUR,14.90);
+ const unknownVenue=T.orderCost({notionalEUR:500,side:'buy',quote:{...quote(),venue:'Unbekannter Handelsplatz'}});
+ assert.equal(unknownVenue.valid,false);
+ assert.match(unknownVenue.reason,/nicht verifiziert/);
+ const mismatchedFee=T.orderCost({notionalEUR:500,side:'buy',quote:xetraQuote,venueFeeEUR:0});
+ assert.equal(mismatchedFee.valid,false);
+ assert.match(mismatchedFee.reason,/widerspricht/);
 });
 test('ING-ETF-Sparplankäufe sind nur bei bestätigter Sparplanfähigkeit provisionsfrei',()=>{
  const plan=T.orderCost({notionalEUR:300,side:'buy',quote:quote(),executionType:'etf_savings_plan',ingEtfSavingsPlanEligible:true,instrumentType:'equity_fund'});
