@@ -98,13 +98,15 @@
     const qm=quoteMetrics(quote);
     if(!qm.valid) return {valid:false,reason:qm.reason};
     if(!qm.realQuote) return {valid:false,reason:"Kostenberechnung benötigt einen ausdrücklich bestätigten echten Geld-/Briefkurs."};
+    if(!["single_order","etf_savings_plan"].includes(executionType))
+      throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
+    if(executionType==="etf_savings_plan"&&venueFeeEUR!==null&&venueFeeEUR!==0)
+      return {valid:false,reason:"ING-ETF-Sparpläne werden ohne Handelsplatzgebühr ausgeführt; eine abweichende Gebühreneingabe wird abgelehnt."};
     const scheduledVenueFeeEUR=executionType==="etf_savings_plan"?0:ingVenueFeeEUR(qm.venue);
     if(scheduledVenueFeeEUR===null)
       return {valid:false,reason:"ING-Handelsplatzgebühr für „"+qm.venue+"“ ist nicht verifiziert; Kostenfreigabe wird fail-closed abgebrochen."};
     if(executionType==="single_order"&&venueFeeEUR!==null&&Math.abs(venueFeeEUR-scheduledVenueFeeEUR)>1e-9)
       return {valid:false,reason:"Angegebene Handelsplatzgebühr widerspricht dem hinterlegten ING-Preisverzeichnis für „"+qm.venue+"“."};
-    if(!["single_order","etf_savings_plan"].includes(executionType))
-      throw new TypeError("Nicht unterstützte ING-Ausführungsart.");
     if(executionType==="etf_savings_plan"&&(side!=="buy"||ingEtfSavingsPlanEligible!==true||!["equity_fund","bond_fund"].includes(instrumentType)))
       return {valid:false,reason:"Gebührenfreie ETF-Sparplanausführung ist nur für ausdrücklich als ING-sparplanfähig bestätigte Käufe zulässig."};
     const orderFeeEUR=executionType==="etf_savings_plan"?0:Math.min(feeCapEUR,baseFeeEUR+notionalEUR*variableFeeRate);
