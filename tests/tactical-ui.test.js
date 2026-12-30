@@ -38,7 +38,7 @@ test('Tactical UI discloses portfolio and turnover controls that are not assesse
 });
 
 test('Tactical UI labels venue charges as assumptions rather than live ING data',()=>{
- assert.match(ui,/Hinterlegte Handelsplatzannahmen: Xetra 2,90 € \/ sonstige Börsenplätze 1,90 € je Seite; nicht live von ING abgerufen/);
+ assert.match(ui,/Hinterlegte Handelsplatzannahmen: Direkthandel 0,00 €, Xetra 2,90 €, Stuttgart \/ Euwax \/ Frankfurt Zertifikate 1,90 € je Seite; nicht live von ING abgerufen/);
 });
 
 test('Tactical UI labels the ING order fee schedule as a static assumption',()=>{
