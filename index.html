@@ -2476,7 +2476,6 @@ function marketRoutes(asset){
   else if(selected==='auto'&&ETF_PRIORITY.includes(asset)){
    list=['yahoo','stooq'];
    if(keyFor('twelve'))log('warn','Twelve Data Basic deckt XETRA/Deutschland nicht ab; internationale Börsen erfordern mindestens Grow. Free-only-Routing überspringt Twelve Data für '+asset+'.');
-   if(keyFor('alpha'))log('warn','Alpha Vantage Free Tier liefert mit outputsize=compact höchstens 100 Tagesbars. QuantTrend benötigt für jedes Training mindestens 500; der Endpunkt wird deshalb für alle Assets nicht als Kursquelle verwendet. Es wird kein kostenpflichtiger Tarif angefragt.');
   }else list=[...list,...(keyFor('twelve')&&twelveBasicEligible?['twelve']:[]),...(keyFor('alpha')&&alphaFreeEligible?['alpha']:[]),'yahoo','stooq'];
  }
  if(list.includes('twelve')&&!twelveBasicEligible){
@@ -2519,7 +2518,6 @@ function marketAccessHints(){
  const selected=$('provider').value,override=$('symbol').value.trim(),type=ASSETS[state.asset]?.[1]||'';
  const hints=[],germanListing=String(state.asset).endsWith('.DE')||ETF_META[state.asset]?.twelveMic==='XETR';
  const twelveEligible=['etf','stock'].includes(type)&&!germanListing;
- const alphaEligible=['etf','stock'].includes(type)&&!ETF_PRIORITY.includes(state.asset);
  if(germanListing)hints.push('Twelve Data Basic (kostenlos) enthält keine deutschen XETRA-Listings; Deutschland ist erst ab Grow verfügbar. QuantTrend überspringt Twelve Data hier konsequent und verwendet kostenlose Alternativen.');
  if(selected==='alpha'||keyFor('alpha'))hints.push('Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 für jedes Training. Der Free-Endpunkt wird daher nicht als Kursquelle verwendet; kein Premium-Aufruf.');
  for(const p of ['twelve']){
