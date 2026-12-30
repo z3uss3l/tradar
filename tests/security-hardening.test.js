@@ -166,3 +166,11 @@ test('Relay diagnostics rate-limit state is private, bounded and fail-closed',()
  assert.match(relay,/Diagnoserate-Zustand ist beschädigt; Fail-Closed/);
  assert.match(relay,/writeLockedJson\(\$rateHandle/);
 });
+
+const workflow=fs.readFileSync('.github/workflows/quanttrend-tests.yml','utf8');
+test('all checkout actions are pinned to the verified immutable v7 commit',()=>{
+ const refs=Array.from(workflow.matchAll(/^\\s*-?\\s*uses:\\s*actions\\/checkout@([^\\s]+)$/gm),match=>match[1]);
+ assert.ok(refs.length>=2,'checkout action is used in each relevant job');
+ assert.ok(refs.every(ref=>ref==='3d3c42e5aac5ba805825da76410c181273ba90b1'),
+   'every checkout action resolves to the same immutable commit verified for upstream v7');
+});
