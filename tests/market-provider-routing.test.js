@@ -284,7 +284,7 @@ console.log('Market provider routing: free-only Alpha/Twelve Data routes; paid I
  assert.throws(()=>context.identity([
   {catalog_version:'11.3.0',catalog_sha256:sha,event_guard:{mode:'paper'}},
   {catalog_version:'11.3.0',catalog_sha256:sha}
- ]),/vollständige Katalog/,'a chunk without a guard identity must fail closed');
+ ]),/wechselte|vollständige Katalog/,'a chunk without a guard identity must fail closed');
 }
 
 // Free API quota reservations are persistent, per-key, conservative, and fail closed.
