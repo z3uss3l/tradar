@@ -118,6 +118,11 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  const parsed=context.__yahooBars(payload);
  assert.deepEqual(Array.from(parsed,row=>row.date),['2026-01-06','2026-01-07']);
  assert.equal(parsed.__quanttrendTimezone,'Europe/Berlin');
+ const adjustedPayload={chart:{result:[{meta:{exchangeTimezoneName:'Europe/Berlin'},timestamp:[Date.parse('2026-01-05T23:00:00Z')/1000],indicators:{quote:[{open:[100],high:[102],low:[99],close:[101],volume:[1000]}],adjclose:[{adjclose:[95]}]}}]}};
+ const adjusted=context.__yahooBars(adjustedPayload);
+ assert.equal(adjusted.__quanttrendBasis,'adjusted');
+ assert.equal(adjusted[0].volume,null,'adjusted Yahoo OHLC must not expose unadjusted share volume');
+
 }
 
 // Incremental OHLC updates must have at least two matching bars and stay within the 0.5% revision tolerance.
@@ -179,7 +184,7 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  assert.equal(adjusted[0].high,104.5);
  assert.equal(adjusted[0].low,85.5);
  assert.equal(adjusted[0].close,95);
- assert.equal(adjusted[0].volume,1000);
+ assert.equal(adjusted[0].volume,null,'adjusted OHLC must not retain raw-share volume in a different price basis');
  const raw=context.parse({'Time Series (Daily)':{'2026-01-02':{'1. open':'100','2. high':'110','3. low':'90','4. close':'100','5. volume':'1000'}}},false);
  assert.equal(raw.__quanttrendBasis,'raw');
  assert.equal(raw[0].close,100);
