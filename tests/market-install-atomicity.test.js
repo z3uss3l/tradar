@@ -16,7 +16,7 @@ const bars=()=>[
 ];
 const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},parent={trainedAt:'2026-12-22'},health={mode:'loading',attempts:[]},asset='SPY',priority=[]}={})=>{
  const oldBars=bars(),oldFingerprint='old-fingerprint';
- const oldSet={bars:oldBars,source:'Yahoo Finance',basis:'adjusted',timezone:'America/New_York',fingerprint:oldFingerprint,fetchedAt:'2026-12-22T12:00:00.000Z'};
+ const oldSet={bars:oldBars,source:'Stooq',basis:'raw',timezone:'America/New_York',fingerprint:oldFingerprint,fetchedAt:'2026-12-22T12:00:00.000Z'};
  const state={asset,sets:{[asset]:oldSet},results:{[asset]:result},parents:{[asset]:parent},marketHealth:{[asset]:health}};
  const effects=[];
  const context={
@@ -39,7 +39,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  let c=makeContext({save:async()=>{throw new Error('IndexedDB write failed');}});
  const originalSet=c.state.sets.SPY,originalResult=c.state.results.SPY,originalParent=c.state.parents.SPY,originalHealth=c.state.marketHealth.SPY;
  const rejectedBars=bars();rejectedBars[1].close=102.5;
- await assert.rejects(c.runInstall(rejectedBars,'Yahoo Finance','adjusted',true,'SPY','UTC'),/IndexedDB write failed/);
+ await assert.rejects(c.runInstall(rejectedBars,'Stooq','raw',true,'SPY','UTC'),/IndexedDB write failed/);
  assert.equal(c.state.sets.SPY,originalSet,'failed persistence restores the exact prior dataset object');
  assert.equal(c.state.results.SPY,originalResult,'failed persistence restores the prior model result');
  assert.equal(c.state.parents.SPY,originalParent,'failed persistence restores the prior training lineage');
@@ -48,7 +48,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.deepEqual(c.effects,[],'failed persistence does not publish success UI or worker side effects');
 
  c=makeContext();
- const unchanged=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
+ const unchanged=await c.runInstall(bars(),'Stooq','raw',true,'SPY','UTC');
  assert.equal(unchanged,false,'same canonical bars do not invalidate a matching result');
  assert.equal(c.state.sets.SPY.timezone,'UTC','the explicitly validated provider timezone is persisted');
  assert.equal(c.state.results.SPY.fingerprint,'previous-result','unchanged series retains its model result');
@@ -57,11 +57,20 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 
  c=makeContext();
  const revised=bars();revised[1].close=102.5;
- const changed=await c.runInstall(revised,'Yahoo Finance','adjusted',true,'SPY','UTC');
+ const changed=await c.runInstall(revised,'Stooq','raw',true,'SPY','UTC');
  assert.equal(changed,true,'a changed canonical series is detected');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'changed market data invalidates the dependent model result');
  assert.equal(Object.hasOwn(c.state.parents,'SPY'),false,'changed market data invalidates the dependent training lineage');
  assert.ok(c.effects.some(effect=>effect[0]==='render'),'successful install updates the active UI after persistence');
+
+
+ c=makeContext();
+ const migrated=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
+ assert.equal(migrated,true,'legacy adjusted Yahoo volume is migrated into a non-training archive');
+ assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'adjusted Yahoo bars no longer expose unadjusted share volume');
+ assert.deepEqual(c.state.sets.SPY.rawVolumeArchive,{'2026-12-21':1000,'2026-12-22':1200});
+ assert.equal(c.state.sets.SPY.rawVolumeArchiveBasis,'as-traded');
+ assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
