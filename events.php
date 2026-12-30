@@ -133,6 +133,39 @@ function qtEventsTrustsForwardedHeaders(array $server): bool {
  * Validates the browser Origin against the effective public origin. Reverse-proxy
  * headers are ignored unless the actual TCP peer is an explicitly trusted proxy.
  */
+/**
+ * Explicit public origins are preferred on platforms that terminate TLS before
+ * the application container (for example Render). QT_PUBLIC_ORIGINS supports
+ * custom domains; Render's documented RENDER_EXTERNAL_URL is included automatically.
+ */
+function qtEventsConfiguredPublicOrigins(): array {
+    $values = [];
+    $configured = getenv('QT_PUBLIC_ORIGINS');
+    if ($configured !== false && trim($configured) !== '') {
+        $parts = preg_split('/[,;\\s]+/', trim($configured), -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($parts) || !$parts) throw new QTEventError('Öffentliche Origin-Allowlist ungültig.', 503);
+        $values = array_merge($values, $parts);
+    }
+    $renderUrl = getenv('RENDER_EXTERNAL_URL');
+    if ($renderUrl !== false && trim($renderUrl) !== '') $values[] = trim($renderUrl);
+
+    $origins = [];
+    foreach ($values as $value) {
+        $parts = parse_url(trim((string)$value));
+        $scheme = strtolower((string)($parts['scheme'] ?? ''));
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+        if (!is_array($parts) || !in_array($scheme, ['http', 'https'], true) || $host === ''
+            || $port < 1 || $port > 65535
+            || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['path']) || isset($parts['query']) || isset($parts['fragment'])) {
+            throw new QTEventError('Öffentliche Origin-Allowlist enthält einen ungültigen Origin.', 503);
+        }
+        $origins[] = ['scheme'=>$scheme, 'host'=>$host, 'port'=>$port];
+    }
+    return $origins;
+}
+
 function qtEventsAssertSameOrigin(array $server): void {
     $origin = $server['HTTP_ORIGIN'] ?? '';
     if (!is_string($origin)) throw new QTEventError('Origin ungültig.', 403);
@@ -141,7 +174,30 @@ function qtEventsAssertSameOrigin(array $server): void {
     $requested = parse_url($origin);
     $hostHeader = $server['HTTP_HOST'] ?? '';
     if (!is_string($hostHeader) || $hostHeader === '') throw new QTEventError('Host ungültig.', 403);
-    $requestHost = strtolower((string)(parse_url('https://' . $hostHeader, PHP_URL_HOST) ?? ''));
+    $hostParts = parse_url('https://' . $hostHeader);
+    $requestHost = strtolower((string)($hostParts['host'] ?? ''));
+    $publicOrigins = qtEventsConfiguredPublicOrigins();
+    $originScheme = strtolower((string)($requested['scheme'] ?? ''));
+    $originHost = strtolower((string)($requested['host'] ?? ''));
+    $originPort = is_array($requested) ? (int)($requested['port'] ?? ($originScheme === 'https' ? 443 : 80)) : 0;
+    $hostPort = is_array($hostParts) ? (int)($hostParts['port'] ?? ($originScheme === 'https' ? 443 : 80)) : 0;
+    if ($publicOrigins) {
+        $allowed = false;
+        foreach ($publicOrigins as $expected) {
+            if ($expected['scheme'] === $originScheme && $expected['host'] === $originHost && $expected['port'] === $originPort) {
+                $allowed = true;
+                break;
+            }
+        }
+        if (!$allowed || $requestHost !== $originHost || $hostPort !== $originPort
+            || isset($requested['user']) || isset($requested['pass'])
+            || isset($requested['path']) || isset($requested['query']) || isset($requested['fragment'])
+            || !is_array($hostParts) || isset($hostParts['user']) || isset($hostParts['pass'])
+            || isset($hostParts['path']) || isset($hostParts['query']) || isset($hostParts['fragment'])) {
+            throw new QTEventError('Origin ist nicht in der expliziten öffentlichen Allowlist enthalten.', 403);
+        }
+        return;
+    }
     $trustedProxy = qtEventsTrustsForwardedHeaders($server);
     $forwardedProto = $trustedProxy
         ? trim(explode(',', (string)($server['HTTP_X_FORWARDED_PROTO'] ?? ''))[0])
