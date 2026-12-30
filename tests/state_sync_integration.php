@@ -39,11 +39,12 @@ $previousPublicOrigins=getenv('QT_PUBLIC_ORIGINS');
 $previousRenderExternalUrl=getenv('RENDER_EXTERNAL_URL');
 putenv('QT_TRUSTED_PROXY_CIDRS');putenv('QT_PUBLIC_ORIGINS');putenv('RENDER_EXTERNAL_URL');
 [$process,$url] = start_test_server($root,$log);
-function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null,?string $forwardedProto=null,?string $forwardedPort=null): array {
+function request_api(string $url,string $method,string $user,string $token,?array $body=null,?string $origin=null,?string $forwardedProto=null,?string $forwardedPort=null,?string $hostOverride=null): array {
     $headers = ['Authorization: Bearer '.$token,'X-QuantTrend-User: '.$user,'Accept: application/json','Content-Type: application/json'];
     if ($origin !== null) $headers[]='Origin: '.$origin;
     if ($forwardedProto !== null) $headers[]='X-Forwarded-Proto: '.$forwardedProto;
     if ($forwardedPort !== null) $headers[]='X-Forwarded-Port: '.$forwardedPort;
+    if ($hostOverride !== null) $headers[]='Host: '.$hostOverride;
     $context = stream_context_create(['http'=>['method'=>$method,'header'=>implode("\r\n",$headers),'content'=>$body===null?'':json_encode($body,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),'ignore_errors'=>true,'timeout'=>5]]);
     $response = file_get_contents($url,false,$context);
     $status = 0;
@@ -86,6 +87,8 @@ try {
     [$status,$multiHop]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:443','http,https','8080,443');
     check($status===200 && ($multiHop['exists']??null)===true,
         'trusted proxy chains use the rightmost appended scheme and matching rightmost external port');
+    [$status]=request_api($url,'GET','default',$token,null,'https://127.0.0.1','https','443','127.0.0.1:8443');
+    check($status===403,'trusted proxy path rejects a Host authority port that differs from browser Origin even when forwarded port matches');
     stop_test_server($process);
     putenv('QT_TRUSTED_PROXY_CIDRS');
     putenv('QT_PUBLIC_ORIGINS');
