@@ -119,8 +119,8 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(context.bad(legacy),true);
  const imported={source:'Import adjusted-history.csv',basis:'adjusted',bars:[{date:recent,volume:1000}]};
  assert.equal(context.bad(imported),true,'adjusted imports with unknown volume basis are blocked regardless of filename/source');
- const verified={source:'Verified provider',basis:'adjusted',volumeBasis:'adjusted',bars:[{date:recent,volume:1000}]};
- assert.equal(context.bad(verified),false,'only an explicit verified adjusted-volume basis bypasses the guard');
+ const mislabeled={source:'Verified provider',basis:'adjusted',volumeBasis:'adjusted',bars:[{date:recent,volume:1000}]};
+ assert.equal(context.bad(mislabeled),true,'backup metadata alone cannot certify that adjusted volume is split-normalized');
 
  assert.equal(context.fresh(legacy),false,'legacy adjusted series with raw volume must force a refresh');
  const corrected={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:null}]};
