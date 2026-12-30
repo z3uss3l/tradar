@@ -83,6 +83,9 @@ try {
     $port=(string)parse_url($url,PHP_URL_PORT);
     [$status,$proxied]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:'.$port,'https',$port);
     check($status===200 && ($proxied['exists']??null)===true,'explicitly trusted reverse-proxy HTTPS scheme and external port are honored for same-origin sync');
+    [$status,$multiHop]=request_api($url,'GET','default',$token,null,'https://127.0.0.1:443','http,https','8080,443');
+    check($status===200 && ($multiHop['exists']??null)===true,
+        'trusted proxy chains use the rightmost appended scheme and matching rightmost external port');
     stop_test_server($process);
     putenv('QT_TRUSTED_PROXY_CIDRS');
     putenv('QT_PUBLIC_ORIGINS');
