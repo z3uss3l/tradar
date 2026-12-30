@@ -126,11 +126,23 @@ assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kur
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
 assert.match(html,/!isDisallowedLegacyProviderSource\(set\)&&!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude disallowed Twelve Data and mixed-basis adjusted data');
-assert.ok(html.includes("p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||'')))"),
+assert.ok(html.includes("p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||'')))"));
 assert.ok(html.includes("!isDisallowedLegacyProviderSource(state.sets?.[asset])&&!isDisallowedLegacyProviderSource({source:p.source})&&p.volumeBasis!=='unverified'"),
  'prospective champion metrics exclude disallowed current and historical Twelve Data records plus mixed-basis adjusted data');
 
 assert.match(html,/const coverage=validateFullBackfillCoverage\(old\.bars,checked\.bars\)/,'adjusted Yahoo refresh verifies full historical coverage before replacement');
+{
+ const start=html.indexOf('async function loadMarket(');
+ const end=html.indexOf('function sourceSlot(',start);
+ const load=html.slice(start,end);
+ const basisGate=load.indexOf('if(!marketBasisCompatible(state.sets[asset],basis))');
+ const coverageGate=load.indexOf('validateFullBackfillCoverage(old.bars,checked.bars)');
+ const fallbackBasisGate=load.indexOf('if(!marketBasisCompatible(state.sets[asset],basis))',basisGate+1);
+ const fallbackCoverageGate=load.indexOf('validateFullBackfillCoverage(current?.bars,checked.bars)');
+ assert.ok(start>=0&&end>start,'market loader source is available');
+ assert.ok(basisGate>=0&&coverageGate>basisGate,'incoming basis is validated before primary full-backfill coverage');
+ assert.ok(fallbackBasisGate>basisGate&&fallbackCoverageGate>fallbackBasisGate,'fallback basis is validated before fallback full-backfill coverage');
+}
 
 console.log('Market provider routing: Alpha/Twelve API-key routes disabled by free-tier history/licensing limits; Yahoo/Stooq and Binance fallbacks preserved');
 
