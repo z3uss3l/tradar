@@ -74,6 +74,15 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  assert.equal(c.state.sets.SPY.revisions,2,'volume-basis migration is recorded as a revision for each changed bar');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
+ c=makeContext();
+ const imported=await c.runInstall(bars(),'Import adjusted-history.csv','adjusted',false,'SPY','UTC');
+ assert.equal(imported,true,'manual adjusted imports receive the same volume-integrity treatment as provider data');
+ assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'manual adjusted imports cannot pass raw volume into model features');
+ const importedArchive=c.state.sets.SPY.rawVolumeArchive;
+ assert.equal(importedArchive['2026-12-21'].find(entry=>entry.source==='Stooq').basis,'as-traded','raw Stooq volume retains its raw-series provenance');
+ assert.equal(importedArchive['2026-12-21'].find(entry=>entry.source==='Import adjusted-history.csv').basis,'unverified','manual import volume is not falsely certified as as-traded');
+
+
 
  {
   const start=html.indexOf('function validateRawVolumeArchive(');
