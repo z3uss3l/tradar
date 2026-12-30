@@ -109,6 +109,39 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   JSON.stringify([{value:1200,source:'Yahoo Finance',basis:'as-traded'}]),
   'boolean archive values are not coerced into fabricated zero volume');
 
+
+ {
+  const start=html.indexOf('function validateRawVolumeArchive(');
+  const end=html.indexOf('\\nasync function mergeHistoricalAssetFromBackup(',start);
+  assert.ok(start>=0&&end>start,'raw-volume archive validator has stable source boundaries');
+  const context={};vm.createContext(context);
+  vm.runInContext(html.slice(start,end)+'\\nthis.validate=validateRawVolumeArchive;',context);
+  const valid=context.validate({
+   '2026-12-21':[{value:1000,source:'Yahoo Finance',basis:'as-traded'},{value:990,source:'Stooq',basis:'as-traded'}],
+   '2026-12-22':{value:1200,source:'Yahoo Finance',basis:'as-traded'},
+   '2026-12-23':[{value:800,source:'Twelve Data',basis:'unverified'}]
+  });
+  assert.equal(valid['2026-12-21'].length,2,'distinct source provenance is retained');
+  assert.equal(valid['2026-12-22'][0].value,1200);
+  assert.equal(valid['2026-12-23'][0].basis,'unverified','unverified provider volume semantics survive backup validation');
+  const legacy=context.validate({'2026-12-21':1000},'Yahoo Finance');
+  assert.equal(legacy['2026-12-21'][0].source,'legacy-unknown','legacy numeric archive is retained without inventing provenance');
+  assert.equal(context.validate({'2026-12-21':1000},'Twelve Data')['2026-12-21'][0].basis,'unverified');
+  for(const malformed of [
+   {'2026-02-30':[{value:1,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':[{value:-1,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':[{value:1,source:'Yahoo',basis:'adjusted'}]},
+   {'2026-12-21':[{value:1,source:'Yahoo',basis:'as-traded'},{value:2,source:'Yahoo',basis:'as-traded'}]},
+   {'2026-12-21':Array.from({length:9},(_,i)=>({value:i,source:'S'+i,basis:'as-traded'}))},
+   {'2026-12-21':false}
+  ])assert.throws(()=>context.validate(malformed),'malformed archive must be rejected');
+  assert.throws(()=>context.validate(Object.fromEntries(Array.from({length:30001},(_,i)=>['2026-'+String(Math.floor(i/31)+1).padStart(2,'0')+'-'+String(i%31+1).padStart(2,'0'),i]))),/30.000/);
+ }
+ assert.match(html,/set\\.rawVolumeArchive=validateRawVolumeArchive\\(set\\.rawVolumeArchive,set\\.source\\)/,
+  'full backup restore validates the archived source-volume data');
+ assert.match(html,/next\\.rawVolumeArchive=validateRawVolumeArchive\\(candidate\\.rawVolumeArchive,candidate\\.source\\)/,
+  'historical backup recovery validates the archived source-volume data');
+
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
  const prioritySet=c.state.sets['EUNL.DE'],priorityResult=c.state.results['EUNL.DE'],priorityParent=c.state.parents['EUNL.DE'];
