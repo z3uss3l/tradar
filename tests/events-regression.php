@@ -277,6 +277,7 @@ qtAssert(qtEventsIpInCidr('2001:db8::1', '2001:db8::/32')
     && !qtEventsIpInCidr('2001:db9::1', '2001:db8::/32'),
     'Event API trusted-proxy CIDR matching supports IPv6 prefixes');
 
+putenv('QT_TRUSTED_PROXY_CIDRS'); // isolate trust-boundary tests from host environment
 $spoofedOriginRejected = false;
 try {
     qtEventsAssertSameOrigin([
