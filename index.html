@@ -2629,7 +2629,7 @@ function fullMarketBackfillRoute(route,oldBars,bufferDays=45,now=Date.now()){
  if(route?.p!=='yahoo'||!Array.isArray(oldBars)||!oldBars.length)return route;
  if(!Number.isSafeInteger(bufferDays)||bufferDays<0||bufferDays>365)throw Error('Ungültiger Yahoo-Backfill-Puffer.');
  const firstDate=oldBars[0]?.date;
- if(typeof firstDate!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(firstDate)||!Number.isFinite(Date.parse(firstDate+'T00:00:00Z')))throw Error('Erster gespeicherter Handelstag ist ungültig; vollständiger Yahoo-Backfill gesperrt.');
+ if(typeof firstDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(firstDate)||!Number.isFinite(Date.parse(firstDate+'T00:00:00Z'))||new Date(firstDate+'T00:00:00Z').toISOString().slice(0,10)!==firstDate)throw Error('Erster gespeicherter Handelstag ist ungültig; vollständiger Yahoo-Backfill gesperrt.');
  const period1=Math.floor((Date.parse(firstDate+'T00:00:00Z')-bufferDays*864e5)/1000);
  const period2=Math.floor((now+2*864e5)/1000);
  if(!Number.isSafeInteger(period1)||!Number.isSafeInteger(period2)||period2<=period1)throw Error('Yahoo-Backfill-Zeitraum ist ungültig.');
