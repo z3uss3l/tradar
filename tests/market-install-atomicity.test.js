@@ -139,6 +139,34 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
 
 
  {
+  const normalizeStart=html.indexOf('function normalizeRestoredMarketSet(');
+  const normalizeEnd=html.indexOf('\nasync function mergeHistoricalAssetFromBackup(',normalizeStart);
+  assert.ok(normalizeStart>=0&&normalizeEnd>normalizeStart,'full-restore market-data normalization has stable source boundaries');
+  const validateStart=html.indexOf('function validateRawVolumeArchive(');
+  const validateEnd=html.indexOf('\nfunction mergeRawVolumeArchives(',validateStart);
+  const mergeEnd=html.indexOf('\nasync function mergeHistoricalAssetFromBackup(',validateEnd);
+  const context={validateBars:rows=>({bars:rows.map(row=>({...row})),excluded:0}),marketTimezoneForAsset:()=> 'UTC'};
+  vm.createContext(context);
+  vm.runInContext(html.slice(validateStart,mergeEnd)+'\n'+html.slice(normalizeStart,normalizeEnd)+'\nthis.normalize=normalizeRestoredMarketSet;',context);
+  const restored=context.normalize({
+   source:'Import SPY.csv',basis:'adjusted',timezone:'UTC',
+   bars:[
+    {date:'2026-12-21',open:100,high:102,low:99,close:101,volume:1000},
+    {date:'2026-12-22',open:101,high:103,low:100,close:102,volume:1200}
+   ],
+   rawVolumeArchive:{'2026-12-20':[{value:900,source:'Twelve Data',basis:'unverified'}]}
+  },'SPY');
+  assert.ok(restored.bars.every(bar=>bar.volume===null),'full restore removes unverified volume from adjusted model bars');
+  assert.equal(restored.volumeBasis,'not-provided','full restore records adjusted model volume as explicitly unavailable');
+  assert.equal(restored.rawVolumeArchiveBasis,'source-qualified');
+  assert.equal(restored.rawVolumeArchive['2026-12-20'][0].basis,'unverified','full restore retains existing unverified provider provenance');
+  assert.equal(restored.rawVolumeArchive['2026-12-21'][0].source,'Import SPY.csv');
+  assert.equal(restored.rawVolumeArchive['2026-12-21'][0].basis,'unverified','generic manual-import volume is not certified as as-traded');
+  assert.equal(restored.rawVolumeArchive['2026-12-21'][0].value,1000);
+  assert.match(html,/delete s\.parents\?\.\[key\]/,'full restore invalidates stale training lineage when adjusted bars are normalized');
+ }
+
+ {
   const validatorStart=html.indexOf('function validateRawVolumeArchive(');
   const mergeStart=html.indexOf('async function mergeHistoricalAssetFromBackup(',validatorStart);
   const mergeEnd=html.indexOf('\nasync function searchRootHistoricalBackup(',mergeStart);
