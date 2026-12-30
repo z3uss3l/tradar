@@ -98,6 +98,10 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
   ])assert.throws(()=>context.validate(malformed),'malformed archive must be rejected');
   assert.throws(()=>context.validate(Object.fromEntries(Array.from({length:30001},(_,i)=>['2026-'+String(Math.floor(i/31)+1).padStart(2,'0')+'-'+String(i%31+1).padStart(2,'0'),i]))),/30.000/);
  }
+ assert.match(html,/set\.rawVolumeArchive=validateRawVolumeArchive\(set\.rawVolumeArchive,set\.source\)/,
+  'full backup restore validates the archived source-volume data');
+ assert.match(html,/next\.rawVolumeArchive=validateRawVolumeArchive\(candidate\.rawVolumeArchive,candidate\.source\)/,
+  'historical backup recovery validates the archived source-volume data');
 
  let saves=0;
  c=makeContext({asset:'EUNL.DE',priority:['EUNL.DE'],save:async()=>{saves++;}});
