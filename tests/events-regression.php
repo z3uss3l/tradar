@@ -277,6 +277,60 @@ qtAssert(qtEventsIpInCidr('2001:db8::1', '2001:db8::/32')
     && !qtEventsIpInCidr('2001:db9::1', '2001:db8::/32'),
     'Event API trusted-proxy CIDR matching supports IPv6 prefixes');
 
+$spoofedOriginRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '192.168.1.25',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'trade.example',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_PORT' => '443',
+        'SERVER_PORT' => '10000'
+    ]);
+} catch (QTEventError $e) {
+    $spoofedOriginRejected = $e->status === 403;
+}
+qtAssert($spoofedOriginRejected, 'Event API ignores spoofed forwarded scheme/port from an untrusted socket peer');
+
+qtEventsAssertSameOrigin([
+    'REMOTE_ADDR' => '192.168.1.25',
+    'HTTP_ORIGIN' => 'https://trade.example',
+    'HTTP_HOST' => 'trade.example',
+    'HTTP_X_FORWARDED_PROTO' => 'http',
+    'HTTP_X_FORWARDED_PORT' => '80',
+    'HTTPS' => 'on',
+    'SERVER_PORT' => '443'
+]);
+qtAssert(true, 'Native HTTPS origin is validated from server transport metadata, not spoofed forwarded headers');
+
+putenv('QT_TRUSTED_PROXY_CIDRS=10.0.0.0/8');
+qtEventsAssertSameOrigin([
+    'REMOTE_ADDR' => '10.0.0.5',
+    'HTTP_ORIGIN' => 'https://trade.example',
+    'HTTP_HOST' => 'trade.example',
+    'HTTP_X_FORWARDED_PROTO' => 'https',
+    'HTTP_X_FORWARDED_PORT' => '443',
+    'SERVER_PORT' => '10000'
+]);
+qtAssert(true, 'Explicitly trusted reverse proxy may supply the public HTTPS scheme and port');
+
+putenv('QT_TRUSTED_PROXY_CIDRS=invalid-cidr');
+$invalidProxyOriginRejected = false;
+try {
+    qtEventsAssertSameOrigin([
+        'REMOTE_ADDR' => '10.0.0.5',
+        'HTTP_ORIGIN' => 'https://trade.example',
+        'HTTP_HOST' => 'trade.example',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_PORT' => '443',
+        'SERVER_PORT' => '10000'
+    ]);
+} catch (QTEventError $e) {
+    $invalidProxyOriginRejected = $e->status === 503;
+}
+qtAssert($invalidProxyOriginRejected, 'Invalid trusted-proxy configuration fails closed during Event API origin validation');
+
+
 if (function_exists('proc_open')) {
     $parallelDir = $rateBase . '/qt-events-rate-parallel-' . bin2hex(random_bytes(8));
     $parallelIp = '198.51.100.22';
