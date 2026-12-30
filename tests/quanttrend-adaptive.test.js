@@ -242,6 +242,18 @@ test('adjusted Yahoo/Alpha volume integrity guard rejects mixed-basis legacy bar
   assert.ok(html.includes("active=()=>isDisallowedLegacyProviderSource(state.sets[state.asset])?null:state.sets[state.asset]"),
     'legacy Twelve Data data is hidden from the active market-data view');
   assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set)||hasUnverifiedAdjustedYahooVolume(set))return null"),
+
+  assert.ok(html.includes("const rawVolumeArchive=structuredClone(old?.rawVolumeArchive||{})"), 'adjusted raw-volume archive staging deep-clones nested source entries before a write');
+  assert.ok(html.includes("function marketBasisCompatible(current,incoming){return isDisallowedLegacyProviderSource(current)||current?.basis!=='adjusted'||incoming==='adjusted'}"), 'quarantined Twelve Data data cannot block an eligible raw provider replacement');
+  assert.ok(html.includes("function hasHistoricalData(asset=state.asset,minimum=51){\\n const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars;"), 'legacy Twelve Data data is not treated as an eligible historical dataset');
+  assert.ok(html.includes("function contextFactors(){const enabled=$('crossMarket').checked,sets=['SPY','QQQ','BTC'].map(a=>{const live=state.sets[a];return isDisallowedLegacyProviderSource(live)?SNAPSHOTS[a]:live||SNAPSHOTS[a]});"), 'cross-market training factors exclude legacy Twelve Data data');
+  assert.ok(html.includes("p.volumeBasis!=='unverified'&&(p.volumeBasis!==undefined||!(p.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(p.source||''))))"), 'prospective journal/reflection metrics exclude unverified adjusted-volume lineage');
+  assert.ok(html.includes("if(isDisallowedLegacyProviderSource(set))throw Error('Twelve Data Basic Altbestand ist für sichtbare App-Nutzung nicht freigegeben; Event-Studie erst nach zulässigem Provider-Backfill.')"), 'event studies reject unlicensed legacy market data');
+  assert.ok(html.includes("const set=state.sets?.[asset],bars=isDisallowedLegacyProviderSource(set)?null:set?.bars"), 'cross-ETF dependency diagnostics exclude unlicensed history');
+  assert.ok(html.includes("gespeicherter Twelve-Data-Basic-Altbestand gesperrt"), 'market preflight explicitly marks legacy Twelve Data history as blocked');
+  assert.ok(html.includes("priceSource:state.sets[asset]?.source"), 'event results store their source provenance');
+  assert.ok(html.includes("const eligible=!!set&&!isDisallowedLegacyProviderSource(set)"), 'event exports require an eligible current market-data source');
+
     'ETF recommendations reject all ineligible adjusted-provider data');
   assert.equal(guard({source:'Yahoo Finance',basis:'adjusted',bars:[{volume:null}]}),false);
   assert.equal(guard({source:'Stooq',basis:'raw',bars:[{volume:1000}]}),false);
