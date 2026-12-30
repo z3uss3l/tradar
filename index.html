@@ -1538,8 +1538,8 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
  const rawVolumeArchive={...(old?.rawVolumeArchive||{})};
  if(preserveRawVolume){
   const archiveRows=[
-   ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source})):[]),
-   ...(Array.isArray(raw)?raw.map(bar=>({...bar,_archiveSource:source})):[])
+   ...(Array.isArray(old?.bars)?old.bars.map(bar=>({...bar,_archiveSource:old.source,_archiveBasis:old.basis})):[]),
+   ...(Array.isArray(raw)?raw.map(bar=>({...bar,_archiveSource:source,_archiveBasis:basis})):[])
   ];
   for(const bar of archiveRows){
    const archivedValue=bar?.rawVolume??bar?.raw_volume??bar?.volume;
@@ -1548,8 +1548,8 @@ async function install(raw,source,basis='unknown',merge=false,asset=state.asset,
     const archivedSource=String(bar._archiveSource||source);
     let entries=rawVolumeArchive[bar.date];
     if(!Array.isArray(entries))entries=entries&&typeof entries==='object'?[entries]:
-      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'as-traded'}]:[];
-    const entry={value:volume,source:archivedSource,basis:/twelve/i.test(archivedSource)?'unverified':'as-traded'};
+      Number.isFinite(Number(entries))?[{value:Number(entries),source:'legacy-unknown',basis:'unverified'}]:[];
+    const entry={value:volume,source:archivedSource,basis:bar._archiveBasis==='raw'||/(?:yahoo|alpha)/i.test(archivedSource)?'as-traded':'unverified'};
     const existingIndex=entries.findIndex(item=>item?.source===archivedSource);
     if(existingIndex>=0)entries[existingIndex]=entry;else entries.push(entry);
     rawVolumeArchive[bar.date]=entries;
@@ -1692,7 +1692,7 @@ async function verifyJournalSeals(){
  return {checked,missing,invalid};
 }
 
-function recordPrediction(asset){let set=state.sets[asset],r=state.results[asset],bar=set.bars.at(-1),key=JSON.stringify([asset,set.source,set.basis,bar.date,r.cfg.h,r.cfg.k,r.version]);if(state.journal.some(x=>x.key===key||(x.asset===asset&&x.source===set.source&&x.basis===set.basis&&x.asof===bar.date&&x.h===r.cfg.h&&x.k===r.cfg.k&&x.engineVersion===r.version)))return;const entry={key,engineVersion:r.version,asset,source:set.source,basis:set.basis,volumeBasis:hasUnverifiedAdjustedYahooVolume(set)?'unverified':set.basis==='adjusted'&&/(?:yahoo|alpha|twelve)/i.test(String(set.source||''))?'not-provided':'source-native',createdAt:new Date().toISOString(),asof:bar.date,anchor:structuredClone(bar),fingerprint:set.fingerprint,h:r.cfg.h,k:r.cfg.k,atr:r.ind.at(-1).atr,p:r.p,models:r.currentP,params:r.params,mode:'Zeitprüfung offen',outcome:null,status:'offen'};state.journal.push(entry);return entry}
+function recordPrediction(asset){let set=state.sets[asset],r=state.results[asset],bar=set.bars.at(-1),key=JSON.stringify([asset,set.source,set.basis,bar.date,r.cfg.h,r.cfg.k,r.version]);if(state.journal.some(x=>x.key===key||(x.asset===asset&&x.source===set.source&&x.basis===set.basis&&x.asof===bar.date&&x.h===r.cfg.h&&x.k===r.cfg.k&&x.engineVersion===r.version)))return;const entry={key,engineVersion:r.version,asset,source:set.source,basis:set.basis,volumeBasis:hasUnverifiedAdjustedYahooVolume(set)?'unverified':set.basis==='adjusted'?'not-provided':'source-native',createdAt:new Date().toISOString(),asof:bar.date,anchor:structuredClone(bar),fingerprint:set.fingerprint,h:r.cfg.h,k:r.cfg.k,atr:r.ind.at(-1).atr,p:r.p,models:r.currentP,params:r.params,mode:'Zeitprüfung offen',outcome:null,status:'offen'};state.journal.push(entry);return entry}
 const validP=a=>Array.isArray(a)&&a.length===3&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&Math.abs(a.reduce((sum,v)=>sum+v,0)-1)<1e-5;
 function validJournalInputs(p) {
     const a = p?.anchor;
