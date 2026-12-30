@@ -68,7 +68,7 @@ const makeContext=({save=async()=>{},result={fingerprint:'previous-result'},pare
  const migrated=await c.runInstall(bars(),'Yahoo Finance','adjusted',true,'SPY','UTC');
  assert.equal(migrated,true,'legacy adjusted Yahoo volume is migrated into a non-training archive');
  assert.ok(c.state.sets.SPY.bars.every(bar=>bar.volume===null),'adjusted Yahoo bars no longer expose unadjusted share volume');
- assert.deepEqual(c.state.sets.SPY.rawVolumeArchive,{'2026-12-21':1000,'2026-12-22':1200});
+ assert.equal(JSON.stringify(c.state.sets.SPY.rawVolumeArchive),JSON.stringify({'2026-12-21':1000,'2026-12-22':1200}));
  assert.equal(c.state.sets.SPY.rawVolumeArchiveBasis,'as-traded');
  assert.equal(Object.hasOwn(c.state.results,'SPY'),false,'migration invalidates model results trained on mixed price/volume bases');
 
