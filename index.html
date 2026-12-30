@@ -3382,7 +3382,7 @@ function buildEventStudyCases(asset){
             cases.push(cas);counters.eligible++;
         }
     }
-    return {cases,counters,basisVerified,benchmarkBasisVerified:!benchmark||benchmark.basis==='adjusted',catalogVersions:new Set(rows.map(r=>r.catalog_sha256).filter(Boolean)).size};
+    return {cases,counters,basisVerified,benchmarkBasisVerified:asset==='SPY'||!!benchmark&&benchmark.basis==='adjusted',catalogVersions:new Set(rows.map(r=>r.catalog_sha256).filter(Boolean)).size};
 }
 async function eventAnalogRun(){
     const output=$('eventAnalogOutput'),asset=state.asset,epoch=networkEpoch,priceSource=state.sets?.[asset]?.source,priceFingerprint=state.sets?.[asset]?.fingerprint;
@@ -4048,8 +4048,7 @@ const QT12Dependency=(()=>{
   const flags=[];
   if(!basisOK)flags.push('Mindestens eine Kursreihe ist nicht als adjustiert bestätigt; Ausschüttungseffekte können Renditekorrelationen verzerren.');
   if(assets.some(asset=>isDisallowedLegacyProviderSource(state.sets?.[asset])))flags.push('Mindestens ein gespeicherter Twelve-Data-Basic-Datensatz ist für sichtbare App-Nutzung nicht freigegeben und bleibt für Signale/Training gesperrt.');
-  if(assets.some(asset=>isDisallowedLegacyProviderSource(state.sets?.[asset])))flags.push('Mindestens eine Kursreihe stammt aus Twelve Data Basic und bleibt wegen nicht nachgewiesener Display-Berechtigung vollständig gesperrt.');
-  if(assets.some(asset=>hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])))flags.push('Mindestens eine adjustierte Yahoo-/Alpha-Kursreihe enthält noch nicht normalisiertes Rohvolumen. Das betreffende Asset bleibt für Signale und Training gesperrt, bis der vollständige Backfill abgeschlossen ist.');
+  if(assets.some(asset=>hasUnverifiedAdjustedYahooVolume(state.sets?.[asset])))flags.push('Mindestens eine adjustierte Yahoo-/Alpha-/Twelve-Data-Kursreihe enthält noch nicht normalisiertes Rohvolumen. Das betreffende Asset bleibt für Signale und Training gesperrt, bis der vollständige Backfill abgeschlossen ist.');
   if(d.pairs.some(x=>x.n<120))flags.push('Mindestens ein ETF-Paar hat weniger als 120 gemeinsame Tagesrenditen.');
   if(same)flags.push('Alle verfügbaren Richtungsprognosen zeigen '+direction+'. Wegen der gemessenen Abhängigkeit ist das keine unabhängige Mehrfachbestätigung.');
   if(!flags.length)flags.push('Abhängigkeiten sind deskriptiv; Korrelation und Lead-Lag belegen keine Kausalität.');
