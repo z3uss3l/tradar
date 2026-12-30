@@ -54,7 +54,7 @@ test('Tactical UI rejects unknown ING venues instead of defaulting them to zero 
 test('Tactical UI discloses the exact supported ING venues and excludes Munich brokerage',()=>{
  assert.match(ui,/Direkthandel 0,00 €/);
  assert.match(ui,/Xetra 2,90 €/);
- assert.match(ui,/Stuttgart \/ Euwax \/ Frankfurt Zertifikate 1,90 € je Seite/);
+ assert.match(ui,/Stuttgart 1,90 € je Seite/);
  assert.match(ui,/München wird wegen zusätzlicher, hier nicht modellierter Courtage nicht angeboten/);
  assert.match(ui,/Euwax und Frankfurt Zertifikate sind wegen zusätzlicher produktabhängiger Entgelte nicht freigegeben/);
  assert.match(ui,/Tactical-UI akzeptiert nur EUR-Quotes/);
