@@ -2466,7 +2466,7 @@ function marketSymbol(asset,p,override=''){if(override)return override;const map
 function keyFor(p){if(!SECURE_APP_ORIGIN)return '';return $(p==='alpha'?'alphaKey':'twelveKey').value.trim()||($('provider').value===p?$('apiKey').value.trim():'')}
 function marketRoutes(asset){
  let selected=$('provider').value,override=$('symbol').value.trim(),preferred=selected==='auto'?(asset==='BTC'?'binance':'yahoo'):selected;
- const twelveBasicEligible=false; // Basic permits internal non-display use only; QuantTrend renders market data, so no Basic route is licensed.
+ const twelveBasicEligible=false; // Personal/internal Basic use does not authorize external display to users of this publicly hosted app; no commercial display grant or private access boundary is verified.
  const alphaFreeEligible=false;
  if(override&&preferred==='binance'&&override!=='BTCUSDT')throw Error('BTC ist fest BTC/USDT zugeordnet. Abweichendes Symbol nicht zulässig.');
  if(override&&selected==='auto')log('info',asset==='BTC'?'Eigenes BTCUSDT-Symbol: Binance wird verwendet.':'Automatisch mit eigenem Symbol: Yahoo verwendet exakt '+override+'. Für Stooq, Twelve Data oder Alpha Vantage den Anbieter ausdrücklich wählen; deren Symbolformate können abweichen.');
@@ -2480,7 +2480,7 @@ function marketRoutes(asset){
  }
  if(!twelveBasicEligible){
   list=list.filter(p=>p!=='twelve');
-  if(keyFor('twelve')&&(selected==='twelve'||$('fallbacks').checked))log('warn','Twelve Data Basic ist laut Tarif nur für interne Non-Display-Nutzung freigegeben. QuantTrend zeigt Kursreihen in Charts und Tabellen; daher wird Twelve Data Basic für alle Assets nicht angefragt. XETRA ist zusätzlich nicht im Basic-Marktumfang enthalten. Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.');
+  if(keyFor('twelve')&&(selected==='twelve'||$('fallbacks').checked))log('warn','Twelve Data Basic ist auf persönliche/interne Nutzung begrenzt; externe Anzeige für App-Nutzer erfordert eine gesonderte kommerzielle Berechtigung. Da diese Berechtigung und eine interne Zugriffsbeschränkung für dieses Deployment nicht nachgewiesen sind, wird Twelve Data für alle Assets deaktiviert. Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.');
  }
  if(list.includes('alpha')&&!alphaFreeEligible){
   list=list.filter(p=>p!=='alpha');
