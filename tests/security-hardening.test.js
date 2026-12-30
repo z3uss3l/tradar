@@ -217,3 +217,8 @@ test('Event API and State Sync support explicit public origins for TLS-terminati
  assert.ok(events.includes('$publicOrigins = qtEventsConfiguredPublicOrigins()'));
  assert.ok(sync.includes('$publicOrigins = qt_public_origins()'));
 });
+
+test('Event API and State Sync reject malformed Host authority components',()=>{
+ assert.match(events,/!is_array\(\$hostParts\) \|\| isset\(\$hostParts\['user'\]\)/);
+ assert.match(sync,/!is_array\(\$hostParts\) \|\| isset\(\$hostParts\['user'\]\)/);
+});
