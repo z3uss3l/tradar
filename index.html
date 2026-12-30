@@ -2306,7 +2306,7 @@ function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
  if(typeof raw!=='object'||Array.isArray(raw))throw Error('Rohvolumenarchiv ist kein gültiges Datumsobjekt.');
  const dates=Object.keys(raw);
  if(dates.length>30000)throw Error('Rohvolumenarchiv überschreitet 30.000 Tagesdatensätze.');
- const normalized={};
+ const normalized={},defaultSource=typeof fallbackSource==='string'&&fallbackSource.trim()?fallbackSource.trim():'legacy-unknown';
  for(const date of dates){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
    throw Error('Rohvolumenarchiv enthält ein ungültiges Tagesdatum.');
@@ -2321,7 +2321,7 @@ function validateRawVolumeArchive(raw,fallbackSource='legacy-unknown'){
    if(!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('Rohvolumenarchiv enthält einen ungültigen Eintrag am '+date+'.');
    const value=typeof entry.value==='number'?entry.value:
     typeof entry.value==='string'&&entry.value.trim()!==''?Number(entry.value):NaN;
-   const source=typeof entry.source==='string'&&entry.source.trim()?entry.source.trim():String(fallbackSource||'legacy-unknown');
+   const source=typeof entry.source==='string'&&entry.source.trim()?entry.source.trim():defaultSource;
    const basis=entry.basis===undefined?'unverified':entry.basis;
    if(!Number.isFinite(value)||value<0||source.length>160||!['as-traded','unverified'].includes(basis)||sources.has(source))
     throw Error('Rohvolumenarchiv enthält ungültige Werte oder Quellenherkunft am '+date+'.');
