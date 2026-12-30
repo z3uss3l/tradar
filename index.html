@@ -2467,7 +2467,7 @@ function keyFor(p){if(!SECURE_APP_ORIGIN)return '';return $(p==='alpha'?'alphaKe
 function marketRoutes(asset){
  let selected=$('provider').value,override=$('symbol').value.trim(),preferred=selected==='auto'?(asset==='BTC'?'binance':'yahoo'):selected;
  const instrumentType=ASSETS[asset]?.[1]||'';
- const twelveBasicEligible=['etf','stock'].includes(instrumentType)&&!String(asset).endsWith('.DE');
+ const twelveBasicEligible=false; // Basic permits internal non-display use only; QuantTrend renders market data, so no Basic route is licensed.
  const alphaFreeEligible=false;
  if(override&&preferred==='binance'&&override!=='BTCUSDT')throw Error('BTC ist fest BTC/USDT zugeordnet. Abweichendes Symbol nicht zulässig.');
  if(override&&selected==='auto')log('info',asset==='BTC'?'Eigenes BTCUSDT-Symbol: Binance wird verwendet.':'Automatisch mit eigenem Symbol: Yahoo verwendet exakt '+override+'. Für Stooq, Twelve Data oder Alpha Vantage den Anbieter ausdrücklich wählen; deren Symbolformate können abweichen.');
@@ -2479,11 +2479,9 @@ function marketRoutes(asset){
    if(keyFor('twelve'))log('warn','Twelve Data Basic deckt XETRA/Deutschland nicht ab; internationale Börsen erfordern mindestens Grow. Free-only-Routing überspringt Twelve Data für '+asset+'.');
   }else list=[...list,...(keyFor('twelve')&&twelveBasicEligible?['twelve']:[]),...(keyFor('alpha')&&alphaFreeEligible?['alpha']:[]),'yahoo','stooq'];
  }
- if(list.includes('twelve')&&!twelveBasicEligible){
+ if(!twelveBasicEligible){
   list=list.filter(p=>p!=='twelve');
-  if(keyFor('twelve'))log('warn',String(asset).endsWith('.DE')
-   ?'Twelve Data Basic deckt deutsche XETRA-Listings nicht ab; internationale Börsen erfordern mindestens Grow. Twelve Data wird unter der Free-only-Vorgabe übersprungen.'
-   :'Twelve Data Basic ist hier nicht verfügbar: der kostenlose Tarif deckt US-Aktien und US-ETFs ab, keine Futures oder sonstigen Assetklassen.');
+  if(keyFor('twelve')&&(selected==='twelve'||$('fallbacks').checked))log('warn','Twelve Data Basic ist laut Tarif nur für interne Non-Display-Nutzung freigegeben. QuantTrend zeigt Kursreihen in Charts und Tabellen; daher wird Twelve Data Basic für alle Assets nicht angefragt. XETRA ist zusätzlich nicht im Basic-Marktumfang enthalten.');
  }
  if(list.includes('alpha')&&!alphaFreeEligible){
   list=list.filter(p=>p!=='alpha');
@@ -2516,20 +2514,11 @@ function marketLinks(){let asset=state.asset,st=marketSymbol(asset,'stooq'),yh=m
 const sessionMarketFetches=new Map();
 function marketAccessHints(){
  if(state.asset==='BTC')return [];
- const selected=$('provider').value,override=$('symbol').value.trim(),type=ASSETS[state.asset]?.[1]||'';
- const hints=[],germanListing=String(state.asset).endsWith('.DE')||ETF_META[state.asset]?.twelveMic==='XETR';
- const twelveEligible=['etf','stock'].includes(type)&&!germanListing;
- if(germanListing)hints.push('Twelve Data Basic (kostenlos) enthält keine deutschen XETRA-Listings; Deutschland ist erst ab Grow verfügbar. QuantTrend überspringt Twelve Data hier konsequent und verwendet kostenlose Alternativen.');
+ const selected=$('provider').value,override=$('symbol').value.trim();
+ const hints=[];
+ if(selected==='twelve'||keyFor('twelve'))hints.push('Twelve Data Basic ist nur für interne Non-Display-Nutzung lizenziert. QuantTrend zeigt Kursreihen in Charts und Tabellen; deshalb wird der kostenlose Basic-Tarif für kein Asset als Kursquelle verwendet. XETRA ist zusätzlich nicht im Basic-Marktumfang enthalten.');
  if(selected==='alpha'||keyFor('alpha'))hints.push('Alpha Vantage Free compact liefert höchstens 100 Tagesbars; QuantTrend benötigt mindestens 500 für jedes Training. Der Free-Endpunkt wird daher nicht als Kursquelle verwendet; kein Premium-Aufruf.');
- if(selected==='twelve'||keyFor('twelve'))if(typeof navigator==='undefined'||typeof navigator.locks?.request!=='function')hints.push('Twelve Data Basic ist gesperrt: Dieser Browser stellt keine sichere tabübergreifende Web-Lock-Sperre für die Free-Tier-Kontingente bereit. Verwenden Sie einen aktuellen Browser mit Web Locks; es wurde kein API-Aufruf gesendet.');
- for(const p of ['twelve']){
-  const eligible=p==='twelve'?twelveEligible:false;
-  if(!eligible||keyFor(p))continue;
-  if(selected===p||($('fallbacks').checked&&!override)){
-   const name=p==='twelve'?'Twelve Data Basic':'Alpha Vantage Free';
-   hints.push(selected===p?name+' ist ausgewählt, aber der API-Key fehlt. Mit aktivierten Alternativen werden weiterhin Yahoo Finance und Stooq ohne API-Key versucht.':'Optionaler Ausweichanbieter '+name+' nicht konfiguriert (API-Key fehlt); Yahoo Finance und Stooq werden weiterhin ohne API-Key versucht.');
-  }
- }
+
  return hints;
 }
 function renderDataPreflight(){
