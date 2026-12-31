@@ -70,14 +70,21 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 // Incremental refreshes request only the last seven days plus an overlap, not the full five-year history.
 {
  const source=html.slice(html.indexOf('function marketDataFresh('),html.indexOf('\nasync function loadMarket',html.indexOf('function marketDataFresh(')));
- const context={dateNow:()=> '2026-12-17',URL,Date};
+ const context={dateNow:()=> '2026-12-17',URL,Date,isDisallowedLegacyProviderSource:set=>!!(set&&/twelve data/i.test(String(set.source||'')))};
+ vm.runInNewContext(html.slice(html.indexOf('function fullMarketBackfillRoute('),html.indexOf('function incrementalMarketRoute('))+'\nthis.__full=fullMarketBackfillRoute;',context);
  vm.runInNewContext(source+'\nthis.__incremental=incrementalMarketRoute;',context);
  const last='2026-12-10';
  const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
  const adjustedYahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last,'adjusted');
  assert.equal(adjustedYahoo.incremental,false,'adjusted Yahoo history must be fully backfilled because corporate actions revise older bars');
- assert.equal(new URL(adjustedYahoo.url).searchParams.get('range'),'5y');
- assert.equal(new URL(adjustedYahoo.url).searchParams.has('period1'),false);
+ const adjustedBackfill=context.__full(adjustedYahoo,[{date:last}],45,Date.parse('2026-12-17T00:00:00Z'));
+ assert.equal(new URL(adjustedBackfill.url).searchParams.has('range'),false);
+ assert.equal(Number(new URL(adjustedBackfill.url).searchParams.get('period1')),Math.floor(Date.parse('2026-10-26T00:00:00Z')/1000));
+ assert.equal(adjustedBackfill.incremental,false);
+ const full=context.__full({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},[{date:'2021-12-01'}],45,Date.parse('2026-12-17T00:00:00Z'));
+ assert.equal(new URL(full.url).searchParams.has('range'),false);
+ assert.equal(Number(new URL(full.url).searchParams.get('period1')),Math.floor(Date.parse('2021-10-17T00:00:00Z')/1000));
+ assert.equal(full.backfillFrom,'2021-10-17');
 
  assert.equal(yahoo.incremental,true);
  assert.equal(new URL(yahoo.url).searchParams.has('range'),false);
@@ -112,7 +119,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  const start=html.indexOf('function hasUnverifiedAdjustedYahooVolume(');
  const end=html.indexOf('function validateFullBackfillCoverage(',start);
  assert.ok(start>=0&&end>start,'adjusted Yahoo volume integrity gate exists');
- const context={Date};
+ const context={Date,isDisallowedLegacyProviderSource:set=>!!(set&&/twelve data/i.test(String(set.source||'')))};
  vm.runInNewContext(html.slice(start,end)+'\nthis.fresh=marketDataFresh;this.bad=hasUnverifiedAdjustedYahooVolume;',context);
  const recent=new Date(Date.now()-86400000).toISOString().slice(0,10);
  const legacy={source:'Yahoo Finance',basis:'adjusted',bars:[{date:recent,volume:1000}]};
@@ -122,7 +129,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  assert.equal(context.bad(corrected),false);
  assert.equal(context.fresh(corrected),true,'adjusted series with unknown volume basis can be considered fresh');
 }
-assert.match(html,/Training gesperrt: gespeicherte adjustierte Yahoo-\/Alpha-Kurse/,'manual training rejects legacy mixed-basis adjusted data');
+assert.ok(html.includes('Training gesperrt: gespeicherte adjustierte Yahoo-/Alpha-/Twelve-Data-Kurse'),'manual training rejects legacy mixed-basis adjusted data');
 assert.match(html,/UNVERIFIED_ADJUSTED_VOLUME/,'portfolio recommendations fail closed on legacy adjusted series with raw volume');
 assert.match(html,/result=\(\)=>\{const set=state\.sets\[state\.asset\];return isDisallowedLegacyProviderSource\(set\)\|\|hasUnverifiedAdjustedYahooVolume\(set\)\?null:state\.results\[state\.asset\]\}/,'stale model results are hidden for disallowed Twelve Data or mixed-basis adjusted data');
 assert.match(html,/!isDisallowedLegacyProviderSource\(set\)&&!hasUnverifiedAdjustedYahooVolume\(set\)&&res\.fingerprint/,'portfolio backtests exclude disallowed Twelve Data and mixed-basis adjusted data');
@@ -181,7 +188,7 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  const values=new Map();
  const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
  const context={localStorage,Map,Date,JSON,Math,Number,String};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.remaining=marketBackfillRetryRemaining;this.defer=deferMarketBackfill;this.clear=clearMarketBackfillRetry;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.remaining=marketBackfillRetryRemaining;this.defer=deferMarketBackfill;this.clear=clearMarketBackfillRetry;',context);
  const now=Date.parse('2026-12-30T20:00:00Z');
  const first=context.defer('XMAW.DE','yahoo','Adj-Close fehlt',now);
  assert.equal(first.retryAfter-now,15*60*1000,'first failed full backfill receives a 15-minute cooldown');
