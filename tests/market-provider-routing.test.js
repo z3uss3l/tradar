@@ -77,9 +77,10 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
  const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
  const adjustedYahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last,'adjusted');
  assert.equal(adjustedYahoo.incremental,false,'adjusted Yahoo history must be fully backfilled because corporate actions revise older bars');
- assert.equal(new URL(adjustedYahoo.url).searchParams.has('range'),false);
- assert.equal(Number(new URL(adjustedYahoo.url).searchParams.get('period1')),Math.floor((Date.parse('2026-12-10T00:00:00Z')-45*864e5)/1000));
- assert.equal(adjustedYahoo.incremental,false);
+ const adjustedBackfill=context.__full(adjustedYahoo,[{date:last}],45,Date.parse('2026-12-17T00:00:00Z'));
+ assert.equal(new URL(adjustedBackfill.url).searchParams.has('range'),false);
+ assert.equal(Number(new URL(adjustedBackfill.url).searchParams.get('period1')),Math.floor(Date.parse('2026-10-26T00:00:00Z')/1000));
+ assert.equal(adjustedBackfill.incremental,false);
  const full=context.__full({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},[{date:'2021-12-01'}],45,Date.parse('2026-12-17T00:00:00Z'));
  assert.equal(new URL(full.url).searchParams.has('range'),false);
  assert.equal(Number(new URL(full.url).searchParams.get('period1')),Math.floor(Date.parse('2021-10-17T00:00:00Z')/1000));
