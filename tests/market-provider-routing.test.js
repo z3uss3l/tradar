@@ -188,7 +188,7 @@ console.log('Market provider routing: Alpha/Twelve API-key routes disabled by fr
  const values=new Map();
  const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
  const context={localStorage,Map,Date,JSON,Math,Number,String};
- vm.runInNewContext(html.slice(start,end)+'\\nthis.remaining=marketBackfillRetryRemaining;this.defer=deferMarketBackfill;this.clear=clearMarketBackfillRetry;',context);
+ vm.runInNewContext(html.slice(start,end)+'\nthis.remaining=marketBackfillRetryRemaining;this.defer=deferMarketBackfill;this.clear=clearMarketBackfillRetry;',context);
  const now=Date.parse('2026-12-30T20:00:00Z');
  const first=context.defer('XMAW.DE','yahoo','Adj-Close fehlt',now);
  assert.equal(first.retryAfter-now,15*60*1000,'first failed full backfill receives a 15-minute cooldown');
