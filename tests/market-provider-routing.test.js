@@ -71,7 +71,7 @@ assert.deepEqual(Array.from(new Set(context.__routes.map(r=>r.p))),['yahoo','yah
 {
  const source=html.slice(html.indexOf('function marketDataFresh('),html.indexOf('\nasync function loadMarket',html.indexOf('function marketDataFresh(')));
  const context={dateNow:()=> '2026-12-17',URL,Date};
- vm.runInNewContext(html.slice(html.indexOf('function fullMarketBackfillRoute('),html.indexOf('function incrementalMarketRoute('))+'\\nthis.__full=fullMarketBackfillRoute;',context);
+ vm.runInNewContext(html.slice(html.indexOf('function fullMarketBackfillRoute('),html.indexOf('function incrementalMarketRoute('))+'\nthis.__full=fullMarketBackfillRoute;',context);
  vm.runInNewContext(source+'\nthis.__incremental=incrementalMarketRoute;',context);
  const last='2026-12-10';
  const yahoo=context.__incremental({p:'yahoo',url:'https://query1.finance.yahoo.com/v8/finance/chart/EUNL.DE?range=5y&interval=1d'},last);
